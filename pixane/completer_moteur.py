@@ -120,7 +120,8 @@ class FenetreCompleter(QDialog):
     """Liste ce qui manque au ComfyUI existant (taille, source, licence, dossier), puis le télécharge."""
     fini = Signal(bool)                       # réussi
 
-    def __init__(self, moteur_infos: dict, dossiers: dict, install: dict, externe: bool, parent=None):
+    def __init__(self, moteur_infos: dict, dossiers: dict, install: dict, externe: bool, parent=None,
+                 cocher: set[str] | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Compléter le moteur IA"))
         self.setMinimumSize(820, 560)
@@ -166,6 +167,12 @@ class FenetreCompleter(QDialog):
         self.c_profondeur.setChecked(True)               # petit modèle : proposé (coché)
         self.c_visages.setChecked(True)
         self.c_traducteur.setChecked(True)               # pas installé : proposé ; installé : coché et grisé
+        if cocher:                                       # fenêtre « Nouvelles options » : seulement celles choisies
+            for cle, c in (("schnell", self.c_schnell), ("kontext", self.c_kontext),
+                           ("profondeur", self.c_profondeur), ("visages", self.c_visages),
+                           ("description", self.c_description)):
+                c.setChecked(cle in cocher)
+            self.c_traducteur.setChecked(False)
         for c, (texte, deja) in zip(self._deja, [
                 (tr("Flux Schnell (« Upscale net ») : déjà installé"), self._deja[self.c_schnell]),
                 (tr("Flux Kontext (« Modifier avec une consigne », « Restaurer une vieille photo ») : déjà installé"),

@@ -387,6 +387,28 @@ def _plan16(plan: np.ndarray) -> np.ndarray:
     return np.ascontiguousarray(plan.astype(">u2")).view(np.uint8).reshape(plan.shape[0], -1)
 
 
+def _vignette_jpeg(fusion: QImage) -> bytes:
+    """Ressource 1036 (vignette, comme Photoshop) : JPEG de 160 px au plus, sur fond blanc ; montrée par
+    l'explorateur, l'écran d'accueil de Pixane Photo, Bridge…"""
+    from PySide6.QtCore import QBuffer, Qt
+    from PySide6.QtGui import QColor, QPainter
+    if fusion.isNull():
+        return b""
+    petite = fusion.scaled(160, 160, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    fond = QImage(petite.size(), QImage.Format_RGB888)
+    fond.fill(QColor("white"))
+    pinceau = QPainter(fond)
+    pinceau.drawImage(0, 0, petite)
+    pinceau.end()
+    tampon = QBuffer()
+    tampon.open(QBuffer.WriteOnly)
+    fond.save(tampon, "JPG", 85)
+    jpeg = bytes(tampon.data())
+    w, h = fond.width(), fond.height()
+    ligne = (w * 24 + 31) // 32 * 4
+    return struct.pack(">IIIIIIHH", 1, w, h, ligne, ligne * h, len(jpeg), 24, 1) + jpeg
+
+
 def ecrire_psd(chemin: str | Path, calques, fusion: QImage, icc: bytes | None = None, dpi: float = 72.0,
                profondeur: int = 8) -> None:
     """profondeur 16 : PSD 16 bits (calques, masques et image fusionnée) ; `fusion` est alors l'image 16 bits."""
@@ -467,6 +489,10 @@ def ecrire_psd(chemin: str | Path, calques, fusion: QImage, icc: bytes | None = 
     if icc:
         r = b"8BIM" + struct.pack(">H", 1039) + b"\x00\x00" + struct.pack(">I", len(icc)) + icc
         ressources += r + (b"\x00" if len(icc) % 2 else b"")
+    vignette = _vignette_jpeg(fusion)
+    if vignette:
+        r = b"8BIM" + struct.pack(">H", 1036) + b"\x00\x00" + struct.pack(">I", len(vignette)) + vignette
+        ressources += r + (b"\x00" if len(vignette) % 2 else b"")
 
     # image fusionnée (sur fond blanc), pour les visionneuses et les logiciels sans calques
     if seize:

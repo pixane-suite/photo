@@ -318,6 +318,72 @@ class PanneauDeuxieme(QWidget):
 
 
 # ====================================================================== écran d'accueil
+def _vignette_psd(chemin: str) -> QImage:
+    """Vignette JPEG rangée par Photoshop dans le fichier (ressource 1036), sans lire les calques."""
+    import struct
+    with open(chemin, "rb") as f:
+        if f.read(4) != b"8BPS":
+            return QImage()
+        f.seek(26)
+        (n,) = struct.unpack(">I", f.read(4))
+        f.seek(n, 1)                                        # données des couleurs indexées
+        (n,) = struct.unpack(">I", f.read(4))
+        fin = f.tell() + n
+        while f.tell() + 12 <= fin:
+            if f.read(4) != b"8BIM":
+                break
+            (ident,) = struct.unpack(">H", f.read(2))
+            (ln,) = struct.unpack(">B", f.read(1))
+            f.seek(ln + (0 if ln % 2 else 1), 1)            # nom (Pascal), complété à un nombre pair
+            (taille,) = struct.unpack(">I", f.read(4))
+            if ident in (1036, 1033):
+                data = f.read(taille)[28:]
+                img = QImage.fromData(data, "JPG")
+                if ident == 1033 and not img.isNull():      # ancien format : bleu et rouge inversés
+                    img = img.rgbSwapped()
+                return img
+            f.seek(taille + (taille % 2), 1)
+    return QImage()
+
+
+def apercu_fichier(chemin: str, largeur: int, hauteur: int) -> QImage:
+    """Petite image d'un fichier récent pour l'écran d'accueil : la vignette rangée dans le fichier pour un projet
+    (.piximg, .ora), un PSD ou une photo RAW (rapide : rien n'est développé), sinon l'image réduite à la lecture."""
+    ext = Path(chemin).suffix.lower()
+    img = QImage()
+    try:
+        if ext in (".piximg", ".ora"):
+            import zipfile
+            with zipfile.ZipFile(chemin) as z:
+                noms = set(z.namelist())
+                for nom in ("Thumbnails/thumbnail.png", "mergedimage.png"):
+                    if nom in noms:
+                        img = QImage.fromData(z.read(nom), "PNG")
+                        if not img.isNull():
+                            break
+        elif ext == ".psd":
+            img = _vignette_psd(chemin)
+        else:
+            from .raw import est_raw
+            if est_raw(chemin):
+                import rawpy
+                with rawpy.imread(str(chemin)) as r:
+                    v = r.extract_thumb()
+                    if v.format == rawpy.ThumbFormat.JPEG:
+                        img = QImage.fromData(bytes(v.data), "JPG")
+    except Exception:          # fichier abîmé ou illisible : l'image ordinaire, ou pas de vignette
+        img = QImage()
+    if img.isNull():
+        lecteur = QImageReader(chemin)
+        taille = lecteur.size()
+        if taille.isValid():
+            lecteur.setScaledSize(taille.scaled(largeur, hauteur, Qt.KeepAspectRatio))
+        img = lecteur.read()
+    if not img.isNull() and (img.width() > largeur or img.height() > hauteur):
+        img = img.scaled(largeur, hauteur, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    return img
+
+
 class Accueil(QWidget):
     """Sans photo ouverte : Nouvelle image, Ouvrir, Coller, et les derniers fichiers en vignettes."""
     ouvrir_fichier = Signal(str)
@@ -373,11 +439,7 @@ class Accueil(QWidget):
             it = QListWidgetItem(Path(chemin).name)
             it.setData(Qt.UserRole, chemin)
             it.setToolTip(chemin)
-            lecteur = QImageReader(chemin)
-            taille = lecteur.size()
-            if taille.isValid():
-                lecteur.setScaledSize(taille.scaled(150, 110, Qt.KeepAspectRatio))
-            img = lecteur.read()
+            img = apercu_fichier(chemin, 150, 110)
             if not img.isNull():
                 it.setIcon(QPixmap.fromImage(img))
             self.recents.addItem(it)

@@ -9,6 +9,9 @@ Les installateurs fabriqués depuis porteront le numéro 0.28.0 (non publiés), 
 
 ## Nouveautés
 
+- **Mises à jour en un clic** : « Télécharger et installer » télécharge la nouvelle version, la vérifie (empreinte sha256 de GitHub), ferme Pixane, l'installe sans questions dans le même dossier (réglages : langue, polices, orthographe gardés) et le rouvre ; « Voir sur GitHub » pour le faire à la main. Fenêtre **Nouvelles options disponibles** après une mise à jour (options qui demandent un téléchargement, montrées une fois).
+- **Écran d'accueil** : les fichiers récents .piximg, .ora, PSD et RAW ont maintenant leur vignette ; les PSD enregistrés par Pixane Photo contiennent une vignette, comme ceux de Photoshop.
+
 ## Corrections
 
 ## À mettre à jour le jour de la publication

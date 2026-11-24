@@ -254,21 +254,21 @@ Source: "..\publication\dictionnaires\en\*"; DestDir: "{app}\pixane\dictionnaire
 
 [Registry]
 ; Langue choisie dans l'installateur = langue de Pixane (modifiable ensuite dans Affichage > Langue).
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "langue"; ValueData: "fr"; Languages: french
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "langue"; ValueData: "en"; Languages: english
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "langue"; ValueData: "fr"; Languages: french; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "langue"; ValueData: "en"; Languages: english; Check: not MiseAJour
 ; Option « Recherche de police semblable » (modifiable ensuite dans Affichage > Recherche de police semblable).
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_semblables"; ValueData: "true"; Tasks: polices
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_semblables"; ValueData: "false"; Tasks: not polices
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_semblables"; ValueData: "true"; Tasks: polices; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_semblables"; ValueData: "false"; Tasks: not polices; Check: not MiseAJour
 ; Option « Polices gratuites Google Fonts » (téléchargées au premier démarrage, en arrière-plan ; modifiable dans Affichage).
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_google"; ValueData: "true"; Tasks: policesgoogle
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_google"; ValueData: "false"; Tasks: not policesgoogle
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_google"; ValueData: "true"; Tasks: policesgoogle; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "polices_google"; ValueData: "false"; Tasks: not policesgoogle; Check: not MiseAJour
 ; Option « Orthographe et césure » et ses langues (modifiables ensuite dans Affichage).
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe"; ValueData: "true"; Tasks: orthographe
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe"; ValueData: "false"; Tasks: not orthographe
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "fr,en"; Tasks: orthographe\fr and orthographe\en
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "fr"; Tasks: orthographe\fr and not orthographe\en
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "en"; Tasks: orthographe\en and not orthographe\fr
-Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: ""; Tasks: not orthographe\fr and not orthographe\en
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe"; ValueData: "true"; Tasks: orthographe; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe"; ValueData: "false"; Tasks: not orthographe; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "fr,en"; Tasks: orthographe\fr and orthographe\en; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "fr"; Tasks: orthographe\fr and not orthographe\en; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: "en"; Tasks: orthographe\en and not orthographe\fr; Check: not MiseAJour
+Root: HKCU; Subkey: "{#CleReglages}"; ValueType: string; ValueName: "orthographe_langues"; ValueData: ""; Tasks: not orthographe\fr and not orthographe\en; Check: not MiseAJour
 ; Fichiers .piximg ouverts par Pixane (seulement si la case est cochée ; jamais par un essai : sa désinstallation
 ; effacerait l'association de la vraie installation, arrivé le 09/11/2026).
 #ifndef Essai
@@ -302,6 +302,8 @@ Filename: "{app}\python\Pixane.exe"; Parameters: "{code:ParamsMoteur}"; WorkingD
 ; ComfyUI déjà là, traducteur choisi : sa fenêtre de téléchargement.
 Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane.installation_traducteur --demarrer"; WorkingDir: "{app}"; Description: "{cm:TradLancer}"; Check: InstallerTraducteurSeul; Flags: waituntilterminated postinstall skipifsilent runasoriginaluser
 Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Pixane Photo}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Mise à jour lancée par Pixane (« Télécharger et installer », /MISEAJOUR, sans questions) : Pixane se rouvre.
+Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane"; WorkingDir: "{app}"; Check: MiseAJour; Flags: nowait runasoriginaluser
 
 [UninstallDelete]
 ; Fichiers créés par Python en fonctionnant (__pycache__) dans le dossier du programme.
@@ -916,6 +918,19 @@ begin
   CaseLicence.Height := ScaleY(18);
   CaseLicence.Caption := CustomMessage('MoteurAccepte');
   CaseLicence.Checked := False;
+end;
+
+{ /MISEAJOUR : mise à jour lancée par Pixane lui-même (Aide > Rechercher une mise à jour > Télécharger et installer),
+  sans questions (/SILENT). Les réglages choisis depuis dans Pixane (langue, polices, orthographe) ne sont pas remis
+  comme à l'installation, et Pixane se rouvre à la fin. }
+function MiseAJour: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/MISEAJOUR') = 0 then
+      Result := True;
 end;
 
 function InstallerMoteur: Boolean;

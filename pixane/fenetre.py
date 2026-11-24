@@ -138,13 +138,29 @@ class FenetreNouveautes(QDialog):
         self.notes.setOpenExternalLinks(True)
         self.notes.setMarkdown(mises_a_jour.texte_nouveautes(info["versions"]))
         lay.addWidget(self.notes, 1)
+        # « Télécharger et installer » : seulement pour un Pixane installé, quand la version a son installateur
+        # vérifiable (empreinte sha256 donnée par GitHub) ; sinon, la page de la version comme avant.
+        self.choix = ""
         boutons = QDialogButtonBox()
-        telecharger = boutons.addButton(tr("Télécharger"), QDialogButtonBox.AcceptRole)
-        telecharger.setDefault(True)
+        if info.get("installateur") and mises_a_jour.dossier_installe():
+            installer = boutons.addButton(tr("Télécharger et installer"), QDialogButtonBox.AcceptRole)
+            installer.setDefault(True)
+            installer.setToolTip(tr("Pixane télécharge la nouvelle version ({taille} Mo), la vérifie, se ferme, "
+                                    "l'installe sans questions puis se rouvre.",
+                                    taille=info["installateur"]["taille"] // 1_000_000))
+            installer.clicked.connect(lambda: self._choisir("installer"))
+            page = boutons.addButton(tr("Voir sur GitHub"), QDialogButtonBox.ActionRole)
+        else:
+            page = boutons.addButton(tr("Télécharger"), QDialogButtonBox.AcceptRole)
+            page.setDefault(True)
+        page.clicked.connect(lambda: self._choisir("page"))
         boutons.addButton(tr("Plus tard"), QDialogButtonBox.RejectRole)
-        boutons.accepted.connect(self.accept)
         boutons.rejected.connect(self.reject)
         lay.addWidget(boutons)
+
+    def _choisir(self, choix: str):
+        self.choix = choix
+        self.accept()
 
 
 def ajuster_case(case, plus_long: str) -> None:
@@ -2225,34 +2241,42 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._fenetre_guide.ouvrir(chapitre)
 
     # ================================================================ moteur
-    def installer_moteur(self):
-        """Télécharge ComfyUI portable, ses extensions et les modèles (fenêtre qui montre tout avant)."""
+    def installer_moteur(self, cocher: set[str] | None = None):
+        """Télécharge ComfyUI portable, ses extensions et les modèles (fenêtre qui montre tout avant).
+        cocher : modèles facultatifs à cocher d'avance (fenêtre « Nouvelles options »)."""
         from .installation_moteur import PORTABLE, FenetreInstallation, deja_installe
+        cocher = cocher or set()
         install = trouver_comfyui()
         dossier = None
         if install is not None:
             racine = Path(install["dir"]).parent
             if racine.name != PORTABLE or not deja_installe(racine.parent):
-                self.completer_moteur(install)          # ComfyUI installé autrement : seulement ce qui manque
+                self.completer_moteur(install, cocher)  # ComfyUI installé autrement : seulement ce qui manque
                 return
             dossier = str(racine.parent)        # installé par Pixane : on complète (ex. Flux Schnell)
         schnell = kontext = description = False
         profondeur = True                       # petit modèle (137 Mo) : toujours proposé (case cochée)
+        visages = True
         if dossier is not None:
             from .installation_moteur import lire_infos
             infos = lire_infos(Path(dossier)) or {}
             schnell = "schnell" in infos.get("elements", []) or "schnell" in (infos.get("versions") or {})
             kontext = "kontext" in infos.get("elements", []) or "kontext" in (infos.get("versions") or {})
             description = "description" in infos.get("elements", []) or "description" in (infos.get("versions") or {})
+            if cocher:                          # nouvelles options : seulement celles choisies, plus ce qui est là
+                profondeur = "profondeur" in cocher or "profondeur" in infos.get("elements", [])
+                visages = "visages" in cocher or "visages" in infos.get("elements", [])
+        schnell, kontext = schnell or "schnell" in cocher, kontext or "kontext" in cocher
+        description = description or "description" in cocher
         f = FenetreInstallation(self, dossier=dossier, schnell=schnell, kontext=kontext, profondeur=profondeur,
-                                description=description)
+                                description=description, visages=visages)
         f.commence.connect(self.moteur.arreter)      # ComfyUI ne doit pas tourner pendant qu'on le remplace
         f.installe.connect(lambda _d: self._redemarrer_moteur())
         f.exec()
         if self.moteur.etat == "arrêté":               # arrêté en route : on relance l'ancien
             self._redemarrer_moteur()
 
-    def completer_moteur(self, install: dict | None = None):
+    def completer_moteur(self, install: dict | None = None, cocher: set[str] | None = None):
         """ComfyUI déjà installé (pas par Pixane) : fenêtre qui ne télécharge que ce qui lui manque."""
         from .completer_moteur import FenetreCompleter
         install = install or trouver_comfyui()
@@ -2261,7 +2285,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 "Le moteur IA doit être démarré pour que Pixane Photo voie ce qui lui manque. Attends qu'il soit prêt "
                 "(en bas de la fenêtre), puis recommence."))
             return
-        f = FenetreCompleter(self.moteur.infos, self.moteur.dossiers_modeles(), install, self.moteur.externe, self)
+        f = FenetreCompleter(self.moteur.infos, self.moteur.dossiers_modeles(), install, self.moteur.externe, self,
+                             cocher=cocher)
         f.fini.connect(lambda _ok: self._redemarrer_moteur())      # relit ce que ComfyUI a maintenant
         f.exec()
 
@@ -2300,6 +2325,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         d'autres versions (ComfyUI, extension, modèle), le proposer une fois. Installé autrement : proposer ce
         qui lui manque."""
         from .installation_moteur import PORTABLE, go, mises_a_jour_moteur
+        if self.proposer_nouvelles_options():
+            return                          # une question à la fois ; le reste attend le démarrage suivant
         install = trouver_comfyui()
         if install is None:
             return
@@ -2323,6 +2350,48 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 "Mettre à jour maintenant ? (Plus tard : menu IA > Installer le moteur IA.)",
                 liste="\n".join("• " + e.nom for e in maj), taille=go(taille))) == QMessageBox.Yes:
             self.installer_moteur()
+
+    def options_installees(self) -> set[str]:
+        """Options facultatives déjà installées (voir nouvelles_options.OPTIONS)."""
+        from .completer_moteur import _modele_vu
+        from .nouvelles_options import OPTIONS
+        faites = set()
+        if self.moteur.etat == "prêt":
+            faites |= {o.cle for o in OPTIONS if o.moteur and _modele_vu(self.moteur.infos, o.cle)}
+        if str(self.reglages.value("polices_google", "false")).lower() == "true":
+            faites.add("polices_google")
+        return faites
+
+    def proposer_nouvelles_options(self, choix: set[str] | None = None) -> bool:
+        """Options apparues depuis la version d'avant (mise à jour sans questions) : les montrer une fois.
+        -> vrai si une fenêtre a été montrée. choix : réponse sans fenêtre (essais)."""
+        from .nouvelles_options import DialogueNouvellesOptions, a_proposer, ecrire_connues, lire_connues
+        montrer, connues = a_proposer(lire_connues(self.reglages), self.options_installees(),
+                                      self.moteur.etat == "prêt")
+        ecrire_connues(self.reglages, connues)          # montrées une seule fois, quelle que soit la réponse
+        if not montrer:
+            return False
+        if choix is None:
+            if os.environ.get("PIXANE_REGLAGES") and not os.environ.get("PIXANE_PROPOSER"):
+                return False        # essais automatiques : pas de question qui bloque
+            d = DialogueNouvellesOptions(montrer, self)
+            if d.exec() != QDialog.Accepted:
+                self.statusBar().showMessage(tr("Nouvelles options : à ajouter quand tu veux (Préférences, ou menu "
+                                                "IA > Installer le moteur IA)."), 10000)
+                return True
+            choix = d.choisies()
+        if "polices_google" in choix:
+            from . import polices_google
+            self.reglages.setValue("polices_google", True)
+            if hasattr(self, "a_option_google"):
+                self.a_option_google.blockSignals(True)
+                self.a_option_google.setChecked(True)
+                self.a_option_google.blockSignals(False)
+            polices_google.lancer_en_fond()
+        modeles = {o.cle for o in montrer if o.moteur} & set(choix)
+        if modeles:
+            self.installer_moteur(cocher=modeles)
+        return True
 
     def _redemarrer_moteur(self):
         self.moteur.arreter()
@@ -2568,6 +2637,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.reglages.setValue("texte_defaut", json.dumps(self.panneau_texte.defaut.vers_dict(), ensure_ascii=False))
         QApplication.instance().removeEventFilter(self)     # boutons de la souris : plus après la fermeture
         e.accept()
+        if getattr(self, "_maj_a_installer", None):         # Télécharger et installer : l'installateur part
+            from .langue import langue
+            mises_a_jour.lancer_installateur(self._maj_a_installer, mises_a_jour.dossier_installe(), langue())
 
     # ================================================================ sélection
     def _selection_modifiee(self, avant, texte):
@@ -3585,8 +3657,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def verifier_maj(self, silencieux: bool = False):
         def ok(info):
             if info["versions"]:
-                if FenetreNouveautes(info, self).exec() == QDialog.Accepted:
-                    QDesktopServices.openUrl(QUrl(info["page"]))
+                f = FenetreNouveautes(info, self)
+                if f.exec() == QDialog.Accepted:
+                    if f.choix == "installer":
+                        self.installer_maj(info)
+                    else:
+                        QDesktopServices.openUrl(QUrl(info["page"]))
             elif not silencieux:
                 QMessageBox.information(self, tr("Mise à jour"), tr("Pixane Photo est à jour."))
 
@@ -3601,6 +3677,47 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 raise ErreurMoteur(str(e)) from e
         t = self._tache(chercher, ok, echec)
         t.lancer()
+
+    def installer_maj(self, info: dict, confirmer: bool = True):
+        """Télécharge l'installateur de la nouvelle version (vérifié par son empreinte), puis ferme Pixane (images
+        modifiées : la question habituelle) et l'installe sans questions ; l'installateur rouvre Pixane."""
+        from .dialogues import Attente
+        titre = tr("Mise à jour")
+        annuler = threading.Event()
+        attente = Attente(tr("Téléchargement de Pixane Photo {v}", v=info["version"]), self)
+        attente.annuler.connect(annuler.set)
+
+        def calcul(progres):
+            try:
+                return mises_a_jour.telecharger_installateur(info["installateur"], progres, annuler.is_set)
+            except InterruptedError as e:
+                raise Annule() from e
+            except OSError as e:
+                raise ErreurMoteur(str(e)) from e
+
+        def ok(chemin):
+            attente.hide()
+            attente.deleteLater()
+            if confirmer and QMessageBox.question(
+                    self, titre, tr("Pixane Photo {v} est téléchargé et vérifié.\n\nPixane va se fermer, installer "
+                                    "la mise à jour (une petite fenêtre montre l'avancement), puis se rouvrir.",
+                                    v=info["version"]),
+                    QMessageBox.Ok | QMessageBox.Cancel, QMessageBox.Ok) != QMessageBox.Ok:
+                return
+            self._maj_a_installer = chemin
+            if not self.close():
+                self._maj_a_installer = None          # fermeture refusée (image pas enregistrée) : rien
+
+        def echec(message):
+            attente.hide()
+            attente.deleteLater()
+            if message:
+                QMessageBox.warning(self, titre, message)
+
+        t = self._tache(calcul, ok, echec)
+        t.progres.connect(attente.maj)
+        t.lancer()
+        attente.show()
 
     def _verifier_selection_simple(self) -> bool:
         if self.doc.selection_vide():
