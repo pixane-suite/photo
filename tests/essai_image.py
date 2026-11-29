@@ -180,10 +180,10 @@ verifier(mises_a_jour.plus_recente("0.1.0", "0.1.0", True) and not mises_a_jour.
 publiees = [{"tag_name": "v0.4.0", "body": "ancienne"}, {"tag_name": "v0.6.0", "body": "### Nouveautés\n- six"},
             {"tag_name": "v0.5.1", "body": "### Corrections\n- bug", "draft": True},
             {"tag_name": "v0.5.0", "body": "### Nouveautés\n- cinq", "html_url": "https://exemple/0.5.0"}]
-info = mises_a_jour.trier_nouveautes(publiees, "0.4.0")
+info = mises_a_jour.trier_nouveautes(publiees, "0.4.0", False)
 verifier(info["version"] == "0.6.0" and [v for v, _n in info["versions"]] == ["0.6.0", "0.5.0"],
          "mise à jour : toutes les versions plus récentes, sans les brouillons, la plus récente en haut")
-verifier(mises_a_jour.trier_nouveautes(publiees, "0.6.0")["versions"] == [], "mise à jour : déjà à jour")
+verifier(mises_a_jour.trier_nouveautes(publiees, "0.6.0", False)["versions"] == [], "mise à jour : déjà à jour")
 from pixane.fenetre import FenetreNouveautes  # noqa: E402
 fn = FenetreNouveautes(info, f)
 texte = fn.notes.toPlainText()

@@ -16,7 +16,7 @@ def ok(c, t):
 liste = [{"tag_name": "v9.0.0", "body": "x", "html_url": "u", "assets": [
     {"name": "Pixane-Photo-Setup-9.0.0-64bits.exe", "size": 5, "digest": "sha256:ABC", "browser_download_url": "d"}]},
     {"tag_name": "v8.0.0", "body": "y", "html_url": "u8", "assets": []}]
-info = m.trier_nouveautes(liste, "0.28.0")
+info = m.trier_nouveautes(liste, "0.28.0", False)
 ok(info["installateur"] == {"url": "d", "nom": "Pixane-Photo-Setup-9.0.0-64bits.exe", "taille": 5, "sha256": "abc"},
    "installateur et empreinte lus")
 ok(m.installateur_de([{"name": "Pixane-Photo-Setup-9.0.0-64bits.exe", "size": 5, "browser_download_url": "d"}]) is None,
