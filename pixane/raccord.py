@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image
 
 PIXELS_TRAVAIL = 1024 * 1024   # taille de travail de Flux
-BANDE_TRAVAIL = 24             # bande de raccord peinte dans l'original (px de travail)
+BANDE_TRAVAIL = 40             # bande de raccord peinte dans l'original (px de travail)
 LISERE_MAX = 8                 # liseré de bord maximal détecté (px)
 SEUIL_LISERE = 3.0             # écart de luminosité moyen qui signale un liseré
 ECART_MAX = 20.0               # correction de teinte maximale (niveaux sur 255)
@@ -519,6 +519,44 @@ def reaccorder(orig: np.ndarray, image: np.ndarray, geo: Geometrie) -> np.ndarra
     return _assembler(orig, image[:, :, :3].astype(np.float32), geo)
 
 
+def couture(ecart: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """ecart : (n, l) différence photo / ajout dans la bande de raccord, ligne 0 = bord de la photo. -> chemin de
+    moindre différence (l,), et demi-largeur du fondu autour de lui (l,) : large si tout se ressemble (fond uni),
+    étroite dans une matière (un fondu large y fait une traînée floue)."""
+    n, l = ecart.shape
+    if n < 8:
+        return np.full(l, n / 2, np.float32), np.full(l, max(1.0, n / 2), np.float32)
+    e = _flou(ecart[:, :, None].astype(np.float32), max(1.0, n / 24))[:, :, 0]
+    moyen = float(np.median(e)) + 0.5
+    place = np.abs(np.arange(n) / (n - 1) - 0.5) * 2           # plutôt vers le milieu : place pour le fondu
+    cout = e + (moyen * 0.35 * place ** 4)[:, None] + 0.05
+    cout[:max(1, n // 8)] += 1e4
+    cout[n - max(1, n // 8):] += 1e4
+    total, d_ou = cout[:, 0].copy(), np.zeros((n, l), np.int8)
+    for x in range(1, l):
+        voisins = np.full((5, n), np.inf, np.float32)
+        for k in (-2, -1, 0, 1, 2):                            # au plus 2 px de côté par pixel d'avance
+            v = total if k == 0 else np.roll(total, k)
+            v = v + 0.15 * abs(k) * moyen
+            if k > 0:
+                v[:k] = np.inf
+            elif k < 0:
+                v[k:] = np.inf
+            voisins[k + 2] = v
+        m = voisins.argmin(axis=0)
+        d_ou[:, x] = m - 2
+        total = cout[:, x] + voisins[m, np.arange(n)]
+    c = np.zeros(l, np.int64)
+    c[-1] = int(total.argmin())
+    for x in range(l - 1, 0, -1):
+        c[x - 1] = c[x] - d_ou[c[x], x]
+    large = np.minimum(c, n - 1 - c).astype(np.float32)        # le fondu reste dans la bande
+    sur = e[c, np.arange(l)]                                   # différence le long du chemin
+    part = np.clip(1.2 - _lisser(sur[:, None].astype(np.float32), max(2.0, n / 4))[:, 0] / 5, 0.12, 1)
+    doux = np.maximum(1.5, _lisser((large * part)[:, None].astype(np.float32), max(1.0, n / 8))[:, 0])
+    return c.astype(np.float32), np.minimum(doux, np.maximum(1.5, large))
+
+
 def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
     W, H = geo.taille
     mh, mb, mg, md = geo.marges
@@ -536,18 +574,28 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
     R = lisser_tourbillons(R, geo.marges, (x0, y0, w, h), max(bx, by))
     R = renforcer_matiere(R, geo.marges, (x0, y0, w, h), O, max(bx, by))
 
-    # 2. fondre l'original intact dans la bande de raccord (0 au bord -> 1 au fond de la bande)
+    # 2. recoudre l'original intact dans la bande de raccord, le long d'un chemin où les deux images se ressemblent
+    #    (une ligne droite se voyait dans l'herbe, 29/11/2026)
     ys = np.arange(h, dtype=np.float32)[:, None]
     xs = np.arange(w, dtype=np.float32)[None, :]
     alpha = np.ones((h, w), np.float32)
-    if mh > 0:
-        alpha = np.minimum(alpha, np.clip(ys / max(1, by), 0, 1))
-    if mb > 0:
-        alpha = np.minimum(alpha, np.clip((h - 1 - ys) / max(1, by), 0, 1))
-    if mg > 0:
-        alpha = np.minimum(alpha, np.clip(xs / max(1, bx), 0, 1))
-    if md > 0:
-        alpha = np.minimum(alpha, np.clip((w - 1 - xs) / max(1, bx), 0, 1))
+    Z = R[y0:y0 + h, x0:x0 + w]
+    for actif, n, axe, fin in ((mh > 0, by, 0, False), (mb > 0, by, 0, True), (mg > 0, bx, 1, False),
+                               (md > 0, bx, 1, True)):
+        if not actif:
+            continue
+        n = max(1, min(n, (h if axe == 0 else w) // 2))
+        e = np.abs(np.take(O, range(n), axe) - np.take(Z, range(n), axe)) if not fin else np.abs(
+            np.take(O, range(-1, -n - 1, -1), axe) - np.take(Z, range(-1, -n - 1, -1), axe))
+        e = e.mean(axis=2)
+        chemin, doux = couture(e if axe == 0 else e.T)         # distance au bord de la photo, tout le long du côté
+        d = ys if axe == 0 else xs
+        if fin:
+            d = ((h if axe == 0 else w) - 1) - d
+        c, q = (chemin[None, :], doux[None, :]) if axe == 0 else (chemin[:, None], doux[:, None])
+        a = np.clip((d - c) / (2 * q) + 0.5, 0, 1)
+        bord = np.clip(d / max(1.0, 0.15 * n), 0, 1)           # tout au bord : toujours l'ajout (pas de marche)
+        alpha = np.minimum(alpha, np.minimum(a, bord))
     alpha = (alpha * alpha * (3 - 2 * alpha))[:, :, None]   # transition douce
     R[y0:y0 + h, x0:x0 + w] = alpha * O + (1 - alpha) * R[y0:y0 + h, x0:x0 + w]
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)

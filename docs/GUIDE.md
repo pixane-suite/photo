@@ -653,6 +653,14 @@ Deux cadres apparaissent sur la photo :
   mur, fond sombre), l'ajout est remis au niveau de la photo jusqu'au bord : pas de partie plus claire ni de bandes
   (« effet fantôme »), et les légers **tourbillons** que l'IA laisse parfois dans ces fonds sont lissés (le grain
   fin et ce qui est vraiment dessiné, comme une étoile, sont gardés). Ce raccord est refait après *Pleine définition*.
+  La couture ne suit pas une ligne droite : elle passe là où la photo et l'ajout se ressemblent le plus. La **matière**
+  (herbe, tissu, sable, mur…) de l'ajout est amenée à la même force que celle de la photo.
+- **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
+  a ajouté quelqu'un, l'endroit est redessiné sans lui, puis tout l'ajout si quelqu'un revient (environ une minute
+  par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
+  de la photo, ceux que son bord coupait (ils sont continués), une **foule** déjà présente (elle est continuée), et ceux
+  que vous **demandez dans la Description** (« un homme au loin », « une foule »…). Sans SAM 3.1 installé : pas de
+  vérification.
 - 3 propositions, environ 1 minute chacune. Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une

@@ -632,6 +632,13 @@ Two frames appear on the photo:
   background), the addition is brought back to the photo's level right up to the edge: no lighter part and no bands
   ("ghosting"), and the faint **swirls** the AI sometimes leaves in these backgrounds are smoothed out (fine grain
   and what is really drawn, such as a star, are kept). This join is redone after *Full resolution*.
+  The seam is not a straight line: it runs where the photo and the addition look most alike. The **texture** (grass,
+  fabric, sand, wall…) of the addition is brought to the same strength as that of the photo.
+- **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
+  the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
+  option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
+  (they are continued), a **crowd** already there (it is continued), and those you **ask for in the Description** (“a
+  man in the distance”, “a crowd”…). Without SAM 3.1 installed: no check.
 - 3 options, about 1 minute each. On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more

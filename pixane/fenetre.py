@@ -54,7 +54,7 @@ from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
 from .transformation import Transformation
-from . import mises_a_jour
+from . import mises_a_jour, personnages
 from .texte import Texte
 
 NOM = "Pixane Photo"
@@ -4067,6 +4067,21 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if self.barre_agrandir.pleine.isChecked() and affinage.utile(geo.taille, geo.travail):
             m = affinage.masque_ajout(geo.taille, geo.marges, orig.shape[:2], max(geo.bande) * 1.5)
             affiner = lambda img, fin: self._affiner_agrandir(img, m, fin, lambda a: reaccorder(orig, a, geo))
+        voulus = personnages.demandes(texte, getattr(self, "_description_auto", None))
+
+        def sans_personnage(img: QImage, annuler, progres) -> tuple[QImage, bool]:
+            rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
+            if voulus or not recettes.sam_disponible() or (rgb.shape[1], rgb.shape[0]) != geo.travail:
+                return img, True
+            try:
+                propre, bon = personnages.controler(
+                    self.moteur, rgb, png, annuler,
+                    lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide())
+            except Annule:
+                raise
+            except (ErreurMoteur, OSError):
+                return img, True          # la vérification n'a pas pu se faire : la proposition telle quelle
+            return (img if propre is rgb else qimage_rgb(propre)), bon
         anglais = {}
 
         def guide() -> str:              # traduit une seule fois, pendant le calcul
@@ -4074,6 +4089,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 anglais["t"] = self._texte_agrandir(texte)
             return anglais["t"]
         self._lancer(tr("Agrandir"), False, lambda nom: recettes.agrandir(nom, texte=guide()), apres=raccord,
+                     controler=sans_personnage,
                      png=png, placer=placer, affiner=affiner, sans_ia=prolonge,
                      variante=lambda nom, force: recettes.variante(nom, force, texte=guide(), nb=recettes.NB_AGRANDIR,
                                                                    decoupe=False))
@@ -4310,13 +4326,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
                 remplir_trous: bool = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
-                devant: bool = False):
+                devant: bool = False, controler=None):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
         affiner(image, fin) : travail de plus sur la proposition choisie (pleine définition), fin(image) l'applique.
         variante(nom, force) : recette des variantes d'une proposition (bouton « Partir de celle-ci ») ; l'image
         envoyée est alors la proposition brute choisie, avec la même zone à refaire que la première fois.
+        controler(résultat brut, annuler, progres) -> (résultat, bon ?) : vérification de chaque résultat du moteur (pas de
+        personnage inventé dans Agrandir), avant `apres`.
         elargir (0..255) : zone ajoutée à la sélection (halo). devant : les propositions sans IA d'abord.
         sans_ia() : propositions de plus, faites par Pixane sans IA ([(libellé, image finale)], calculées avec les
         premières) : ni variantes, ni pleine définition (déjà à la vraie taille). duree : clé de durees (la durée
@@ -4348,13 +4366,21 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 recette = fab(nom_image[cle])
                 prompt, sorties = recette[0], recette[1]
                 morceaux = recette[2] if len(recette) > 2 else 1
-                res = []
+                res, refuses = [], []
                 debut = time.monotonic()
                 for libelle, donnees_res in self.moteur.executer(prompt, sorties, annuler, progres, morceaux):
                     img = QImage.fromData(donnees_res)
                     if img.isNull():
                         raise ErreurMoteur(tr("Résultat illisible."))
                     img = img.convertToFormat(FORMAT_IMAGE)
+                    if controler is not None:
+                        img, bon = controler(img, annuler, progres)
+                        if not bon:
+                            refuses.append((libelle, img))
+                            continue
+                    res.append((libelle, apres(img) if apres else img, img))
+                if not res and refuses:           # aucune proposition sans personnage : la moins mauvaise
+                    libelle, img = refuses[0]
                     res.append((libelle, apres(img) if apres else img, img))
                 if duree and res and not annuler.is_set():
                     durees.noter(duree, (time.monotonic() - debut) / len(res))

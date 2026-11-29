@@ -10,6 +10,8 @@ la 0.29.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
+- **Agrandir l'image** : plus de personnage inventé (sauf foule déjà dans la photo, ou demandé dans la Description) ; herbe et matières dessinées avec autant de détail que la photo ; couture invisible qui suit la matière.
+
 ## Corrections
 
 - **Agrandir l'image** : l'herbe et les autres matières sombres de l'ajout étaient effacées (aplat lisse) ; elles sont gardées, et l'ajout reprend la force de matière de la photo.
