@@ -639,8 +639,10 @@ Two frames appear on the photo:
 - **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
   the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
-  (they are continued), a **crowd** already there (it is continued), and those you **ask for in the Description** (“a
-  man in the distance”, “a crowd”…). Without SAM 3.1 installed: no check.
+  (they are continued), and a **crowd** already there (it is continued). Without SAM 3.1 installed: no check.
+- **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
+  checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
+  untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
 - 3 options, about 1 minute each (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
   3060 Ti). On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.

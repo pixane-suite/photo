@@ -388,10 +388,19 @@ class BarreAgrandir(QFrame):
         droite.addLayout(boutons)
         self.pleine = QCheckBox(tr("Pleine définition"))
         self.pleine.setToolTip(tr(
-            "Après le choix d'une proposition, l'ajout est redessiné à la vraie taille de la photo, par morceaux : "
-            "aussi net et détaillé que le reste, avec le même grain. Plus long (environ 30 s à 1 min par "
-            "morceau de 1024 px). Sans effet sur une petite photo."))
+            "L'ajout est dessiné directement à la taille de la photo, jusqu'à 2 millions de pixels : plus fin, mais "
+            "plus long. Sur une image bien plus grande, il est ensuite redessiné par morceaux de 1024 px (environ "
+            "30 s à 1 min chacun). Sans effet sur une petite photo."))
         droite.addWidget(self.pleine)
+        self.personnages = QCheckBox(tr("Accepter des personnages"))
+        self.personnages.setToolTip(tr(
+            "Décochée : Pixane Photo vérifie chaque proposition et fait redessiner celles où l'IA a inventé quelqu'un "
+            "(les personnages de la photo et une foule déjà présente sont gardés). Cochée : l'IA est libre, sans "
+            "vérification. Se coche toute seule quand la description demande des personnages. La vérification a "
+            "besoin de SAM 3.1 (sélection d'objet)."))
+        droite.addWidget(self.personnages)
+        self.description_auto = ""           # texte écrit par « Décrire » : il ne demande rien
+        self._demandes = False               # la description demande des personnages
         droite.addStretch()
         bas.addLayout(droite)
         # description facultative : écrite, ou faite par l'IA (« Décrire ») ; vide : l'IA devine d'après l'image
@@ -404,6 +413,7 @@ class BarreAgrandir(QFrame):
         self.texte.setToolTip(tr("Guide ce que l'IA invente dans l'ajout : évite les objets ou personnages hors sujet. "
                                  "En français ou en anglais (traduit sur ce PC si le traducteur est installé)."))
         self.texte.setMinimumWidth(self.texte.fontMetrics().horizontalAdvance("x") * 60)
+        self.texte.textChanged.connect(self._texte_change)
         ligne.addWidget(self.texte, 1)
         self.b_decrire = QPushButton(tr("Décrire (IA)"))
         self.b_decrire.setAutoDefault(False)
@@ -426,7 +436,10 @@ class BarreAgrandir(QFrame):
             self.taille = (x1 - x0, y1 - y0)
             largeur, hauteur = self.taille
         self.info_vide.setVisible(vide is not None)
+        self.description_auto = ""
         self.texte.clear()
+        self._demandes = False
+        self.personnages.setChecked(False)   # à chaque fois : un oubli ne laisse pas passer de personnage ensuite
         for c in self.abime.values():
             c.setMaximum(max(0, max(largeur, hauteur) - 32))
         self.definir_px((0, 0, 0, 0), abime)
@@ -434,6 +447,15 @@ class BarreAgrandir(QFrame):
         self._placer()
         self.show()
         self.raise_()
+
+    def _texte_change(self, texte: str):
+        """La case suit la description, seulement quand celle-ci se met à demander (ou ne demande plus) des
+        personnages : décochée à la main, elle le reste."""
+        from .personnages import demandes
+        d = demandes(texte, self.description_auto)
+        if d != self._demandes:
+            self._demandes = d
+            self.personnages.setChecked(d)
 
     def definir_px(self, ajout, abime):
         """Valeurs venant des cadres tirés à la souris."""

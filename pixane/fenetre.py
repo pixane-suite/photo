@@ -3978,6 +3978,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             attente.deleteLater()
             self._description_auto = " ".join(texte.split())
             if barre.isVisible():
+                barre.description_auto = self._description_auto
                 barre.texte.setText(self._description_auto)
                 barre.texte.setCursorPosition(0)
 
@@ -4074,7 +4075,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if self.barre_agrandir.pleine.isChecked() and affinage.utile(geo.taille, geo.travail):
             m = affinage.masque_ajout(geo.taille, geo.marges, orig.shape[:2], max(geo.bande) * 1.5)
             affiner = lambda img, fin: self._affiner_agrandir(img, m, fin, lambda a: reaccorder(orig, a, geo))
-        voulus = personnages.demandes(texte, getattr(self, "_description_auto", None))
+        voulus = self.barre_agrandir.personnages.isChecked()
 
         def sans_personnage(img: QImage, annuler, progres) -> tuple[QImage, bool]:
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])

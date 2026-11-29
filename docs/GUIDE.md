@@ -660,9 +660,12 @@ Deux cadres apparaissent sur la photo :
 - **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
   a ajouté quelqu'un, l'endroit est redessiné sans lui, puis tout l'ajout si quelqu'un revient (environ une minute
   par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
-  de la photo, ceux que son bord coupait (ils sont continués), une **foule** déjà présente (elle est continuée), et ceux
-  que vous **demandez dans la Description** (« un homme au loin », « une foule »…). Sans SAM 3.1 installé : pas de
-  vérification.
+  de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée).
+  Sans SAM 3.1 installé : pas de vérification.
+- **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
+  n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
+  loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
+  les retire, et elle peut en manquer un.
 - 3 propositions, environ 1 minute chacune (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
   mesuré avec une RTX 3060 Ti). Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
