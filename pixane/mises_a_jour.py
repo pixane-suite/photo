@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import __version__
+from . import ESSAI, __version__
 from .langue import tr
 
 API = "https://api.github.com/repos/pixane-suite/photo/releases/latest"
@@ -25,8 +25,15 @@ def _numeros(v: str) -> tuple[int, ...]:
     return tuple(int(n) for n in re.findall(r"\d+", v)[:3]) or (0,)
 
 
-def plus_recente(distante: str, locale: str = __version__) -> bool:
-    return _numeros(distante) > _numeros(locale)
+def version_affichee() -> str:
+    """« 0.29.0 », ou « 0.29.0 essai » pour un installateur fabriqué avant la publication."""
+    return f"{__version__} {tr('essai')}" if ESSAI else __version__
+
+
+def plus_recente(distante: str, locale: str = __version__, essai: bool = ESSAI) -> bool:
+    """essai : la version locale n'est qu'un essai, la version publiée du même numéro est donc plus récente."""
+    d, l = _numeros(distante), _numeros(locale)
+    return d > l or (essai and d == l)
 
 
 def derniere_version(delai: float = 10) -> dict:
@@ -68,13 +75,13 @@ def nouveautes(delai: float = 10, locale: str = __version__) -> dict:
     return trier_nouveautes(liste, locale)
 
 
-def trier_nouveautes(liste: list, locale: str = __version__) -> dict:
+def trier_nouveautes(liste: list, locale: str = __version__, essai: bool = ESSAI) -> dict:
     versions = []
     for d in liste:
         if d.get("draft"):
             continue
         v = str(d.get("tag_name", "")).lstrip("vV")
-        if v and plus_recente(v, locale):
+        if v and plus_recente(v, locale, essai):
             versions.append((v, (d.get("body") or "").strip(), d.get("html_url") or PAGE, d.get("assets") or []))
     versions.sort(key=lambda x: _numeros(x[0]), reverse=True)
     if not versions:

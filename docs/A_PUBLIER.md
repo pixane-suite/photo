@@ -5,6 +5,8 @@ plusieurs modifications. Ce jour-là, tout ce qui est listé ici sert à mettre 
 etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jour).
 
 **Dernière publication : 0.28.0** (29/11/2026, GitHub pixane-suite/photo v0.28.0, version normale).
+Les installateurs fabriqués depuis portent le numéro 0.29.0 avec la marque « essai » (demandée par Christophe le 29/11/2026) :
+la 0.29.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
@@ -12,7 +14,8 @@ etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jo
 
 ## À mettre à jour le jour de la publication
 
-- [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C.
+- [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C., et **ESSAI = False** (le fichier publié ne doit pas
+      avoir « essai » dans son nom). Juste après la publication : numéro suivant et ESSAI = True.
 - [ ] README.md et README.en.md, liste « Ce que Pixane sait faire » (écrite à la main).
 - [ ] Recopier le guide dans les README : `.venv\Scripts\python outils\readme.py`.
 - [ ] FEUILLE_DE_ROUTE : ligne « Dernière version d'essai ».

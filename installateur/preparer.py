@@ -61,13 +61,15 @@ def main():
     for f in ("LICENSE", "LICENSE.en.txt"):              # licence MIT : le nom de l'auteur reste avec le programme
         shutil.copy2(RACINE / f, SORTIE / f)
     shutil.copy2(RACINE / "pixane" / "ressources" / "pixane.ico", SORTIE / "pixane.ico")
-    version = re.search(r'__version__ = "([^"]+)"', (RACINE / "pixane" / "__init__.py").read_text()).group(1)
+    version = re.search(r'__version__ = "([^"]+)"', (RACINE / "pixane" / "__init__.py").read_text(encoding="utf-8")).group(1)
     # python\Pixane.exe : pythonw.exe nommé « Pixane » (Gestionnaire des tâches, pare-feu) avec l'icône
     from lanceur import fabriquer
     fabriquer(python / "pythonw.exe", SORTIE / "pixane.ico", python / "Pixane.exe", version)
     # compilé d'avance : Program Files est en lecture seule, Python ne pourrait pas le faire au démarrage
     compileall.compile_dir(SORTIE, quiet=1, workers=0)
     (RACINE / "publication" / "version.txt").write_text(version, encoding="ascii")
+    essai = re.search(r"^ESSAI = True", (RACINE / "pixane" / "__init__.py").read_text(encoding="utf-8"), re.M)
+    (RACINE / "publication" / "marque.txt").write_text("essai" if essai else "", encoding="ascii")
     # vérification : rien de personnel
     suspects = [p for p in SORTIE.rglob("*") if p.suffix.lower() in (".log", ".jpg", ".jpeg", ".safetensors",
                                                                       ".ckpt", ".pt", ".pth", ".piximg", ".ora")

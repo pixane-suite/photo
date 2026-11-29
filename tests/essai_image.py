@@ -171,8 +171,12 @@ verifier(f.vue_historique.stack() is f.historique, "panneau Historique relié à
 d = APropos(None, f)
 verifier("Pixane Photo" in d.findChildren(type(f.valeur_zoom))[0].text(), "fenêtre À propos")
 d.deleteLater()
-verifier(mises_a_jour.plus_recente("0.2.0", "0.1.0") and not mises_a_jour.plus_recente("0.1.0", "0.1.0")
-         and mises_a_jour.plus_recente("v1.0", "0.9.9"), "comparaison des versions")
+verifier(mises_a_jour.plus_recente("0.2.0", "0.1.0", False) and not mises_a_jour.plus_recente("0.1.0", "0.1.0", False)
+         and mises_a_jour.plus_recente("v1.0", "0.9.9", False), "comparaison des versions")
+verifier(mises_a_jour.plus_recente("0.1.0", "0.1.0", True) and not mises_a_jour.plus_recente("0.0.9", "0.1.0", True)
+         and len(mises_a_jour.trier_nouveautes([{"tag_name": "v0.1.0"}], "0.1.0", True)["versions"]) == 1
+         and not mises_a_jour.trier_nouveautes([{"tag_name": "v0.1.0"}], "0.1.0", False)["versions"],
+         "version d'essai : la version publiée du même numéro est proposée")
 publiees = [{"tag_name": "v0.4.0", "body": "ancienne"}, {"tag_name": "v0.6.0", "body": "### Nouveautés\n- six"},
             {"tag_name": "v0.5.1", "body": "### Corrections\n- bug", "draft": True},
             {"tag_name": "v0.5.0", "body": "### Nouveautés\n- cinq", "html_url": "https://exemple/0.5.0"}]

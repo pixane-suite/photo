@@ -14,6 +14,15 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; /DMarque=essai : installateur fabriqué avant la publication (vrai identifiant, « 0.29.0 essai » ; rien à voir avec
+; /DEssai, la copie à part pour essayer l'installateur lui-même)
+#ifdef Marque
+  #define AppVersionVue AppVersion + " " + Marque
+  #define NomVersion AppVersion + "-" + Marque
+#else
+  #define AppVersionVue AppVersion
+  #define NomVersion AppVersion
+#endif
 
 ; ESSAIS SUR LE PC DE CHRISTOPHE : compiler avec /DEssai (identifiant et nom à part). Un essai fait avec le vrai
 ; AppId puis désinstallé efface l'inscription de la vraie installation (registre, menu Démarrer, raccourci Bureau) :
@@ -39,8 +48,8 @@ AppId={{89EBA9CC-CDC6-468F-A638-3F71B48EE9A3}
 #define CleDesinst "Software\Microsoft\Windows\CurrentVersion\Uninstall\{89EBA9CC-CDC6-468F-A638-3F71B48EE9A3}_is1"
 AppName=Pixane Photo
 #endif
-AppVersion={#AppVersion}
-AppVerName=Pixane Photo {#AppVersion}
+AppVersion={#AppVersionVue}
+AppVerName=Pixane Photo {#AppVersionVue}
 AppPublisher=chrypox
 AppCopyright=© 2026 Georges Christophe (chrypox)
 ShowLanguageDialog=yes
@@ -61,7 +70,7 @@ OutputDir=..\publication\installateur
 #ifdef Essai
 OutputBaseFilename=Pixane-Photo-Setup-{#AppVersion}-64bits-ESSAI
 #else
-OutputBaseFilename=Pixane-Photo-Setup-{#AppVersion}-64bits
+OutputBaseFilename=Pixane-Photo-Setup-{#NomVersion}-64bits
 #endif
 SetupIconFile=..\pixane\ressources\pixane.ico
 UninstallDisplayIcon={app}\pixane.ico

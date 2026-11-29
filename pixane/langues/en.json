@@ -2361,5 +2361,6 @@
  "Ce fichier SVG n'est pas lisible.": "This SVG file cannot be read.",
  "Enregistré : {chemin}  —  textes et formes en tracés, photos et effets en images ; pour tout garder modifiable, enregistre aussi en .piximg": "Saved: {chemin}  —  texts and shapes as paths, photos and effects as images; to keep everything editable, also save as .piximg",
  "Ouvrir un SVG": "Open an SVG",
- "SVG, textes et formes vectoriels": "SVG, vector texts and shapes"
+ "SVG, textes et formes vectoriels": "SVG, vector texts and shapes",
+ "essai": "test"
 }

@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPen, QPix
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QGridLayout,
                                QHBoxLayout, QLabel, QPushButton, QSlider, QSpinBox, QVBoxLayout)
 
-from . import __version__
+from .mises_a_jour import version_affichee
 from .document import taille_redressee
 from .langue import tr
 
@@ -338,7 +338,7 @@ class APropos(QDialog):
             logo.setPixmap(icone)
             haut.addWidget(logo, 0, Qt.AlignTop)
         texte = QLabel(
-            f"<h2 style='margin:0'>Pixane Photo {__version__}</h2>"
+            f"<h2 style='margin:0'>Pixane Photo {version_affichee()}</h2>"
             + "<p style='margin-top:2px'><i>" + tr("Fait partie de la Suite Pixane.") + "</i></p>"
             + tr("<p>Éditeur photo avec retouche par IA sur votre PC.</p>"
                  "<p>Pixane Photo est pensé pour celles et ceux qui débutent en retouche photo, ou qui en ont peu "

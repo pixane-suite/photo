@@ -14,7 +14,7 @@ if not defined ISCC for /f "delims=" %%i in ('where ISCC.exe 2^>nul') do set ISC
 
 call :work > installateur.log 2>&1
 
-if exist "publication\installateur\Pixane-Photo-Setup-%VERSION%-64bits.exe" explorer /select,"publication\installateur\Pixane-Photo-Setup-%VERSION%-64bits.exe"
+if defined NOM if exist "publication\installateur\%NOM%" explorer /select,"publication\installateur\%NOM%"
 endlocal
 goto :eof
 
@@ -26,6 +26,13 @@ if errorlevel 1 (
   goto :done
 )
 set /p VERSION=<publication\version.txt
+rem Marque essai (ESSAI = True dans pixane\__init__.py) : installateur fabrique avant la publication.
+set MARQUE=
+set /p MARQUE=<publication\marque.txt
+set NOM=Pixane-Photo-Setup-%VERSION%-64bits.exe
+set OPTION=
+if "%MARQUE%"=="essai" set NOM=Pixane-Photo-Setup-%VERSION%-essai-64bits.exe
+if "%MARQUE%"=="essai" set OPTION=/DMarque=essai
 echo.
 echo === Inno Setup, version %VERSION% ===
 if not defined ISCC (
@@ -33,13 +40,13 @@ if not defined ISCC (
   goto :done
 )
 echo Compilateur : %ISCC%
-%ISCC% /DAppVersion=%VERSION% installateur\Pixane.iss
+%ISCC% /DAppVersion=%VERSION% %OPTION% installateur\Pixane.iss
 if errorlevel 1 (
   echo ECHEC de l'installateur.
   goto :done
 )
 echo.
-echo Installateur cree : publication\installateur\Pixane-Photo-Setup-%VERSION%-64bits.exe
+echo Installateur cree : publication\installateur\%NOM%
 :done
 echo.
 echo === FIN ===

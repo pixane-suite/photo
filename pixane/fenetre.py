@@ -125,13 +125,12 @@ class FenetreNouveautes(QDialog):
     def __init__(self, info: dict, parent=None):
         super().__init__(parent)
         from PySide6.QtWidgets import QDialogButtonBox, QTextBrowser
-        from . import __version__
         self.setWindowTitle(tr("Mise à jour"))
         self.resize(640, 520)
         lay = QVBoxLayout(self)
         n = len(info["versions"])
         titre = QLabel(tr("<b>Pixane Photo {v} est disponible</b> (vous avez la {actuelle}).", v=info["version"],
-                          actuelle=__version__) + (" " + tr("{n} versions depuis la vôtre.", n=n) if n > 1 else ""))
+                          actuelle=mises_a_jour.version_affichee()) + (" " + tr("{n} versions depuis la vôtre.", n=n) if n > 1 else ""))
         titre.setWordWrap(True)
         lay.addWidget(titre)
         lay.addWidget(QLabel(tr("Ce qui change :")))
