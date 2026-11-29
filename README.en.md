@@ -11,6 +11,8 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 > **No online AI.** Pixane Photo never sends your photos over the Internet: every AI action runs on your computer, with models installed on your disk. No account, no subscription, no limit. The Internet is only used to download the AI engine once; after that, Pixane Photo works even offline.
 >
 > **Speed depends on your PC**, above all on the **graphics card**: the more powerful it is (and the more memory it has), the faster the AI processing. See [System requirements](#system-requirements).
+>
+> **AI is not magic**: a good result comes from one small edit after another.
 
 ## What Pixane Photo can do
 

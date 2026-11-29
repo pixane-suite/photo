@@ -3724,7 +3724,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         from .dialogues import Attente
         titre = tr("Mise à jour")
         annuler = threading.Event()
-        attente = Attente(tr("Téléchargement de Pixane Photo {v}", v=info["version"]), self)
+        attente = Attente(tr("Téléchargement de Pixane Photo {v}", v=info["version"]), self, astuce=False)
         attente.annuler.connect(annuler.set)
 
         def calcul(progres):

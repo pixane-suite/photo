@@ -644,7 +644,8 @@ class Attente(QDialog):
     """Fenêtre « calcul en cours » : étape, barre de progression, temps, bouton Annuler."""
     annuler = Signal()
 
-    def __init__(self, titre: str, parent=None):
+    def __init__(self, titre: str, parent=None, astuce: bool = True):
+        """astuce : rappel sur l'IA, en petit (False quand on ne calcule pas avec l'IA : téléchargement)."""
         super().__init__(parent)
         self.setWindowTitle(titre)
         self.setModal(True)
@@ -664,6 +665,12 @@ class Attente(QDialog):
         lay.addWidget(self.etape)
         lay.addWidget(self.barre)
         lay.addWidget(self.temps)
+        self.astuce = None
+        if astuce:
+            self.astuce = QLabel(tr("L'IA n'est pas magique : c'est petite retouche après petite retouche que l'on obtient un bon résultat."))
+            self.astuce.setObjectName("discret")
+            self.astuce.setWordWrap(True)
+            lay.addWidget(self.astuce)
         lay.addWidget(self.bouton, alignment=Qt.AlignRight)
         self.setFixedWidth(440)
 

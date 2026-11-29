@@ -534,6 +534,7 @@ only that one**, even if other layers are visible: so choose the photo's layer b
 
 ### While computing
 A window shows the current step, a **progress bar**, the elapsed time and the **estimated time left**.
+A reminder is written there in small print: AI is not magic, you move forward by small edits.
 **Cancel** stops the computation.
 
 ### Erase (Shift+E)
@@ -1602,6 +1603,8 @@ Everything can be undone with Ctrl+Z.
 Advice for better results. This chapter also opens from **Help > Tips**.
 
 ### Artificial intelligence
+- **AI is not magic**: a good result comes from one small edit after another. Work in small areas, keep the best
+  option, then start again from it.
 - **Remove tool (AI)**: use a **very good quality** image and work in **small areas**, one after another. The
   better the image quality, the more the removal respects the original image.
 - **Erase**: paint **a little wider** than the object, shadow included. The analysis before erasing offers to add

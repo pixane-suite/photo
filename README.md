@@ -11,6 +11,8 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 > **Aucune IA en ligne.** Pixane Photo n'envoie jamais vos photos sur Internet : toutes les actions IA tournent sur votre ordinateur, avec des modèles installés sur votre disque. Pas de compte, pas d'abonnement, pas de limite. Internet sert seulement à télécharger le moteur IA une fois ; ensuite, Pixane Photo marche même sans connexion.
 >
 > **La vitesse dépend de votre PC**, surtout de la **carte graphique** : plus elle est puissante (et plus elle a de mémoire), plus les traitements IA vont vite. Voir [Configuration](#configuration).
+>
+> **L'IA n'est pas magique** : c'est petite retouche après petite retouche que l'on obtient un bon résultat.
 
 ## Ce que Pixane Photo sait faire
 

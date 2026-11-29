@@ -554,7 +554,7 @@ avant de lancer.
 
 ### Pendant le calcul
 Une fenêtre affiche l'étape en cours, une **barre de progression**, le temps écoulé et le **temps restant estimé**.
-**Annuler** arrête le calcul.
+**Annuler** arrête le calcul. Un rappel y est écrit en petit : l'IA n'est pas magique, on avance par petites retouches.
 
 ### Effacer (Maj+E)
 Enlève ce qui est peint en rouge et reconstruit le fond.
@@ -1677,6 +1677,8 @@ Tout s'annule par Ctrl+Z.
 Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par **Aide > Astuces**.
 
 ### Intelligence artificielle
+- **L'IA n'est pas magique** : c'est petite retouche après petite retouche que l'on obtient un bon résultat. Travaillez
+  par petites zones, gardez la meilleure proposition, puis recommencez dessus.
 - **Outil Supprimer (IA)** : utilisez une image de **très bonne qualité** et travaillez par **petites zones**, l'une
   après l'autre. Plus l'image est de bonne qualité, plus la suppression respecte l'image d'origine.
 - **Effacer** : peignez **un peu plus large** que l'objet, ombre comprise. L'analyse avant d'effacer propose de
