@@ -363,6 +363,15 @@ def apercu_fichier(chemin: str, largeur: int, hauteur: int) -> QImage:
                             break
         elif ext == ".psd":
             img = _vignette_psd(chemin)
+        elif ext in (".svg", ".svgz"):
+            from .svg import lire_svg, taille_dans
+            img = lire_svg(chemin, taille_dans(chemin, max(largeur, hauteur)))
+        elif ext == ".avif":
+            from PIL import Image
+            from .document import pil_vers_qimage
+            with Image.open(chemin) as im:
+                im.thumbnail((largeur * 2, hauteur * 2))
+                img = pil_vers_qimage(im)
         else:
             from .raw import est_raw
             if est_raw(chemin):

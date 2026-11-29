@@ -2355,5 +2355,11 @@
  "Le texte « {nom} » devient une image (Ctrl+Z pour revenir).": "The text “{nom}” becomes an image (Ctrl+Z to undo).",
  "Fond uni (sans IA)": "Plain background (no AI)",
  "Formes : glisse pour dessiner (Maj : carré, cercle, ligne droite) ; « Par points » : un clic par point, clic sur le premier (ou Entrée) pour fermer ; « Main levée » : dessine le tour. Chaque forme va dans un calque de forme, qui reste modifiable : choisis-le et change en haut son remplissage, son contour, son épaisseur.": "Shapes: drag to draw (Shift: square, circle, straight line); “Point by point”: one click per point, click the first one (or Enter) to close; “Freehand”: draw the outline. Each shape goes into a shape layer, which stays editable: select it and change its fill, stroke and thickness at the top.",
- "Résultat mis dans un nouveau calque : le calque choisi ne peut pas le recevoir (texte, groupe, réglage, caché ou verrouillé).": "Result placed in a new layer: the selected layer cannot receive it (text, group, adjustment, hidden or locked)."
+ "Résultat mis dans un nouveau calque : le calque choisi ne peut pas le recevoir (texte, groupe, réglage, caché ou verrouillé).": "Result placed in a new layer: the selected layer cannot receive it (text, group, adjustment, hidden or locked).",
+ "Aucune photo (JPG, PNG, TIFF, WebP, AVIF, BMP, RAW) dans ce dossier.": "No photo (JPG, PNG, TIFF, WebP, AVIF, BMP, RAW) in this folder.",
+ "Ce dessin est vectoriel : il est net à toutes les tailles. Pixane Photo l'ouvre en pixels, choisissez à quelle taille.": "This drawing is vector: it is sharp at any size. Pixane Photo opens it in pixels, choose the size.",
+ "Ce fichier SVG n'est pas lisible.": "This SVG file cannot be read.",
+ "Enregistré : {chemin}  —  textes et formes en tracés, photos et effets en images ; pour tout garder modifiable, enregistre aussi en .piximg": "Saved: {chemin}  —  texts and shapes as paths, photos and effects as images; to keep everything editable, also save as .piximg",
+ "Ouvrir un SVG": "Open an SVG",
+ "SVG, textes et formes vectoriels": "SVG, vector texts and shapes"
 }

@@ -36,7 +36,7 @@ FORMAT_IMAGE = QImage.Format_RGBA8888
 FORMAT_SELECTION = QImage.Format_ARGB32_Premultiplied
 FORMAT_CALQUE = QImage.Format_ARGB32_Premultiplied
 
-EXTENSIONS_LECTURE = "*.piximg *.jpg *.jpeg *.png *.tif *.tiff *.webp *.bmp *.ora *.psd *.exr *.hdr " + filtre_raw()
+EXTENSIONS_LECTURE = "*.piximg *.jpg *.jpeg *.png *.tif *.tiff *.webp *.avif *.svg *.svgz *.bmp *.ora *.psd *.exr *.hdr " + filtre_raw()
 EXTENSIONS_NATIVES = (".piximg",)             # projet Pixane Photo
 EXTENSIONS_CALQUES = EXTENSIONS_NATIVES + (".ora", ".psd")    # formats qui gardent les calques
 
@@ -586,6 +586,7 @@ class Document(QObject):
         self.plans: list = []                # plans de travail : [nom, x, y, largeur, hauteur] ; hors Annuler
         self.dpi: float = 72.0               # résolution (points par pouce), gardée dans les fichiers
         self.mode: str = "rvb"               # « rvb » ou « gris » (niveaux de gris : l'image vue et enregistrée)
+        self.svg_origine: Path | None = None # fichier SVG d'où vient l'image (dessin vectoriel)
         self.nom: str | None = None          # nom d'une image nouvelle, pas encore enregistrée
         self.epreuve: tuple | None = None    # (profil CMJN, intention) : aperçu « comme à l'impression » à l'écran
         self._apercu: tuple | None = None    # (clé, image) de l'aperçu d'impression
@@ -762,8 +763,14 @@ class Document(QObject):
 
     # ---------------------------------------------------------- fichiers
     @classmethod
-    def ouvrir(cls, chemin: str | Path) -> "Document":
+    def ouvrir(cls, chemin: str | Path, taille_svg: tuple[int, int] | None = None) -> "Document":
+        """taille_svg : taille en pixels d'un dessin SVG (sinon la taille proposée, voir svg.taille_svg)."""
         chemin = Path(chemin)
+        from . import svg
+        if svg.est_svg(chemin):
+            doc = cls(svg.lire_svg(chemin, taille_svg).convertToFormat(FORMAT_IMAGE), chemin)
+            doc.svg_origine = chemin              # jamais remplacé par une image (voir Fenetre.enregistrer)
+            return doc
         if chemin.suffix.lower() == ".psd":
             from .psd import lire_psd
             calques, icc, remarques = lire_psd(chemin)
@@ -849,7 +856,7 @@ class Document(QObject):
         self.modifie = False
 
     def exporter(self, chemin: str | Path, qualite: int = 95, filigrane: dict | None = None) -> None:
-        """Image à plat (JPEG, PNG, TIFF, WebP, BMP), pleine taille, avec résolution, profil de couleur et EXIF.
+        """Image à plat (JPEG, PNG, TIFF, WebP, AVIF, BMP), pleine taille, avec résolution, profil de couleur et EXIF.
         Le document ne change pas (ni son fichier, ni « modifié ») : c'est une copie (Fichier > Exporter sous).
         Document 16 bits : PNG et TIFF enregistrés en 16 bits (les autres formats n'en ont que 8). Document 32 bits :
         TIFF en 32 bits, PNG en 16 bits. EXR et .hdr : toujours en 32 bits (HDR)."""
@@ -863,17 +870,24 @@ class Document(QObject):
         if filigrane is None and self.profondeur > 8 and ext in (".png", ".tif", ".tiff"):
             self._exporter16(chemin, ext)
             return
+        from . import svg
+        if svg.est_svg(chemin) and filigrane is None:     # textes et formes en tracés, le reste en images
+            svg.ecrire_svg(chemin, self)
+            return
         im = qimage_vers_pil(self.image_tramee())
         if filigrane is not None:                     # filigrane (Fichier > Filigrane) : sur la copie seulement
             from .filigrane import appliquer
             im = appliquer(im, filigrane)
+            if svg.est_svg(chemin):
+                svg.ecrire_svg(chemin, self, pil_vers_qimage(im))
+                return
         opaque = bool(np.all(np.asarray(im)[:, :, 3] == 255))
         options = {}
         if self.icc and self.mode != "gris":
             options["icc_profile"] = self.icc
-        if ext != ".webp":
+        if ext not in (".webp", ".avif"):
             options["dpi"] = (self.dpi, self.dpi)
-        if self.exif and ext in (".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".png"):
+        if self.exif and ext in (".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".png", ".avif"):
             try:
                 ex = Image.Exif()
                 ex.load(self.exif)
@@ -884,8 +898,10 @@ class Document(QObject):
         if ext in (".jpg", ".jpeg"):
             im = im.convert("RGB")
             options.update(quality=qualite, subsampling=0 if qualite >= 90 else 2)
-        elif ext == ".webp":
+        elif ext in (".webp", ".avif"):
             options.update(quality=qualite)
+            if ext == ".avif":
+                options.update(subsampling="4:4:4" if qualite >= 90 else "4:2:0")
             if opaque:
                 im = im.convert("RGB")
         elif ext in (".tif", ".tiff"):
@@ -901,9 +917,9 @@ class Document(QObject):
         else:
             raise ValueError(tr("Format non pris en charge : {ext}", ext=ext))
         if self.mode == "gris":                       # niveaux de gris : enregistré en gris (avec la transparence)
-            im = im.convert("LA" if im.mode == "RGBA" and ext in (".png", ".webp") else "L")
-            if ext == ".webp":
-                im = im.convert("RGBA" if im.mode == "LA" else "RGB")   # WebP n'a pas de gris
+            im = im.convert("LA" if im.mode == "RGBA" and ext in (".png", ".webp", ".avif") else "L")
+            if ext in (".webp", ".avif"):
+                im = im.convert("RGBA" if im.mode == "LA" else "RGB")   # WebP et AVIF (de Pillow) n'ont pas de gris
         im.save(chemin, **options)
 
     def _exporter16(self, chemin: Path, ext: str) -> None:

@@ -2457,7 +2457,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 self._installer_document(d)
                 return
         try:
-            doc = Document.ouvrir(chemin)
+            from . import svg
+            taille = None
+            if svg.est_svg(chemin):                  # dessin vectoriel : à quelle taille l'ouvrir ?
+                taille = svg.demander_taille(self, chemin)
+                if taille is None:
+                    return
+            doc = Document.ouvrir(chemin, taille)
         except Exception as e:
             QMessageBox.critical(self, tr("Ouvrir"), tr("Impossible d'ouvrir ce fichier :\n{erreur}", erreur=e))
             return
@@ -2500,7 +2506,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if not self.doc:
             return False
         from .raw import est_raw
-        if self.doc.chemin is None or est_raw(self.doc.chemin):    # un RAW n'est jamais remplacé
+        if (self.doc.chemin is None or est_raw(self.doc.chemin)      # un RAW n'est jamais remplacé, ni un dessin
+                or self.doc.chemin == self.doc.svg_origine):          # SVG ouvert en pixels (il serait perdu)
             return self.enregistrer_sous()
         rep = QMessageBox.question(self, tr("Enregistrer"),
                                    tr("Remplacer le fichier d'origine ?\n{chemin}\n\n"
@@ -2523,6 +2530,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             ext = self.doc.chemin.suffix if garde else ".piximg"
             if est_raw(self.doc.chemin):
                 ext = ".piximg" if plusieurs else ".jpg"
+            if self.doc.chemin == self.doc.svg_origine:
+                ext = ".piximg" if plusieurs else ".png"
             ajout = getattr(self.doc, "suffixe_nom", None) or tr("_retouche")
             propose = str(self.doc.chemin.with_name(self.doc.chemin.stem + ajout + ext))
         else:
@@ -2531,7 +2540,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                                                                            else ".jpg")))
         formats = [tr("Projet Pixane Photo") + " (*.piximg)", tr("Photoshop, avec les calques") + " (*.psd)",
                    tr("OpenRaster, pour Krita et GIMP") + " (*.ora)",
-                   "JPEG (*.jpg)", "PNG (*.png)", "TIFF (*.tif)", "WebP (*.webp)",
+                   "JPEG (*.jpg)", "PNG (*.png)", "TIFF (*.tif)", "WebP (*.webp)", "AVIF (*.avif)",
+                   tr("SVG, textes et formes vectoriels") + " (*.svg)",
                    tr("OpenEXR, 32 bits (HDR)") + " (*.exr)", tr("Radiance, 32 bits (HDR)") + " (*.hdr)"]
         if self.doc.chemin and self.doc.chemin.suffix.lower() == ".psd":
             formats.insert(0, formats.pop(1))           # photo venue de Photoshop : PSD proposé d'abord
@@ -2563,7 +2573,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         ext = chemin.suffix.lower()
         textes = any(c.texte is not None for c in self.doc.calques)
         styles = any(c.style is not None and not c.style.vide() for c in self.doc.calques)
-        if len(self.doc.calques) > 1 and ext not in EXTENSIONS_CALQUES:
+        if ext in (".svg", ".svgz"):
+            self.statusBar().showMessage(tr("Enregistré : {chemin}  —  textes et formes en tracés, photos et effets en "
+                                            "images ; pour tout garder modifiable, enregistre aussi en .piximg",
+                                            chemin=chemin), 10000)
+        elif len(self.doc.calques) > 1 and ext not in EXTENSIONS_CALQUES:
             self.statusBar().showMessage(tr("Enregistré à plat (sans les calques) : {chemin}  —  pour garder les "
                                             "calques, enregistre aussi en .piximg", chemin=chemin), 10000)
         elif ext in (".ora", ".psd") and textes:
@@ -2615,7 +2629,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         for u in urls:
             if sur_photo and not u.lower().endswith(projets):
                 try:
-                    lu = Document.ouvrir(u)
+                    from . import svg
+                    cote = max(32, round(max(self.doc.taille()) / 2))    # dessin SVG : la moitié de la photo
+                    lu = Document.ouvrir(u, svg.taille_dans(u, cote) if svg.est_svg(u) else None)
                 except Exception:                      # pas une image lisible : on essaie de l'ouvrir
                     self.charger(u)
                     continue
@@ -3072,7 +3088,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if self.canevas.transfo is not None:
             self._valider_transfo()
         formats = {".jpg": "JPEG (*.jpg)", ".png": tr("PNG (avec la transparence)") + " (*.png)",
-                   ".tif": "TIFF (*.tif)", ".webp": "WebP (*.webp)",
+                   ".tif": "TIFF (*.tif)", ".webp": "WebP (*.webp)", ".avif": "AVIF (*.avif)",
+                   ".svg": tr("SVG, textes et formes vectoriels") + " (*.svg)",
                    ".exr": tr("OpenEXR, 32 bits (HDR)") + " (*.exr)", ".hdr": tr("Radiance, 32 bits (HDR)") + " (*.hdr)"}
         ext = self.reglages.value("exporter_format", ".jpg")
         ext = ext if ext in formats else ".jpg"
@@ -3088,7 +3105,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if not chemin:
             return
         chemin = Path(chemin)
-        if chemin.suffix.lower() not in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".exr", ".hdr"):
+        if chemin.suffix.lower() not in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".avif", ".svg", ".svgz", ".exr",
+                                         ".hdr"):
             chemin = chemin.with_name(chemin.name + next(e for e in formats if formats[e] == filtre))
         self.reglages.setValue("exporter_format", {".jpeg": ".jpg", ".tiff": ".tif"}.get(chemin.suffix.lower(),
                                                                                          chemin.suffix.lower()))

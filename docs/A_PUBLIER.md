@@ -15,6 +15,8 @@ Les installateurs fabriqués depuis porteront le numéro 0.28.0 (non publiés), 
 - **Formes** : « Par points » (un clic par point) et « Main levée » (comme le lasso) ; le résultat est un calque de forme modifiable.
 - **Effacer sur un fond propre** (uni, dégradé, grain) : proposition « Fond uni (sans IA) », sans trace, halo des lettres compris ; résultats de l'IA ramenés à la couleur du fond ; pareil avec l'outil Supprimer (J).
 - **L'IA travaille sur le calque choisi, et lui seul**, même si d'autres calques sont visibles.
+- **AVIF** : ouvrir, enregistrer, exporter (aussi pour le web et par lot).
+- **SVG** : ouvrir (à la taille choisie, net ; aussi en le glissant sur une photo) et enregistrer (textes et formes en tracés vectoriels, photos en images). L'original n'est jamais remplacé.
 
 ## Corrections
 

@@ -132,13 +132,16 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 
 ## 2. Opening and saving
 
-- **File > Open** (Ctrl+O): JPG, PNG, TIFF, WebP, BMP, **HDR** images **.exr** (OpenEXR) and **.hdr** (Radiance),
+- **File > Open** (Ctrl+O): JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, **HDR** images **.exr** (OpenEXR) and **.hdr** (Radiance),
   and the **.piximg**, **.ora** and **.psd** (Photoshop) layered files.
   The photo is rotated according to the camera orientation.
 - Camera **RAW files** (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus .ORF, Panasonic
   .RW2, Pentax .PEF…): they open like a photo, developed with the camera's white balance (LibRaw library); then
   retouch with the adjustments (Levels, Curves, Balance…). The RAW file is never replaced: **Save** suggests
   another file (JPG, or .piximg if there are layers).
+- **SVG** (.svg, .svgz: logos, icons): a vector drawing, sharp at any size; Pixane Photo asks **at which size** to open
+  it, then it becomes a pixel image. Dropped on a photo, it becomes a layer whose long side is half that of the photo.
+  **Save** never replaces the original drawing.
 - **Save** (Ctrl+S), **Save as** (Ctrl+Shift+S):
   - **.piximg** (Pixane Photo project): Pixane Photo's own format. Keeps **everything**: layers (names, order, visibility,
     opacity, lock), **editable texts** and **editable layer styles**. Suggested automatically when the image has several layers or a text.
@@ -154,7 +157,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
     PSD opens flattened (a single layer). Large .psb documents are not supported.
   - **PSD files saved by Pixane Photo**: layers, groups, masks and blend modes are kept; styles are baked into the
     pixels; an adjustment layer becomes an image layer (the adjusted result).
-  - **JPG** (quality 95), **PNG**, **TIFF**, **WebP**: the **flattened** image (what you see, layers merged).
+  - **.svg**: **text** and **shape** layers become vector paths, sharp at any size (texts are no longer editable, but the
+    font is not needed to see them). **Photos** are included as images. A blend mode, style, clipping mask, group or
+    adjustment layer is turned into an image **together with everything below it**. To turn a photo or a logo into
+    paths: *Image > Vectorize*.
+  - **JPG** (quality 95), **PNG**, **TIFF**, **WebP**, **AVIF** (very light, keeps transparency): the **flattened** image (what you see, layers merged).
     A message reminds you of this if the image has several layers.
   Camera information (EXIF) and the colour profile are kept.
 - **Undo** (Ctrl+Z) / **Redo** (Ctrl+Y or Ctrl+Shift+Z): every edit and every selection can be undone (30 steps).
@@ -176,11 +183,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 - **If an error occurs**: when a command fails, Pixane Photo shows it and writes it to
   `%LOCALAPPDATA%\Pixane\erreurs.log` (useful to report the problem).
 - **File > Export as…** (Ctrl+Alt+Shift+W): a copy **for a normal send** (printer, friend, USB stick): full size,
-  full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF or WebP.
+  full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF, WebP, AVIF or SVG.
   The open photo does not change (it still needs saving if it was modified); Pixane Photo never offers to overwrite the
   original photo and remembers the last format chosen.
 - **File > Export for web…** (Ctrl+Alt+Shift+S): a light copy for the Internet, without touching the photo.
-  - **Format**: JPEG (photos), **WebP** (lighter at the same quality, keeps transparency), PNG (lossless).
+  - **Format**: JPEG (photos), **WebP** (lighter at the same quality, keeps transparency), **AVIF** (often even lighter), PNG (lossless).
   - **Shrink: longest side** (for example 2048 px); never enlarged.
   - **Quality** (30 to 100; about 80 is enough for the web).
   - The **file size** is shown live.
@@ -195,7 +202,7 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   - **Photos to process** (source folder, never modified) and **Results in** (another folder).
   - Options: **Shrink** (longest side), **Auto adjust** (brightness, contrast, temperature, like the Auto button),
     **AI upscale ×2** (RealESRGAN), **Remove background** (results as transparent PNG), **Format** (keep, JPEG,
-    WebP, PNG) and quality, **Add to name** (e.g. `_web`).
+    WebP, AVIF, PNG) and quality, **Add to name** (e.g. `_web`).
   - A bar shows progress; **Stop** finishes the current photo then stops. A photo that causes a problem is listed
     at the end; the others are done.
   - **Action**: an action recorded in the **Actions** panel (see chapter 9) is played on each photo.

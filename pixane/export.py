@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
 
 from .langue import tr
 
-FORMATS = {"jpg": ("JPEG", ".jpg"), "webp": ("WebP", ".webp"), "png": ("PNG", ".png")}
+FORMATS = {"jpg": ("JPEG", ".jpg"), "webp": ("WebP", ".webp"), "avif": ("AVIF", ".avif"), "png": ("PNG", ".png")}
 
 
 def taille_lisible(n: int) -> str:
@@ -59,6 +59,11 @@ def encoder(im: Image.Image, fmt: str, qualite: int, metadonnees: bool = False, 
             im = im.convert("RGB")
         options.update(quality=int(qualite), method=6)
         nom = "WEBP"
+    elif fmt == "avif":
+        if opaque:
+            im = im.convert("RGB")
+        options.update(quality=int(qualite), subsampling="4:4:4" if qualite >= 90 else "4:2:0")
+        nom = "AVIF"
     else:
         if opaque:
             im = im.convert("RGB")
@@ -188,7 +193,7 @@ class DialogueExport(QDialog):
 
 
 # ------------------------------------------------------------------ traitement par lot
-EXTENSIONS = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp")
+EXTENSIONS = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".avif", ".bmp")
 
 
 def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=None) -> Path:
@@ -226,7 +231,7 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
         im = filigrane.appliquer(im, opts["filigrane"])
     fmt = opts.get("format", "jpg")
     if fmt == "garder":
-        fmt = {".png": "png", ".webp": "webp"}.get(chemin.suffix.lower(), "jpg")
+        fmt = {".png": "png", ".webp": "webp", ".avif": "avif"}.get(chemin.suffix.lower(), "jpg")
     if opts.get("arriere_plan") and fmt == "jpg":
         fmt = "png"                                    # garder la transparence
     donnees = encoder(im, fmt, opts.get("qualite", 90), opts.get("meta", False), exif, icc)
@@ -395,7 +400,7 @@ class DialogueLot(QDialog):
             return
         photos = self.photos()
         if not photos:
-            QMessageBox.information(self, self.windowTitle(), tr("Aucune photo (JPG, PNG, TIFF, WebP, BMP, RAW) "
+            QMessageBox.information(self, self.windowTitle(), tr("Aucune photo (JPG, PNG, TIFF, WebP, AVIF, BMP, RAW) "
                                                                  "dans ce dossier."))
             return
         r = self.f.reglages

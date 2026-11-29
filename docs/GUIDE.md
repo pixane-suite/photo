@@ -136,13 +136,16 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 
 ## 2. Ouvrir et enregistrer
 
-- **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
+- **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
   (Radiance), et les fichiers à calques **.piximg**, **.ora** et **.psd** (Photoshop).
   La photo est redressée selon son orientation d'appareil.
 - **Fichiers RAW** des appareils photo (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus
   .ORF, Panasonic .RW2, Pentax .PEF…) : ils s'ouvrent comme une photo, développés avec la balance des blancs de
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW
   n'est jamais remplacé : **Enregistrer** propose un autre fichier (JPG, ou .piximg s'il y a des calques).
+- **SVG** (.svg, .svgz : logos, icônes) : c'est un dessin vectoriel, net à toutes les tailles ; Pixane Photo demande **à
+  quelle taille** l'ouvrir, puis il devient une image en pixels. Glissé sur une photo, il devient un calque dont le
+  grand côté fait la moitié de la photo. **Enregistrer** ne remplace jamais le dessin d'origine.
 - **Enregistrer** (Ctrl+S), **Enregistrer sous** (Ctrl+Maj+S) :
   - **.piximg** (projet Pixane Photo) : le format de Pixane Photo. Garde **tout** : calques (noms, ordre, visibilité, opacité,
     verrou), **textes modifiables** et **styles de calque modifiables**. Proposé d'office quand l'image a plusieurs calques ou un texte.
@@ -159,7 +162,11 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
     calque). Les grands documents .psb ne sont pas pris en charge.
   - **PSD enregistrés par Pixane Photo** : calques, groupes, masques et modes de fusion sont gardés ; les styles sont mis
     dans les pixels ; un calque de réglage devient un calque d'image (le résultat du réglage).
-  - **JPG** (qualité 95), **PNG**, **TIFF**, **WebP** : l'image **à plat** (ce que vous voyez, calques fusionnés).
+  - **.svg** : les calques de **texte** et de **forme** deviennent des tracés vectoriels, nets à toute taille (les textes
+    ne sont plus modifiables, mais la police n'est pas nécessaire pour les voir). Les **photos** y sont mises en images.
+    Un mode de fusion, un style, un masque d'écrêtage, un groupe ou un calque de réglage est mis en image **avec tout
+    ce qui est dessous**. Pour transformer une photo ou un logo en tracés : *Image > Vectoriser*.
+  - **JPG** (qualité 95), **PNG**, **TIFF**, **WebP**, **AVIF** (très léger, garde la transparence) : l'image **à plat** (ce que vous voyez, calques fusionnés).
     Un message le rappelle si l'image a plusieurs calques.
   Les informations de l'appareil (EXIF) et le profil de couleur sont conservés.
 - **Annuler** (Ctrl+Z) / **Rétablir** (Ctrl+Y ou Ctrl+Maj+Z) : chaque retouche et chaque sélection peut être annulée
@@ -184,10 +191,10 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
 - **Fichier > Exporter sous…** (Ctrl+Alt+Maj+W) : une copie **pour un envoi normal** (imprimeur, ami, clé USB) :
   pleine taille, pleine qualité, résolution, profil de couleur et informations de l'appareil photo gardés. JPEG, PNG
-  (avec la transparence), TIFF ou WebP. La photo ouverte ne change pas (elle reste à enregistrer si elle a été
+  (avec la transparence), TIFF, WebP, AVIF ou SVG. La photo ouverte ne change pas (elle reste à enregistrer si elle a été
   modifiée) ; Pixane Photo ne propose jamais d'écraser la photo d'origine et retient le dernier format choisi.
 - **Fichier > Exporter pour le web…** (Ctrl+Alt+Maj+S) : une copie légère pour Internet, sans toucher à la photo.
-  - **Format** : JPEG (photos), **WebP** (plus léger à qualité égale, garde la transparence), PNG (sans perte).
+  - **Format** : JPEG (photos), **WebP** (plus léger à qualité égale, garde la transparence), **AVIF** (souvent plus léger encore), PNG (sans perte).
   - **Réduire : plus grand côté** (par exemple 2048 px) ; jamais agrandie.
   - **Qualité** (30 à 100 ; 80 environ suffit pour le web).
   - Le **poids du fichier** s'affiche en direct.
@@ -202,7 +209,7 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   - **Photos à traiter** (dossier d'origine, jamais modifié) et **Résultats dans** (un autre dossier).
   - Au choix : **Réduire** (plus grand côté), **Réglage automatique** (luminosité, contraste, température, comme
     le bouton Auto), **Upscale IA ×2** (RealESRGAN), **Supprimer l'arrière-plan** (résultats en PNG transparent),
-    **Format** (garder, JPEG, WebP, PNG) et qualité, **Ajouter au nom** (ex. `_web`).
+    **Format** (garder, JPEG, WebP, AVIF, PNG) et qualité, **Ajouter au nom** (ex. `_web`).
   - Une barre montre l'avancement ; **Arrêter** termine la photo en cours puis s'arrête. Une photo qui pose
     problème est signalée à la fin, les autres sont faites.
   - **Action** : une action enregistrée dans le panneau **Actions** (voir chapitre 9) est jouée sur chaque photo.
