@@ -12,6 +12,8 @@ la 0.29.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Agrandir l'image** : l'herbe et les autres matières sombres de l'ajout étaient effacées (aplat lisse) ; elles sont gardées, et l'ajout reprend la force de matière de la photo.
+
 ## À mettre à jour le jour de la publication
 
 - [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C., et **ESSAI = False** (le fichier publié ne doit pas

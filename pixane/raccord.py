@@ -32,6 +32,9 @@ BANDES_ECART = 8.0             # retrait des bandes : complet jusqu'à 8 niveaux
 TOURBILLONS_ECHELLE = 0.01     # lissage le long du bord (garde un dégradé) : 1 % du côté de l'image
 TOURBILLONS_LONG = 0.08        # lissage en s'éloignant de la photo (retire les tourbillons) : 8 % du côté
 TOURBILLONS_MAX = 3.0          # retirés jusqu'à 3 niveaux, gardés à partir de 6 (dessin voulu)
+MATIERE_MIN = 0.7              # dessin fin (1,5 à 4 px) à partir duquel une zone a une matière (herbe, tissu, mur…)
+MATIERE_GAIN = 1.8             # renforcement maximal de la matière de l'ajout, pour rejoindre celle de la photo
+MATIERE_COULEUR = 24.0         # au-delà de cet écart de couleur, ce n'est plus la même matière que la photo
 UNI_ECART = 4.0                # « Fond prolongé » : écart au fond lissé en dessous duquel le bord est uni
 UNI_PART = 0.97                # part du bord qui doit être unie
 
@@ -307,16 +310,81 @@ def _poids_ajout(H: int, W: int, original: tuple[int, int, int, int], marges, fo
     return t * t * (3 - 2 * t)
 
 
+def _matiere(fin: np.ndarray, k: int = 4) -> np.ndarray:
+    """fin : détail fin (H, W). Force moyenne autour de chaque point, en basse résolution (racine du carré moyen)."""
+    m = _flou(_petit((fin * fin)[:, :, None].astype(np.float32), k), 3.0)
+    return np.sqrt(np.maximum(m[:, :, 0], 0))
+
+
+def _bandes_detail(R: np.ndarray) -> list[np.ndarray]:
+    """Détail de luminosité en trois finesses : moins de 1,5 px, 1,5 à 4 px, 4 à 10 px."""
+    g = _lumi(R)
+    a, b, c = (_flou(g[:, :, None], t)[:, :, 0] for t in (1.5, 4.0, 10.0))
+    return [g - a, a - b, b - c]
+
+
+def renforcer_matiere(R: np.ndarray, marges, original: tuple[int, int, int, int], O: np.ndarray,
+                      fondu: float) -> np.ndarray:
+    """Flux dessine souvent l'herbe, le sable, un tissu… plus plats que la photo : la matière de l'ajout rejoint celle
+    de la photo à la même hauteur (gauche / droite) ou dans la même colonne (haut / bas). Jamais affaiblie ; ni les
+    fonds unis (rien à renforcer), ni un endroit d'une autre couleur que le bord de la photo."""
+    H, W = R.shape[:2]
+    x0, y0, w, h = original
+    k = 4
+    total = np.zeros((H, W), np.float32)
+    P = _petit(R, k)
+    doux = _flou(P, 4.0)
+    ajout = _bandes_detail(R)
+    photo = _bandes_detail(O)
+    forces = [_matiere(d, k) for d in ajout]
+    textures = np.clip((forces[1] - MATIERE_MIN / 2) / (MATIERE_MIN / 2), 0, 1)
+    coul = _flou(_petit(O, k), 4.0)
+    reference = [_matiere(d, k) for d in photo]
+    hp, wp = reference[0].shape
+    Hp, Wp = forces[0].shape
+    poids_total = np.zeros((H, W), np.float32)
+    for cote, m in zip(("haut", "bas", "gauche", "droite"), marges):
+        if m <= 0:
+            continue
+        vertical = cote in ("haut", "bas")
+        n = max(4, (hp if vertical else wp) // 8)            # bande de la photo, près de ce bord
+        tranche = {"haut": np.s_[:n, :], "bas": np.s_[-n:, :], "gauche": np.s_[:, :n], "droite": np.s_[:, -n:]}[cote]
+        axe = 0 if vertical else 1
+        debut, nb, taille = ((x0, wp, Wp) if vertical else (y0, hp, Hp))
+        pos = np.clip(np.arange(taille) - debut / k, 0, nb - 1).round().astype(int)
+        etale = lambda v: (v[pos][None, :] if vertical else v[pos][:, None])
+        # médiane : un objet de la photo (contour fort) ne compte pas dans la matière du fond
+        med = lambda a: _lisser(np.median(a[tranche], axis=axe).reshape(nb, -1).astype(np.float32), 4.0)
+        couleur = med(coul)
+        ecart = np.abs(doux - etale(couleur)).max(axis=2)
+        meme = np.clip((1.5 * MATIERE_COULEUR - ecart) / (0.5 * MATIERE_COULEUR), 0, 1)
+        marges_cote = tuple(v if c == cote else 0 for c, v in zip(("haut", "bas", "gauche", "droite"), marges))
+        poids = _poids_ajout(H, W, original, marges_cote, fondu)
+        for d, f, ref in zip(ajout, forces, reference):
+            gain = np.clip(etale(med(ref)[:, 0]) / np.maximum(f, 0.2), 1.0, MATIERE_GAIN)
+            gain = _flou(((gain - 1) * textures * meme)[:, :, None].astype(np.float32), 6.0)
+            total += d * _grand(gain, W, H)[:, :, 0] * poids
+        poids_total += poids
+    total /= np.maximum(poids_total, 1.0)                    # coins : moyenne des deux côtés
+    # même teinte : le détail ajouté a la couleur de l'endroit (en gris, l'herbe perdait sa couleur)
+    teinte = np.minimum(doux / np.maximum(_lumi(doux), 8.0)[:, :, None], 3.0)
+    return R + total[:, :, None] * _grand(teinte, W, H)
+
+
 def lisser_tourbillons(R: np.ndarray, marges, original: tuple[int, int, int, int], fondu: float) -> np.ndarray:
     """Dans les fonds unis de l'ajout, Flux laisse de légers tourbillons (comme des courbes de niveau, 1 à 3
     niveaux) : ils sont retirés. Le grain fin est gardé, et tout ce qui a du contraste (étoiles, objets, nuages
-    marqués) aussi. R : (H, W, 3) float32 ; original : (x0, y0, w, h) dans R."""
+    marqués) aussi, ainsi que toute matière (herbe, tissu, crépi : de l'herbe sombre devenait un aplat, 29/11/2026).
+    R : (H, W, 3) float32 ; original : (x0, y0, w, h) dans R."""
     H, W = R.shape[:2]
     mh, mb, mg, md = marges
     k = 4
     P = _petit(R, k)
     cote = max(P.shape[:2])
     fin = _flou(R, 1.5)                                  # tout sauf le grain fin
+    matiere = _matiere(_lumi(fin - _flou(R, 4.0)), k)
+    lisse = np.clip((MATIERE_MIN - matiere) / (MATIERE_MIN / 2), 0, 1)
+    lisse = _grand(_flou(lisse[:, :, None].astype(np.float32), 2.0), W, H)[:, :, 0]
     for axe, m_axe in ((1, (0, 0, mg, md)), (0, (mh, mb, 0, 0))):
         if not any(m_axe):
             continue
@@ -327,7 +395,7 @@ def lisser_tourbillons(R: np.ndarray, marges, original: tuple[int, int, int, int
         milieu = fin - lent                              # tourbillons (faibles) et dessins (marqués)
         force = _grand(_flou(_petit(np.abs(milieu).max(axis=2)[:, :, None], k), 2.0), W, H)[:, :, 0]
         garder = np.clip((force - TOURBILLONS_MAX) / TOURBILLONS_MAX, 0, 1)
-        poids = _poids_ajout(H, W, original, m_axe, fondu) * (1 - garder)
+        poids = _poids_ajout(H, W, original, m_axe, fondu) * (1 - garder) * lisse
         R = R - milieu * poids[:, :, None]
         fin = fin - milieu * poids[:, :, None]
     return R
@@ -466,6 +534,7 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
     R += _champ_correction(O - zone, (mx, my), geo.marges, (W, H))
     R = retirer_bandes(R, geo.marges, (x0, y0, w, h))
     R = lisser_tourbillons(R, geo.marges, (x0, y0, w, h), max(bx, by))
+    R = renforcer_matiere(R, geo.marges, (x0, y0, w, h), O, max(bx, by))
 
     # 2. fondre l'original intact dans la bande de raccord (0 au bord -> 1 au fond de la bande)
     ys = np.arange(h, dtype=np.float32)[:, None]

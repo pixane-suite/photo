@@ -116,6 +116,40 @@ objet[150:250, :60] = [230, 200, 30]                                # un objet t
 _png, geo3, o4 = preparer(objet, 0, 0, 50, 50, enlever_lisere=False)
 verifier(fond_prolonge(o4, geo3) is None, "objet au bord : pas de Fond prolongé (il serait étiré)")
 
+# ------------------------------------------------------------ matière (herbe) : ni lissée, ni plus plate que la photo
+from pixane.raccord import _bandes_detail, _flou, renforcer_matiere
+r5 = np.random.default_rng(5)
+brins = _flou(r5.standard_normal((400, 700, 1)).astype(np.float32), 1.6)[:, :, 0]
+brins = brins / brins.std()
+vert = np.array([40.0, 80.0, 8.0], np.float32)
+
+
+def herbe(force):
+    return (vert * (1 + (brins * force / 60))[:, :, None]).astype(np.float32)
+
+
+R5 = herbe(6.0)
+R5[:, 400:] = herbe(2.2)[:, 400:]                                   # l'ajout de Flux : plus plat
+avant5 = R5.copy()
+m5, o5 = (0, 0, 0, 300), (0, 0, 400, 400)
+fin5 = lambda a, x0, x1: float(_bandes_detail(a)[1][:, x0:x1].std())
+L5 = lisser_tourbillons(R5.copy(), m5, o5, 24)
+verifier(fin5(L5, 450, 690) > 0.93 * fin5(avant5, 450, 690), "herbe sombre : pas lissée comme un fond uni")
+G5 = renforcer_matiere(L5.copy(), m5, o5, herbe(6.0)[:, :400], 24)
+verifier(1.4 * fin5(L5, 450, 690) < fin5(G5, 450, 690) < 1.1 * fin5(avant5, 20, 380),
+         f"herbe de l'ajout renforcée ({fin5(L5, 450, 690):.2f} -> {fin5(G5, 450, 690):.2f}, "
+         f"photo {fin5(avant5, 20, 380):.2f})")
+verifier(np.abs(G5[:, 450:].mean(axis=(0, 1)) - avant5[:, 450:].mean(axis=(0, 1))).max() < 1, "teinte moyenne gardée")
+verifier(np.array_equal(G5[:, :400], L5[:, :400]), "la photo n'est pas touchée")
+uni5 = R5.copy()
+uni5[:, 400:] = vert + r5.normal(0, 0.8, (400, 300, 1))
+verifier(np.abs(renforcer_matiere(uni5.copy(), m5, o5, R5[:, :400], 24) - uni5).mean() < 0.15,
+         "fond uni à côté de l'herbe : rien à renforcer")
+autre5 = R5.copy()
+autre5[:, 400:] = herbe(2.2)[:, 400:] + [90, 20, 90]
+verifier(np.abs(renforcer_matiere(autre5.copy(), m5, o5, R5[:, :400], 24) - autre5).mean() < 0.15,
+         "autre couleur que la photo : pas touchée")
+
 print()
 print("ÉCHECS :" if erreurs else "Tout est bon.", *erreurs, sep="\n  ")
 sys.exit(1 if erreurs else 0)
