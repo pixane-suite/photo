@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import inspect
 import json
 import os
 import sys
@@ -48,7 +49,7 @@ from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Doc
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import garder_aplats, part_aplats
-from .raccord import finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
+from .raccord import a_rendre_net, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
@@ -607,7 +608,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if raccourci:
             a.setShortcut(QKeySequence(raccourci))
         if fonction:
-            a.triggered.connect(fonction)
+            # un clic de menu envoie un booléen : une méthode aux paramètres facultatifs ne doit pas le recevoir
+            a.triggered.connect((lambda *_: fonction()) if inspect.ismethod(fonction) else fonction)
         if menu is not None:
             menu.addAction(a)
         if cle:
@@ -1585,6 +1587,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.opt_lasso.setVisible(outil == LASSO)
         if outil != LASSO:
             self.canevas.annuler_poly()
+        if outil != FORMES:
+            self.canevas.annuler_forme_points()
         self.options.setEnabled(outil not in (MAIN, TEXTE, LOUPE))
         self.opt_taille.setVisible(outil in OUTILS_ROND or outil in (MAIN, TEXTE, LOUPE, RECTANGLE, LASSO))
         if outil in (BAGUETTE, OBJET, SEL_TEXTE):
@@ -1644,7 +1648,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                  SEAU: tr("Pot de peinture : clic sur une zone ; elle se remplit de la couleur choisie (d'après le "
                           "calque choisi, ou l'image visible avec « Tous les calques »). Alt+clic : prendre une "
                           "couleur."),
-                 FORMES: tr("Formes : glisse pour dessiner (Maj : carré, cercle, ligne droite). Chaque forme va dans "
+                 FORMES: tr("Formes : glisse pour dessiner (Maj : carré, cercle, ligne droite) ; « Par points » : un clic "
+                            "par point, clic sur le premier (ou Entrée) pour fermer ; « Main levée » : dessine le "
+                            "tour. Chaque forme va dans "
                             "un calque de forme, qui reste modifiable : choisis-le et change en haut son remplissage, "
                             "son contour, son épaisseur."),
                  PLUME: tr("Plume : clic = point d'angle, cliquer-glisser = courbe ; clic sur le premier point pour "
@@ -2026,7 +2032,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def _infos_image(self, largeur: int, hauteur: int, zoom: float):
         self.pastille_image.setText(f"{largeur} × {hauteur} px")
         self.pastille_image.show()
-        self.valeur_zoom.setText(f"{zoom * 100:.0f} %")
+        self.valeur_zoom.setText(f"{self.canevas.zoom_reel() * 100:.0f} %")
 
     def _moteur_change(self, texte: str):
         self.texte_moteur = texte
@@ -3312,6 +3318,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return
         entiere, ox, oy = image_entiere(c)                 # même ce qui dépasse de la feuille
         source, fond = entiere, None
+        if c.texte is not None and self.doc.rect_selection() is None:      # texte : sa taille change, il reste texte
+            if c.texte.texte.strip():
+                if self._mode_demande != "libre":
+                    self.statusBar().showMessage(tr("Le texte « {nom} » devient une image (Ctrl+Z pour revenir).",
+                                                    nom=c.nom), 8000)
+                self._commencer_transfo(Transformation.de_texte(c.texte))
+            return
         if self.doc.rect_selection() is not None:        # sélection : seulement l'élément sélectionné
             choix = QImage(entiere.size(), QImage.Format_ARGB32_Premultiplied)
             choix.fill(0)
@@ -3517,6 +3530,16 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.doc.appliquer_etat(avant)
         self.doc.modifie = _modifie
         c = self.doc.calques[index]
+        nt = t.texte_resultat()
+        if nt is not None and c.texte is not None:        # texte : taille, place et angle ; toujours modifiable
+            apres = self.doc.etat_texte_modifie(index, nt)
+            k = abs(t.sx * t.sy) ** 0.5
+            if c.style is not None and abs(k - 1) > 1e-6:
+                calques = list(apres[0])
+                calques[index] = replace(calques[index], style=c.style.mis_a_l_echelle(k))
+                apres = (tuple(calques),) + tuple(apres[1:])
+            self.historique.push(CommandeEtat(self.doc, avant, apres, titre or tr("Transformer le texte")))
+            return
         p = calque_pinceau.valide(c) or calque_forme.valide(c)
         if p is not None and t.fond is None and getattr(t, "depart_pinceau", None) is not None and not t.libre():
             # calque de pinceau (de forme) : ses traits passent par la même transformation et sont redessinés
@@ -3772,7 +3795,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         masque = sel > 127
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            res = analyser(self.doc.rgb_pour_ia(), masque)
+            res = analyser(self.doc.rgb_pour_ia(self.doc.base_ia(sel)), masque)
         except Exception:
             res = None
         finally:
@@ -3847,8 +3870,30 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def ia_effacer(self):
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
                 and self._analyser_avant_effacer()):
+            plus = self._fond_propre()
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
-                         variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER))
+                         variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
+
+    def _fond_propre(self) -> dict:
+        """Effacer sur un fond propre (uni, dégradé, grain : voir fond_uni) : une proposition « Fond uni » faite sans
+        IA, les résultats de l'IA ramenés à la couleur du fond, et la zone élargie au halo de ce qu'on efface."""
+        from . import fond_uni
+        doc = self.doc
+        zone = masque(doc.selection)
+        base = doc.base_ia(zone)
+        rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
+        rgb = doc.rgb_pour_ia(base)
+        try:
+            fond = fond_uni.analyser(rgb, zone > 127, rgba[..., 3] < 250)
+        except Exception:          # l'analyse ne doit jamais empêcher d'effacer
+            fond = None
+        if fond is None:
+            return {}
+        h, w = zone.shape
+        return {"elargir": fond.elargie(w, h), "devant": True,
+                "sans_ia": lambda: [(tr("Fond uni (sans IA)"), qimage_rgb(fond.remplir(rgb)))],
+                "apres": lambda img: qimage_rgb(fond.corriger(tableau(img.convertToFormat(FORMAT_IMAGE))[..., :3], rgb))
+                if (img.width(), img.height()) == (w, h) else img}
 
     def ia_remplir(self):
         if self.doc and self._verifier_verrou(tr("Remplir")) and self._verifier_selection():
@@ -3865,7 +3910,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._contenu_agrandir = c = self.doc.contenu()
         if c is not None:   # bord abîmé proposé d'office : le bord flou de la photo collée, ou son liseré
             x0, y0, x1, y1 = c
-            photo = a_plat(tableau(self.doc.image.copy(x0, y0, x1 - x0, y1 - y0).convertToFormat(FORMAT_IMAGE)))
+            photo = a_plat(tableau(self.doc.base_ia().copy(x0, y0, x1 - x0, y1 - y0).convertToFormat(FORMAT_IMAGE)))
             abime = tuple(max(u, v) for u, v in zip(self.doc.bord_flou(c), lisere_auto(photo)))
         else:   # bord abîmé proposé d'office : le liseré clair ou foncé détecté sur chaque bord
             abime = lisere_auto(self.doc.rgb_pour_ia())
@@ -3890,7 +3935,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         from PIL import Image
         import io
         c = getattr(self, "_contenu_agrandir", None)
-        image = self.doc.image if c is None else self.doc.image.copy(c[0], c[1], c[2] - c[0], c[3] - c[1])
+        base = self.doc.base_ia()
+        image = base if c is None else base.copy(c[0], c[1], c[2] - c[0], c[3] - c[1])
         photo = Image.fromarray(a_plat(tableau(image.convertToFormat(FORMAT_IMAGE))))
         photo.thumbnail((768, 768), Image.LANCZOS)
         tampon = io.BytesIO()
@@ -3957,12 +4003,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             ah, ab, ag, ad = abime
             x0, y0, x1, y1 = contenu
             sain = (x0 + ag, y0 + ah, x1 - ad, y1 - ab)
-            image = self.doc.image.copy(sain[0], sain[1], sain[2] - sain[0], sain[3] - sain[1])
+            image = self.doc.base_ia().copy(sain[0], sain[1], sain[2] - sain[0], sain[3] - sain[1])
             total = [a + m for a, m in zip(ajout, abime)]
         else:
             # 1. jeter le bord abîmé : la partie saine sert de base
             ah, ab, ag, ad = abime
-            image = self.doc.image.copy(ag, ah, iw - ag - ad, ih - ah - ab)
+            image = self.doc.base_ia().copy(ag, ah, iw - ag - ad, ih - ah - ab)
             # 2. l'IA redessine le bord jeté + l'agrandissement (taille finale = photo + ajout)
             total = [a + m for a, m in zip(ajout, abime)]
         w, h = image.width(), image.height()
@@ -3970,7 +4016,20 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         png, geo, orig = preparer(a_plat(tableau(image.convertToFormat(FORMAT_IMAGE))), **v, enlever_lisere=False)
 
         def raccord(img: QImage) -> QImage:
-            return qimage_rgb(finaliser(orig, tableau(img)[:, :, :3], geo))
+            flux, net, k = tableau(img)[:, :, :3], None, a_rendre_net(geo)
+            if k:                      # l'ajout rejoint la netteté de la photo (sans RealESRGAN : simple étirement)
+                try:
+                    tampon = QBuffer()
+                    tampon.open(QBuffer.WriteOnly)
+                    img.save(tampon, "PNG")
+                    nom = self.moteur.envoyer_image(bytes(tampon.data()))
+                    prompt, sorties = recettes.upscale_rapide(nom, k)
+                    q = QImage.fromData(self.moteur.executer(prompt, sorties, threading.Event())[0][1])
+                    if not q.isNull():
+                        net = np.ascontiguousarray(tableau(q.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+                except (ErreurMoteur, OSError):
+                    pass
+            return qimage_rgb(finaliser(orig, np.ascontiguousarray(flux), geo, net))
         doc = self.doc
 
         # rectangle du résultat dans l'image (cadre), et nouvelle image = image d'avant ∪ cadre
@@ -4091,12 +4150,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 return
             if v["net"]:
                 taille = (self.doc.image.width(), self.doc.image.height())
-                origine = self.doc.rgb_pour_ia()           # garde-fou : Flux n'invente rien dans les aplats
+                origine = self.doc.rgb_pour_ia(self.doc.image)    # garde-fou : Flux n'invente rien dans les aplats
                 self._lancer(tr("Upscale"), False,
                              lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille),
-                             apres=lambda r: garder_aplats(origine, r))
+                             apres=lambda r: garder_aplats(origine, r), base=self.doc.image)
             else:
-                self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]))
+                self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]),
+                             base=self.doc.image)
 
     def _upscale_calque(self, index: int, bornes, v: dict):
         """Upscale du seul calque choisi : son contenu est envoyé à l'IA (sur un fond qui contraste), puis remis
@@ -4132,7 +4192,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         doc = self.doc
         w, h = doc.taille()
         m = None if doc.selection_vide() else tableau(doc.selection.convertToFormat(FORMAT_IMAGE))[:, :, 3].copy()
-        original = tableau(doc.image.convertToFormat(FORMAT_IMAGE)).copy()
+        original = tableau(doc.base_ia(m).convertToFormat(FORMAT_IMAGE)).copy()
 
         def apres(img: QImage) -> QImage:
             if (img.width(), img.height()) != (w, h):
@@ -4214,7 +4274,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             # « Restaurer » seul : les couleurs de l'original sont remises après coup, l'IA ne donne que la lumière
             # et les détails (Flux Kontext colorise parfois une photo noir et blanc ou sépia malgré la consigne)
             from .filtres import garder_teinte
-            original = tableau(self.doc.image.convertToFormat(FORMAT_IMAGE))
+            original = tableau(self.doc.base_ia(None if self.doc.selection_vide() else masque(self.doc.selection))
+                               .convertToFormat(FORMAT_IMAGE))
             w, h = taille
             dans_sel = apres
 
@@ -4231,21 +4292,25 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def _lancer(self, titre: str, avec_selection: bool, fabriquer, apres=None, png: bytes | None = None,
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
                 remplir_trous: bool = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
-                ensuite=None):
-        """Envoie l'image au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
+                ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
+                devant: bool = False):
+        """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
         affiner(image, fin) : travail de plus sur la proposition choisie (pleine définition), fin(image) l'applique.
         variante(nom, force) : recette des variantes d'une proposition (bouton « Partir de celle-ci ») ; l'image
         envoyée est alors la proposition brute choisie, avec la même zone à refaire que la première fois.
+        elargir (0..255) : zone ajoutée à la sélection (halo). devant : les propositions sans IA d'abord.
         sans_ia() : propositions de plus, faites par Pixane sans IA ([(libellé, image finale)], calculées avec les
         premières) : ni variantes, ni pleine définition (déjà à la vraie taille). duree : clé de durees (la durée
         par proposition est mesurée et retenue : elle s'affiche ensuite dans la fenêtre de consigne)."""
         doc = self.doc
-        if png is None:
-            png = doc.png_pour_ia(avec_selection)
-        original = doc.image
         zone = None if doc.selection_vide() else masque(doc.selection).copy()   # sélection au lancement
+        if zone is not None and elargir is not None:
+            zone = np.maximum(zone, elargir)
+        original = doc.base_ia(zone) if base is None else base        # le calque choisi seul (voir source_ia)
+        if png is None:
+            png = doc.png_pour_ia(avec_selection, original, zone)
         trous = (trous_a_remplir(tableau(original.convertToFormat(FORMAT_IMAGE)), zone)
                  if remplir_trous and placer is None else None)
         choix = ChoixResultat(titre, original, self)
@@ -4283,7 +4348,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def calcul(progres):
             res = calcul_ia(progres)
             if sans_ia is not None and not premiere_faite:
-                res += [(libelle, img, None) for libelle, img in sans_ia()]
+                plus = [(libelle, img, None) for libelle, img in sans_ia()]
+                res = plus + res if devant else res + plus
             return res
         premiere_faite = False
 
@@ -4373,7 +4439,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if len(apres[0]) > len(doc.calques) and not nouveau:
             self.statusBar().showMessage(tr(
                 "Résultat mis dans un nouveau calque : le calque choisi ne peut pas le recevoir (texte, groupe, "
-                "réglage, caché ou verrouillé), ou il y a d'autres calques et rien n'était sélectionné."), 10000)
+                "réglage, caché ou verrouillé)."), 10000)
         # travail fini : la sélection disparaît (Ctrl+Z la fait revenir avec l'image d'avant)
         calques, actif, _sel = apres
         apres = (calques, actif, nouvelle_selection(calques[0].image.width(), calques[0].image.height()))

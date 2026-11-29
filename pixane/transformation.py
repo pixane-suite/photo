@@ -106,6 +106,38 @@ class Transformation:
         self.maille: list[QPointF] | None = None     # 16 points (déformation)
         self._depart = None
         self._cache = None                  # (largeur, hauteur, image redimensionnée en qualité)
+        self.texte = None                   # (texte de départ, décalage de son centre dans le cadre) : voir de_texte
+
+    @classmethod
+    def de_texte(cls, t) -> "Transformation":
+        """Transformation d'un texte : le cadre suit le bloc de texte (même tourné) et, tant que le mode est
+        « libre », le résultat est un texte (texte_resultat), toujours modifiable."""
+        from dataclasses import replace
+
+        from .texte import contour_bloc, rendre
+        droit = replace(t, angle=0.0)
+        bloc = contour_bloc(droit).boundingRect().toAlignedRect()
+        marge = int(t.taille * 2) + 20                   # ombre, contour… restent dans l'image de départ
+        img = rendre(droit.deplace(marge - bloc.x(), marge - bloc.y()), bloc.width() + 2 * marge,
+                     bloc.height() + 2 * marge)
+        res = cls(img, QRect(marge, marge, bloc.width(), bloc.height()), None,
+                  QPoint(bloc.x() - marge, bloc.y() - marge))
+        ecart = QPointF(t.x, t.y) - res.centre           # centre du texte, vu du centre du cadre
+        res.centre = QPointF(t.x, t.y) - _rot(ecart, t.angle)
+        res.angle = t.angle
+        res.texte = (t, ecart)
+        return res
+
+    def texte_resultat(self):
+        """Le texte agrandi, tourné et déplacé comme le cadre ; None s'il doit devenir une image (retourné, ou
+        perspective, distordre, déformation)."""
+        if self.texte is None or self.libre() or self.sx <= 0 or self.sy <= 0:
+            return None
+        from dataclasses import replace
+        t, ecart = self.texte
+        c = self.centre + _rot(QPointF(ecart.x() * self.sx, ecart.y() * self.sy), self.angle)
+        n = t.agrandi(self.sx, self.sy) if (self.sx, self.sy) != (1.0, 1.0) else t
+        return replace(n, x=c.x(), y=c.y(), angle=(self.angle + 180) % 360 - 180)
 
     # ---------------------------------------------------------- géométrie
     def transfo(self) -> QTransform:

@@ -735,7 +735,7 @@ class RetouchePlusMixin:
         from .document import FORMAT_IMAGE, tableau
         if not self.doc or not self._sam_present(titre):
             return
-        rgb = tableau(self.doc.image.convertToFormat(FORMAT_IMAGE))[..., :3].copy()
+        rgb = self.doc.rgb_pour_ia()                # le calque choisi, comme l'image envoyée au moteur
 
         def apres(cartes):
             if not cartes or len(cartes) < 4:
@@ -799,7 +799,7 @@ class RetouchePlusMixin:
                     return out
                 self._dialogue_pixels(titre, panneau_force(tr(
                     "{n} visage(s) restauré(s) par GFPGAN. « Force » : 100 % = le visage refait, moins = mélangé "
-                    "avec la photo (plus naturel).", n=len(reps)), 80), {"force": 0}, appliquer, toujours=True)
+                    "avec la photo (plus naturel).", n=len(reps)), 80)({"force": 80}, {}), {"force": 0}, appliquer, toujours=True)
             self._moteur_en_fond(titre, calcul, fini)
         self._reperes(titre, avec_reperes)
 
@@ -811,7 +811,7 @@ class RetouchePlusMixin:
 
         def avec_reperes(_rgb, reps):
             self._dernier_reperes = reps
-            self._dialogue_pixels(titre, panneau_fluidite(), dict(FLUIDITE_NEUTRES),
+            self._dialogue_pixels(titre, panneau_fluidite()(dict(FLUIDITE_NEUTRES), {}), dict(FLUIDITE_NEUTRES),
                                   lambda a, p: deformer_visages(a, reps, p))
         self._reperes(titre, avec_reperes)
 
@@ -879,7 +879,7 @@ class RetouchePlusMixin:
             self.historique.push(CommandeEtat(doc, doc.etat(), (doc.calques, doc.actif, sel), tr("Sélection du fond")))
             self._lancer(titre, True, lambda nom: recettes.remplir(nom, texte, nb=nb), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, texte))
-        visible_avant = doc.image.copy()
+        visible_avant = doc.base_ia().copy()
         self._detourage(tr("Recherche du sujet"), suite)
         return texte
 
@@ -936,7 +936,7 @@ class RetouchePlusMixin:
         from .document import FORMAT_IMAGE, Document, tableau
         if not self.doc:
             return None
-        rgb = tableau(self.doc.image.convertToFormat(FORMAT_IMAGE))[..., :3].copy()
+        rgb = self.doc.rgb_pour_ia()
         if d is None:
             d = DialogueDocument(rgb, self)
             if not d.exec():

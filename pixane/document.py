@@ -524,9 +524,11 @@ def dans_zone(resultat: QImage, base: QImage, poids: np.ndarray | None) -> QImag
     return qimage_rgba(np.clip(m + 0.5, 0, 255).astype(np.uint8))
 
 
-def _image_ia(resultat: QImage, base: QImage, poids: np.ndarray, opacite: np.ndarray | None = None) -> QImage:
+def _image_ia(resultat: QImage, base: QImage, poids: np.ndarray, opacite: np.ndarray | None = None,
+              complet: bool = False) -> QImage:
     """Résultat de l'IA, transparent là où il ne change rien ou hors de la zone (alpha = poids). opacite (0..1) :
-    là où l'image était transparente, le résultat l'est aussi (par défaut : l'opacité de base)."""
+    là où l'image était transparente, le résultat l'est aussi (par défaut : l'opacité de base). complet : les pixels
+    que l'IA n'a pas changés sont gardés aussi (nouveau calque : sinon il serait percé de trous)."""
     r = tableau(resultat.convertToFormat(FORMAT_IMAGE)).copy()
     b = tableau(base.convertToFormat(FORMAT_IMAGE))
     if opacite is None:
@@ -536,6 +538,8 @@ def _image_ia(resultat: QImage, base: QImage, poids: np.ndarray, opacite: np.nda
     change = np.any(r[:, :, :3] != a_plat(b, fond), axis=2) | (opacite * 255 > b[:, :, 3] + 0.5)
     r[:, :, :3] = _sans_fond(r[:, :, :3], np.where(opacite * 255 > b[:, :, 3] + 0.5, 255, b[:, :, 3]), fond,
                              b[:, :, :3])
+    if complet:
+        change = np.ones_like(change)
     r[:, :, 3] = np.where(change, np.clip(poids * opacite * 255 + 0.5, 0, 255), 0).astype(np.uint8)
     return qimage_rgba(r)
 
@@ -986,16 +990,30 @@ class Document(QObject):
         return f"{base} {i}"
 
     # ---------------------------------------------------------- états proposés par les actions sur les calques
-    def cible_ia(self, zone: np.ndarray | None) -> int | None:
-        """Calque qui reçoit le résultat de l'IA : le calque choisi s'il peut le recevoir. Sans sélection (toute
-        l'image), seulement s'il est le seul calque visible avec des pixels (sinon les autres y seraient copiés)."""
+    def cible_ia(self, zone: np.ndarray | None = None) -> int | None:
+        """Calque qui reçoit le résultat de l'IA : le calque choisi s'il peut le recevoir."""
+        return self.actif if peut_recevoir_ia(self.calque_actif) else None
+
+    def source_ia(self, zone: np.ndarray | None = None) -> int | None:
+        """Calque que l'IA travaille : le calque choisi, seul, même si d'autres calques sont visibles (au-dessus ou
+        en dessous). None : l'image visible, quand le calque choisi n'est pas un calque d'image (texte, forme,
+        réglage, groupe…) ou n'a presque pas de pixels autour de la zone (calque vide au-dessus d'une photo : il
+        reçoit le résultat, calculé d'après ce qu'on voit)."""
         c = self.calque_actif
         if not peut_recevoir_ia(c):
             return None
-        if zone is None and any(i != self.actif and k.visible and not k.special and tableau(k.image)[:, :, 3].any()
-                                for i, k in enumerate(self.calques)):
-            return None
-        return self.actif
+        a = tableau(c.image.convertToFormat(FORMAT_IMAGE))[:, :, 3] > 8
+        if zone is None or not (zone > 0).any():
+            return self.actif if a.any() else None
+        ys, xs = np.nonzero(zone > 0)
+        my, mx = 8 + (ys.max() - ys.min()) // 6, 8 + (xs.max() - xs.min()) // 6
+        y0, y1, x0, x1 = max(0, ys.min() - my), ys.max() + my + 1, max(0, xs.min() - mx), xs.max() + mx + 1
+        return self.actif if a[y0:y1, x0:x1].mean() >= 0.5 else None
+
+    def base_ia(self, zone: np.ndarray | None = None) -> QImage:
+        """L'image que l'IA voit et change : les pixels du calque choisi (source_ia), sinon l'image visible."""
+        i = self.source_ia(zone)
+        return self.image if i is None else self.calques[i].image
 
     def etat_resultat_ia(self, titre: str, resultat: QImage, zone: np.ndarray | None = None,
                          nouveau_calque: bool = True, trous: np.ndarray | None = None):
@@ -1005,21 +1023,41 @@ class Document(QObject):
         l'IA remplit, opaques (Effacer, Remplir : voir trous_a_remplir)."""
         w, h = self.taille()
         opacite = None
+        base, source = self.base_ia(zone), self.source_ia(zone)
         if trous is not None and trous.shape == (h, w):
-            a = tableau(self.image.convertToFormat(FORMAT_IMAGE))[:, :, 3].astype(np.float32) / 255
+            a = tableau(base.convertToFormat(FORMAT_IMAGE))[:, :, 3].astype(np.float32) / 255
             opacite = np.where(trous, 1.0, a).astype(np.float32)
-        pose = _image_ia(resultat, self.image, poids_zone(zone, w, h), opacite)
         cible = None if nouveau_calque else self.cible_ia(zone)
+        pose = _image_ia(resultat, base, poids_zone(zone, w, h), opacite, complet=cible is None)
         if cible is None:
-            calque = Calque.depuis(self.nom_libre(titre), pose)
-            return self.etat_avec(self.calques + (calque,), len(self.calques))
+            return self._avec_calque_ia(self.calques, Calque.depuis(self.nom_libre(titre), pose), source)
         ancien = self.calques[cible].image                 # (un calque 16 bits le reste)
+        if source is not None and not prof.est_16(ancien) and not prof.est_32(ancien):
+            # fondu exact avec le calque lui-même : un bord à demi transparent le reste
+            l = tableau(ancien.convertToFormat(FORMAT_IMAGE)).astype(np.float32)
+            r = tableau(pose.convertToFormat(FORMAT_IMAGE)).astype(np.float32)
+            op = opacite if opacite is not None else l[:, :, 3] / 255
+            g = np.clip(r[:, :, 3] / 255 / np.maximum(op, 1e-3), 0, 1)
+            al, ar = l[:, :, 3] / 255 * (1 - g), op * g
+            at = al + ar
+            coul = (l[:, :, :3] * al[..., None] + r[:, :, :3] * ar[..., None]) / np.maximum(at, 1e-4)[..., None]
+            out = np.dstack([np.where((g > 0)[..., None], coul, l[:, :, :3]), np.where(g > 0, at * 255, l[:, :, 3])])
+            return self.etat_calque_modifie(cible, image=qimage_rgba((np.clip(out, 0, 255) + 0.5).astype(np.uint8))
+                                            .convertToFormat(FORMAT_CALQUE))
         img = ancien.copy() if prof.est_16(ancien) else ancien.convertToFormat(FORMAT_CALQUE)
         p = QPainter(img)
         p.drawImage(0, 0, pose)
         p.end()
         return self.etat_calque_modifie(cible, image=img)
 
+    def _avec_calque_ia(self, calques, calque: Calque, source: int | None):
+        """Nouveau calque du résultat : juste au-dessus du calque travaillé (sous les calques du dessus : un titre
+        n'est pas caché), sinon tout en haut."""
+        calques = list(calques)
+        if source is None:
+            return self.etat_avec(tuple(calques) + (calque,), len(calques))
+        calques.insert(source + 1, replace(calque, dans=calques[source].dans))
+        return self.etat_avec(tuple(calques), source + 1)
 
     def _alpha_photo(self) -> np.ndarray:
         """Transparence (0..255) du calque choisi, ou de l'image entière si ce calque n'a pas de pixels."""
@@ -1100,7 +1138,8 @@ class Document(QObject):
             p.end()
             return res
         nouveaux = [_avec_masque_transforme(c, poser) for c in nouveaux]
-        base = fusionner(nouveaux, W, H)
+        source = self.source_ia()
+        base = fusionner(nouveaux, W, H) if source is None else nouveaux[source].image     # le calque choisi seul
         # l'ajout (hors de la photo d'origine) est gardé en entier ; dans la photo, sa transparence est respectée
         x0, y0, x1, y1 = contenu or (0, 0, *self.taille())
         opacite = np.ones((H, W), np.float32)
@@ -1115,8 +1154,7 @@ class Document(QObject):
             p.end()
             nouveaux[self.actif] = replace(nouveaux[self.actif], image=img)
             return self.etat_avec(tuple(nouveaux), self.actif)
-        calque = Calque.depuis(self.nom_libre(titre), pose)
-        return self.etat_avec(tuple(nouveaux) + (calque,), len(nouveaux))
+        return self._avec_calque_ia(nouveaux, Calque.depuis(self.nom_libre(titre), pose), source)
 
     def etat_redimensionne(self, titre: str, resultat: QImage, nouveau_calque: bool = True):
         """Upscale : tous les calques sont agrandis (lissage) ; le résultat de l'IA, complet, va en haut. Une photo
@@ -1899,15 +1937,19 @@ class Document(QObject):
         self.change.emit()
 
     # ---------------------------------------------------------- pour l'IA
-    def rgb_pour_ia(self) -> np.ndarray:
-        """(h, w, 3) : l'image visible telle que l'IA doit la voir (zones transparentes sur du blanc)."""
-        return a_plat(tableau(self.image.convertToFormat(FORMAT_IMAGE)))
+    def rgb_pour_ia(self, image: QImage | None = None) -> np.ndarray:
+        """(h, w, 3) : l'image (le calque choisi, voir base_ia) telle que l'IA doit la voir (zones transparentes sur
+        un fond uni)."""
+        return a_plat(tableau((self.base_ia() if image is None else image).convertToFormat(FORMAT_IMAGE)))
 
-    def png_pour_ia(self, avec_selection: bool) -> bytes:
-        """PNG de l'image visible ; la zone sélectionnée devient transparente (= zone à traiter pour ComfyUI)."""
-        rgb = self.rgb_pour_ia()
+    def png_pour_ia(self, avec_selection: bool, image: QImage | None = None, zone: np.ndarray | None = None) -> bytes:
+        """PNG de l'image à travailler (le calque choisi, voir base_ia) ; la zone sélectionnée devient transparente
+        (= zone à traiter pour ComfyUI ; zone : une autre que la sélection)."""
+        if image is None:
+            image = self.base_ia(masque(self.selection) if avec_selection else None)
+        rgb = self.rgb_pour_ia(image)
         if avec_selection:
-            alpha = 255 - masque(self.selection)
+            alpha = 255 - (masque(self.selection) if zone is None else zone)
             im = Image.fromarray(np.dstack([rgb, alpha]), "RGBA")
         else:
             im = Image.fromarray(np.ascontiguousarray(rgb), "RGB")

@@ -84,6 +84,8 @@ def preparer(doc, zone: np.ndarray | None, nouveau_calque: bool = False) -> Prep
         dedans = (zone > 0) if zone is not None else np.ones((H, W), bool)
         if (calque[..., 3][dedans] < 250).any() and (calque[..., 3][dedans] > 8).any():
             source, transparent = calque, True          # texte / logo sans fond : ce calque seul
+        elif (calque[..., 3][dedans] > 8).any():
+            source = calque                             # calque plein : ce calque seul, pas ceux d'au-dessus
     if source is None:
         source = tableau(doc.image.convertToFormat(FORMAT_IMAGE))
     morceau = source[y:y + h, x:x + l]

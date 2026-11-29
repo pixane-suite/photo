@@ -6,11 +6,14 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ["PIXANE_REGLAGES"] = "Pixane-essais"
+import io
+
 import numpy as np
+from PIL import Image
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from pixane.document import FORMAT_IMAGE, MARGE_IA, Document, nouvelle_selection, qimage_rgb, tableau
+from pixane.document import FORMAT_IMAGE, MARGE_IA, Document, nouvelle_selection, qimage_rgb, image_vide, tableau
 from pixane.fenetre import Fenetre
 from pixane.moteur import Moteur
 from pixane.texte import Texte
@@ -101,12 +104,51 @@ selection(doc, 80, 80, 60, 40)
 f._appliquer_resultat(doc, resultat_avec_halo(doc), "Remplir", zone=tableau(doc.selection)[:, :, 3].copy())
 verifier(len(doc.calques) == 3 and doc.calques[1].texte is not None, "calque de texte choisi : nouveau calque, texte intact")
 
-# 5. sans sélection, avec plusieurs calques : nouveau calque (sinon les autres seraient copiés dedans)
+# 5. plusieurs calques visibles : l'IA ne voit et ne change que le calque choisi (pixels des autres jamais copiés)
+doc = nouveau_doc()
+fond = image_vide(300, 200)
+p = QPainter(fond)
+p.fillRect(50, 50, 200, 100, QColor(200, 40, 40))
+p.end()
+doc.appliquer_etat(doc.etat_nouveau_calque(fond, "Dessus"))
 doc.actif = 0
-r = rgb(doc.image)
-r[:, :] = r[:, :] // 2
-f._appliquer_resultat(doc, qimage_rgb(r.astype(np.uint8)), "Netteté (IA)", zone=None)
-verifier(len(doc.calques) == 4, "toute l'image et plusieurs calques : nouveau calque")
+envoye = np.asarray(Image.open(io.BytesIO(doc.png_pour_ia(False))))
+verifier((envoye[100, 150] == 120).all(), "calque du dessous choisi : envoyé seul, sans le calque du dessus")
+r = np.full((200, 300, 3), 60, np.uint8)
+dessus = doc.calques[1].image
+f._appliquer_resultat(doc, qimage_rgb(r), "Netteté (IA)", zone=None)
+verifier(len(doc.calques) == 2 and (rgb(doc.calques[0].image) == 60).all() and doc.calques[1].image is dessus,
+         "toute l'image : seul le calque choisi change, pas de nouveau calque")
+doc.actif = 1
+envoye = np.asarray(Image.open(io.BytesIO(doc.png_pour_ia(False))))
+verifier((envoye[100, 150] == [200, 40, 40]).all() and (envoye[5, 5] == 255).all(),
+         "calque du dessus choisi : envoyé seul, sur un fond uni")
+r = doc.rgb_pour_ia().copy()
+r[60:100, 60:100] = [10, 200, 10]
+r[:20] = 0
+f._appliquer_resultat(doc, qimage_rgb(r), "Netteté (IA)", zone=None)
+a = tableau(doc.calques[1].image)
+verifier((rgb(doc.calques[0].image) == 60).all() and a[5, 5, 3] == 0 and (a[80, 80, :3] == [10, 200, 10]).all(),
+         "son fond transparent le reste ; le calque du dessous ne change pas")
+doc.appliquer_etat(doc.etat_nouveau_calque())
+selection(doc, 80, 80, 60, 40)
+envoye = np.asarray(Image.open(io.BytesIO(doc.png_pour_ia(True))))
+verifier((envoye[10, 10, :3] == 60).all() and envoye[100, 100, 3] == 0,
+         "calque vide choisi : l'IA voit l'image, le résultat va dans ce calque")
+f._appliquer_resultat(doc, qimage_rgb(np.full((200, 300, 3), 9, np.uint8)), "Effacer",
+                      zone=tableau(doc.selection)[:, :, 3].copy())
+verifier(len(doc.calques) == 3 and (tableau(doc.calques[2].image)[100, 100] == [9, 9, 9, 255]).all(),
+         "résultat dans le calque vide")
+# option « nouveau calque » : complet (pas de trous), juste au-dessus du calque travaillé
+doc.actif = 0
+doc.selection.fill(0)
+f.a_ia_nouveau_calque.setChecked(True)
+r = rgb(doc.calques[0].image).astype(np.uint8)
+r[::2] = 61
+f._appliquer_resultat(doc, qimage_rgb(r), "Netteté (IA)", zone=None)
+f.a_ia_nouveau_calque.setChecked(False)
+verifier(len(doc.calques) == 4 and doc.actif == 1 and tableau(doc.calques[1].image)[..., 3].min() == 255,
+         "nouveau calque : juste au-dessus, sans trous là où l'IA n'a rien changé")
 
 # 6. Agrandir : l'ajout va dans le calque de la photo
 doc = nouveau_doc()

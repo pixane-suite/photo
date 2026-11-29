@@ -259,7 +259,7 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 |---|---|
 | Zoomer | Molette (autour du curseur), Ctrl++ / Ctrl+-, boutons loupe |
 | Ajuster à la fenêtre | Ctrl+0 |
-| Taille réelle (100 %) | Ctrl+1 |
+| Taille réelle (100 %) : un pixel de l'image = un pixel de l'écran | Ctrl+1 |
 | Déplacer la vue | Outil **Main** (H), ou maintenir **Espace** et glisser, ou glisser avec le **bouton du milieu** |
 | Déplacer **un calque** | Outil **Déplacer** (V) : seul le calque choisi bouge (la Main, elle, ne déplace que la vue) |
 | **Loupe** | Outil **Loupe** (Z, rangé avec la Main) : clic = zoom ×2, **Alt**+clic = zoom ÷2 ; tirez un cadre pour zoomer exactement dessus |
@@ -483,7 +483,9 @@ sort de la feuille est gardé, on peut le faire revenir ; refusé sur un calque 
   - Transformer seulement une **partie sélectionnée** du calque : la version actuelle devient la référence.
   - Dans Ctrl+T, les pourcentages sont comptés par rapport à la meilleure version (100 % = sa taille d'origine).
 - La case **Afficher le cadre de transformation** (en haut) le cache s'il gêne. Pas de cadre sur un calque vide,
-  verrouillé, caché ou de texte (un texte change de taille avec l'outil Texte).
+  verrouillé ou caché.
+- **Calque de texte** : le même cadre (outils Déplacer et Texte, ou Ctrl+T) change la taille du texte comme celle d'une
+  image ; la **taille de la police** suit et le texte reste **modifiable**.
 
 La **Gomme de calque** (G) efface **pour de vrai** les
 pixels du calque choisi (voir chapitre 6) ; elle est rangée avec le pinceau de couleur et le tampon.
@@ -498,9 +500,9 @@ pour attraper les bords flous.
 
 Chaque action propose **plusieurs résultats** : on choisit le meilleur, comme dans Photoshop.
 Le résultat gardé va **dans le calque choisi** (celui surligné dans le panneau Calques) : il en fait partie et le
-suit quand on le déplace, le transforme ou change sa taille. Ctrl+Z revient en arrière. L'IA travaille toujours sur
-l'image **telle qu'on la voit** (tous les calques visibles ensemble) : choisissez donc le calque de la photo avant
-de lancer.
+suit quand on le déplace, le transforme ou change sa taille. Ctrl+Z revient en arrière. L'IA travaille **sur le
+calque choisi, et seulement lui**, même si d'autres calques sont visibles : choisissez donc le calque de la photo
+avant de lancer.
 - Le résultat **ne sort pas de la sélection** : l'IA retouche un peu autour pour le raccord, mais Pixane Photo ne garde
   que l'intérieur, plus un fondu de quelques pixels, pour qu'aucun bord ne se voie.
 - Les zones **transparentes** (fond transparent, logo détouré, texte seul) **restent transparentes** : aucun noir
@@ -508,13 +510,12 @@ de lancer.
   dessus, Pixane Photo lui montre ces zones sur un fond uni qui contraste (sombre derrière un texte blanc, blanc derrière
   un logo foncé), puis retire ce fond du résultat, bords des lettres compris.
 - Il va dans un **nouveau calque** (« Effacer 1 », « Remplir 2 »…) quand le calque choisi ne peut pas le recevoir
-  (texte, groupe, calque de réglage, calque caché ou verrouillé), ou quand il n'y a pas de sélection et que
-  l'image a plusieurs calques (sinon les autres y seraient recopiés). Un message le dit en bas.
+  (texte, groupe, calque de réglage, calque caché ou verrouillé). Un message le dit en bas.
 - **IA > Mettre les résultats dans un nouveau calque** (à cocher) : chaque résultat va dans un nouveau calque,
   comme avant ; pratique pour comparer avec l'original en masquant le calque.
-- **Ce que l'IA regarde** : l'**image visible** (tous les calques ensemble, comme Photoshop), pour que le résultat
-  aille avec ce qu'on voit autour. Le résultat, lui, va **seulement** dans le calque choisi (ou un nouveau calque).
-  Un calque caché n'est pas vu par l'IA : pour qu'elle ne tienne pas compte d'un calque, cachez-le avant de lancer.
+- **Ce que l'IA regarde** : les pixels du **calque choisi**, seuls. Un texte ou une autre photo posés au-dessus ne
+  sont ni vus ni recopiés. Si le calque choisi n'est pas une image (texte, groupe, réglage) ou s'il est presque vide
+  autour de la sélection (nouveau calque au-dessus d'une photo), l'IA regarde l'image visible.
 - **Trous transparents** (par exemple les lettres d'un texte coupé dans une pochette) : avec **Effacer** et
   **Remplir**, les trous qui sont dans la sélection et entourés par l'image sont **remplis**, opaques, avec ce qui
   les entoure. Le transparent qui continue hors de la sélection (autour d'une photo détourée, au-delà du bord
@@ -551,6 +552,9 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
 - Durée indicative : environ 2 minutes (carte graphique 8 Go).
+- **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
+  premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
+  trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
 - **Analyse avant d'effacer** : Pixane Photo regarde autour de la zone peinte. S'il trouve **l'ombre de l'objet**
   (montrée en violet : sinon une tache sombre resterait) ou un **bord de l'objet oublié** (en orange : l'IA le
   redessinerait), il les propose, cochés ; décochez ce que vous ne voulez pas, puis **Effacer**. La zone agrandie
@@ -640,15 +644,15 @@ Deux cadres apparaissent sur la photo :
   mur, fond sombre), l'ajout est remis au niveau de la photo jusqu'au bord : pas de partie plus claire ni de bandes
   (« effet fantôme »), et les légers **tourbillons** que l'IA laisse parfois dans ces fonds sont lissés (le grain
   fin et ce qui est vraiment dessiné, comme une étoile, sont gardés). Ce raccord est refait après *Pleine définition*.
-- 3 propositions, environ 1 minute chacune.
+- 3 propositions, environ 1 minute chacune. Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
+  agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA invente l'ajout sur une image réduite à
-  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo ; sur une grande photo, il serait
-  donc plus flou que le reste. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
+  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
   vraie taille**, par morceaux de 1024 px, en gardant sa forme : il devient aussi net et détaillé que la photo, et
   reçoit le **même grain**. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
   sur 6 » et le temps restant). **Annuler** pendant ce travail garde la proposition telle quelle. Sans effet sur une
@@ -1368,7 +1372,11 @@ Toute la Fluidité est une seule étape d'Annuler.
 
 ### Formes (U)
 Glissez pour dessiner un **rectangle**, un **rectangle arrondi**, une **ellipse**, une **étoile**, un **polygone**,
-une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite). **Côtés** : nombre de branches de l'étoile ou
+une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite).
+- **Par points** : un clic par point ; clic sur le premier point (ou **Entrée**) pour fermer ; **Échap** annule.
+- **Main levée** : dessinez le tour comme avec le lasso, la forme se ferme au relâchement.
+
+**Côtés** : nombre de branches de l'étoile ou
 de côtés du polygone. Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
 couleur pour la changer) et l'**épaisseur** du contour.
 

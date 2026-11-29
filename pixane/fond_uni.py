@@ -1,0 +1,180 @@
+"""Effacer sur un fond propre (uni, dégradé doux, avec ou sans grain) : le fond autour de la zone est mesuré et prolongé
+dans la zone, sans IA. L'IA (LaMa, Flux) y laisse presque toujours une trace : une tache un peu plus claire ou plus
+saturée, un reste de halo autour des lettres.
+
+- analyser(rgb, zone) : Fond (le fond prolongé, le grain, la zone avec son halo), ou None si le fond n'est pas propre ;
+- Fond.remplir(rgb) : l'image avec la zone remplie ;
+- Fond.corriger(rgb) : un résultat d'IA dont la couleur est ramenée à celle du fond (sa texture est gardée), sauf s'il
+  a dessiné autre chose que du fond."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+HALO_MAXI = 14          # px : largeur du halo cherchée autour de la zone
+HALO_ECART = 45         # au-delà de cet écart avec le fond (0..255), ce n'est plus un halo mais un objet voisin
+PART_MINI = 0.55        # part du tour de la zone qui doit être du fond
+ECART_MAXI = 5.0        # écart typique (0..255) entre le fond mesuré et ses pixels : au-delà, fond pas assez propre
+
+
+@dataclass
+class Fond:
+    rect: tuple                  # (x0, y0, x1, y1) du morceau étudié
+    lisse: np.ndarray            # (h, w, 3) float32 : le fond sans son grain, sur tout le morceau
+    zone: np.ndarray             # (h, w) bool : zone à remplir (sélection, son bord et son halo)
+    sigma: np.ndarray            # grain : écart type par couche
+    flou: float                  # grain : étendue (0 = pixel par pixel)
+
+    def poids(self) -> np.ndarray:
+        """0..1 : zone à remplir, bord fondu sur 2 px."""
+        return np.clip(cv2.GaussianBlur(self.zone.astype(np.float32), (0, 0), 1.2) * 2, 0, 1)
+
+    def elargie(self, W: int, H: int) -> np.ndarray:
+        """(H, W) uint8 0..255 : la zone avec son halo, dans l'image entière."""
+        x0, y0, x1, y1 = self.rect
+        m = np.zeros((H, W), np.uint8)
+        m[y0:y1, x0:x1] = self.zone * np.uint8(255)
+        return m
+
+    def grain(self, graine: int = 0) -> np.ndarray:
+        h, w = self.zone.shape
+        rng = np.random.default_rng(graine)
+        commun = rng.standard_normal((h, w, 1)).astype(np.float32)
+        propre = rng.standard_normal((h, w, 3)).astype(np.float32)
+        b = commun * 0.8 + propre * 0.6                    # surtout de la luminosité, un peu de couleur
+        if self.flou > 0.2:
+            b = cv2.GaussianBlur(b, (0, 0), self.flou)
+            b /= max(1e-6, float(b.std()))
+        return b * self.sigma
+
+    def remplir(self, rgb: np.ndarray, graine: int = 0) -> np.ndarray:
+        x0, y0, x1, y1 = self.rect
+        k = self.poids()[..., None]
+        out = rgb.copy()
+        m = rgb[y0:y1, x0:x1].astype(np.float32)
+        tramage = np.random.default_rng(graine + 1).random(m.shape, dtype=np.float32) - 0.5
+        # (sans tramage un dégradé doux ferait des bandes ; un vrai aplat reste parfaitement uni)
+        plat = float(np.ptp(self.lisse[self.zone], axis=0).max()) < 0.8 and self.sigma.max() < 0.3
+        n = self.lisse + self.grain(graine) + (0 if plat else tramage)
+        out[y0:y1, x0:x1] = np.clip(m * (1 - k) + n * k + 0.5, 0, 255).astype(np.uint8)
+        return out
+
+    def corriger(self, rgb: np.ndarray, origine: np.ndarray | None = None) -> np.ndarray:
+        """origine : la photo avant l'IA, remise autour de la zone (l'IA déborde un peu et y laisse un contour)."""
+        x0, y0, x1, y1 = self.rect
+        m = rgb[y0:y1, x0:x1].astype(np.float32)
+        ecart = np.abs(m - self.lisse).max(axis=2)[self.zone]
+        if ecart.size == 0 or np.percentile(ecart, 95) > 30 + 3 * float(self.sigma.max()):
+            return rgb                                         # l'IA a dessiné autre chose que du fond : on la garde
+        k = self.poids()[..., None]
+        fin = m - cv2.GaussianBlur(m, (0, 0), 3.0)             # sa texture fine, sur la couleur du fond
+        maxi = 3 * np.maximum(self.sigma, 0.4)
+        n = self.lisse + np.clip(fin, -maxi, maxi)
+        out = rgb.copy()
+        if origine is not None:
+            out, m = origine.copy(), origine[y0:y1, x0:x1].astype(np.float32)
+        out[y0:y1, x0:x1] = np.clip(m * (1 - k) + n * k + 0.5, 0, 255).astype(np.uint8)
+        return out
+
+
+def _base(xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    return np.stack([np.ones_like(xs), xs, ys, xs * xs, xs * ys, ys * ys], axis=-1)
+
+
+def _ajuster(rgb: np.ndarray, xs, ys):
+    """Surface douce (degré 2) par couche, en ignorant ce qui n'est pas du fond -> (coefficients, bons)."""
+    b = _base(xs, ys)
+    ecart = np.abs(rgb - np.median(rgb, axis=0)).max(axis=1)      # départ : la couleur la plus fréquente autour
+    poids = ecart <= max(12.0, np.percentile(ecart, 60))
+    coef = None
+    for _ in range(8):
+        if poids.sum() < 30:
+            return None
+        coef, *_r = np.linalg.lstsq(b[poids], rgb[poids], rcond=None)
+        r = np.abs(rgb - b @ coef).max(axis=1)
+        s = 1.4826 * np.median(r[poids]) + 0.3
+        n = r <= max(2.5, 3.2 * s)
+        if (n == poids).all():
+            break
+        poids = n
+    return coef, poids
+
+
+def analyser(rgb: np.ndarray, zone: np.ndarray, vide: np.ndarray | None = None) -> Fond | None:
+    """rgb : (H, W, 3) uint8 ; zone : (H, W) bool, ce qu'il faut effacer ; vide : pixels sans photo (transparents), à
+    ne pas prendre pour du fond."""
+    H, W = zone.shape
+    if not zone.any() or zone.mean() > 0.8:
+        return None
+    ys, xs = np.nonzero(zone)
+    bx0, by0, bx1, by1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    marge = int(min(160, max(28, 0.35 * min(bx1 - bx0, by1 - by0) + 12)))
+    x0, y0, x1, y1 = max(0, bx0 - marge), max(0, by0 - marge), min(W, bx1 + marge), min(H, by1 + marge)
+    m = rgb[y0:y1, x0:x1].astype(np.float32)
+    z = zone[y0:y1, x0:x1]
+    h, w = z.shape
+    zu = z.astype(np.uint8)
+    bord = cv2.dilate(zu, np.ones((5, 5), np.uint8)) > 0          # bord adouci de l'objet
+    loin = cv2.distanceTransform(1 - zu, cv2.DIST_L2, 5)
+    autour = (loin <= marge) & ~bord
+    if vide is not None:
+        autour &= ~vide[y0:y1, x0:x1]
+    iy, ix = np.nonzero(autour)
+    if len(iy) < 200:
+        return None
+    if len(iy) > 60000:
+        c = np.random.default_rng(0).choice(len(iy), 60000, replace=False)
+        iy, ix = iy[c], ix[c]
+    r = _ajuster(m[iy, ix], (ix / w * 2 - 1).astype(np.float32), (iy / h * 2 - 1).astype(np.float32))
+    if r is None or r[1].mean() < PART_MINI:
+        return None
+    coef, bons = r
+    gy, gx = np.mgrid[0:h, 0:w]
+    surface = (_base((gx / w * 2 - 1).astype(np.float32), (gy / h * 2 - 1).astype(np.float32))
+               .reshape(-1, 6) @ coef).reshape(h, w, 3).astype(np.float32)
+    reste = m - surface
+    e = np.abs(reste).max(axis=2)
+    s = 1.4826 * float(np.median(np.abs(reste[iy[bons], ix[bons]]).max(axis=1)))
+    if s > ECART_MAXI:
+        return None
+    # du fond sur presque tous les côtés de la zone : sinon il serait inventé
+    fond = autour & (e <= max(3.0, 3.5 * s))
+    tour = autour & (loin <= 14)
+    cotes = [c for c in (tour & (gy < by0 - y0), tour & (gy >= by1 - y0), tour & (gx < bx0 - x0),
+                         tour & (gx >= bx1 - x0)) if c.sum() > 30]
+    if sum(fond[c].mean() > 0.4 for c in cotes) < min(3, len(cotes)):
+        return None
+    # halo : écart léger, relié à la zone, à quelques px ; un objet voisin net garde son bord
+    ed = np.abs(cv2.GaussianBlur(reste, (0, 0), 1.0)).max(axis=2)
+    voisin = cv2.dilate(((e >= HALO_ECART) & (loin > 3)).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    possible = (loin <= HALO_MAXI) & ~z & (ed > max(1.6, 1.2 * s)) & (ed < HALO_ECART) & ~voisin
+    graine = loin <= 1.5
+    _n, lab = cv2.connectedComponents((possible | graine).astype(np.uint8))
+    relies = np.unique(lab[graine])
+    halo = cv2.morphologyEx((possible & np.isin(lab, relies[relies > 0])).astype(np.uint8), cv2.MORPH_CLOSE,
+                            np.ones((3, 3), np.uint8)) > 0
+    cible = z | (halo & ~voisin) | ((loin <= 2.5) & ~voisin)
+    # petites variations que la surface ne suit pas (dégradé de ciel…) : reprises du fond tout autour
+    vrai = (fond & ~(cv2.dilate(cible.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)).astype(np.float32)
+    corr = np.zeros_like(reste)
+    pris = np.zeros((h, w, 1), np.float32)
+    borne = np.clip(reste, -3 * s - 3, 3 * s + 3) * vrai[..., None]
+    for sig in (max(6.0, marge / 8), max(16.0, marge / 2), max(40.0, marge * 1.5)):
+        p = cv2.GaussianBlur(vrai, (0, 0), sig)[..., None]
+        c = np.clip(p * 4, 0, 1) * (1 - pris)
+        corr += c * cv2.GaussianBlur(borne, (0, 0), sig) / np.maximum(p, 1e-4)
+        pris += c
+    lisse = surface + corr
+    # grain : ce qui reste du fond une fois le lisse retiré
+    g = m - lisse
+    pixels = g[vrai > 0.5]
+    if len(pixels) < 50:
+        return None
+    sigma = np.clip(pixels.std(axis=0), 0, 12).astype(np.float32)
+    ok = (vrai[:, 1:] > 0.5) & (vrai[:, :-1] > 0.5)
+    a, b = g[:, 1:][ok].mean(axis=1), g[:, :-1][ok].mean(axis=1)
+    cor = float(np.corrcoef(a, b)[0, 1]) if len(a) > 50 and a.std() > 1e-3 and b.std() > 1e-3 else 0.0
+    flou = 0.0 if cor < 0.1 else min(1.6, 0.5 / float(np.sqrt(-np.log(min(0.98, cor)))))
+    return Fond((x0, y0, x1, y1), lisse, cible, sigma, flou)

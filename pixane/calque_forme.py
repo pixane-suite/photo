@@ -15,14 +15,15 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF, QTransform
 
 FORMAT = QImage.Format_ARGB32_Premultiplied
-GENRES = ("rectangle", "arrondi", "ellipse", "ligne", "fleche", "etoile", "polygone")
+GENRES = ("rectangle", "arrondi", "ellipse", "ligne", "fleche", "etoile", "polygone", "points", "libre")
 OUVERTS = ("ligne", "fleche")
 
 
 def noms_genres() -> dict:
     from .langue import tr
     return {"rectangle": tr("Rectangle"), "arrondi": tr("Rectangle arrondi"), "ellipse": tr("Ellipse"),
-            "ligne": tr("Ligne"), "fleche": tr("Flèche"), "etoile": tr("Étoile"), "polygone": tr("Polygone")}
+            "ligne": tr("Ligne"), "fleche": tr("Flèche"), "etoile": tr("Étoile"), "polygone": tr("Polygone"),
+            "points": tr("Par points"), "libre": tr("Main levée")}
 
 
 # Un point du tracé : (x, y, ax, ay, bx, by) : le point, la poignée d'arrivée (a) et celle de départ (b), en px de
@@ -176,6 +177,27 @@ def depuis_genre(genre: str, a: QPointF, b: QPointF, couleur: QColor, remplir: b
         return Forme(traces, "", nom, max(1.0, epaisseur), genre == "fleche", genre)
     trait = contour.name(QColor.HexArgb) if contour is not None else ("" if remplir else nom)
     return Forme(traces, nom if remplir else "", trait, max(1.0, epaisseur), False, genre)
+
+
+def depuis_points(points: list, genre: str = "points") -> Forme | None:
+    """Forme fermée passant par ces points (QPointF), dans l'ordre ; moins de 3 points différents : None."""
+    pts = []
+    for q in points:
+        if not pts or math.hypot(q.x() - pts[-1][0], q.y() - pts[-1][1]) > 0.5:
+            pts.append(_point(q.x(), q.y()))
+    if len(pts) > 2 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 0.5:
+        pts.pop()
+    return Forme(((True, tuple(pts)),), genre=genre) if len(pts) >= 3 else None
+
+
+def simplifier(points: list, ecart: float) -> list:
+    """Tracé à main levée allégé : les points inutiles (à moins de `ecart` px de la ligne) partent."""
+    import cv2
+    import numpy as np
+    if len(points) < 4:
+        return points
+    a = np.array([[q.x(), q.y()] for q in points], np.float32).reshape(-1, 1, 2)
+    return [QPointF(float(x), float(y)) for x, y in cv2.approxPolyDP(a, max(0.1, ecart), True).reshape(-1, 2)]
 
 
 # ---------------------------------------------------------------- rendu

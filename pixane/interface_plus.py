@@ -93,7 +93,7 @@ class Navigateur(QWidget):
             self.zoom.blockSignals(True)
             self.zoom.setValue(self._pos(c.zoom))
             self.zoom.blockSignals(False)
-            self.texte_zoom.setText(f"{round(c.zoom * 100)} %")
+            self.texte_zoom.setText(f"{round(c.zoom_reel() * 100)} %")
         self.update()
 
     def paintEvent(self, _e):
@@ -205,7 +205,7 @@ class PanneauInfo(QWidget):
                                            f"(x {xs.min()}, y {ys.min()})")
         self.champs["img"].setText(f"{img.width()} × {img.height()} px · {round(doc.dpi)} dpi · "
                                    f"{doc.profondeur} bits")
-        self.champs["zoom"].setText(f"{round(c.zoom * 100)} %" +
+        self.champs["zoom"].setText(f"{round(c.zoom_reel() * 100)} %" +
                                     (f" · {tr('vue tournée de {a}°', a=round(c.angle_vue))}" if c.angle_vue else ""))
 
 

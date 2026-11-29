@@ -250,7 +250,7 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 |---|---|
 | Zoom | Mouse wheel (around the cursor), Ctrl++ / Ctrl+-, magnifier buttons |
 | Fit to window | Ctrl+0 |
-| Actual size (100%) | Ctrl+1 |
+| Actual size (100%): one image pixel = one screen pixel | Ctrl+1 |
 | Move the view | **Hand** tool (H), or hold **Space** and drag, or drag with the **middle button** |
 | Move **a layer** | **Move** tool (V): only the selected layer moves (the Hand only moves the view) |
 | **Zoom tool** | **Zoom** tool (Z, grouped with the Hand): click = zoom ×2, **Alt**+click = zoom ÷2; drag a frame to zoom exactly on it |
@@ -463,8 +463,10 @@ outside the canvas is kept and can be brought back; refused on a locked layer).
   - Enlarging **beyond** the best version makes the image softer: those pixels never existed (use the Upscale).
   - Transforming only a **selected part** of the layer: the current version becomes the reference.
   - In Ctrl+T, the percentages are counted from the best version (100 % = its original size).
-- The **Show transform controls** box (at the top) hides it if it gets in the way. No frame on an empty, locked,
-  hidden or text layer (a text changes size with the Text tool).
+- The **Show transform controls** box (at the top) hides it if it gets in the way. No frame on an empty, locked
+  or hidden layer.
+- **Text layer**: the same frame (Move and Text tools, or Ctrl+T) changes the size of the text like that of an image;
+  the **font size** follows and the text stays **editable**.
 
 The **Layer eraser** (G) **really** erases the pixels of the
 chosen layer (see chapter 6); it is grouped with the colour brush and the clone stamp.
@@ -479,8 +481,8 @@ than the stroke; don't forget the shadow or outline if there is one. Pixane Phot
 
 Each action offers **several results**: you pick the best one, as in Photoshop.
 The result you keep goes **into the chosen layer** (the one highlighted in the Layers panel): it becomes part of it
-and follows it when you move, transform or resize it. Ctrl+Z goes back. The AI always works on the image **as you
-see it** (all visible layers together): so choose the photo's layer before starting.
+and follows it when you move, transform or resize it. Ctrl+Z goes back. The AI works **on the chosen layer, and
+only that one**, even if other layers are visible: so choose the photo's layer before starting.
 - The result **does not go outside the selection**: the AI retouches a little around it for the join, but Pixane Photo
   only keeps the inside, plus a blend of a few pixels, so that no edge shows.
 - **Transparent** areas (transparent background, cut-out logo, text alone) **stay transparent**: no black is added,
@@ -488,13 +490,12 @@ see it** (all visible layers together): so choose the photo's layer before start
   shows these areas on a plain contrasting background (dark behind white text, white behind a dark logo), then
   removes that background from the result, letter edges included.
 - It goes into a **new layer** ("Erase 1", "Fill 2"…) when the chosen layer cannot receive it (text, group,
-  adjustment layer, hidden or locked layer), or when there is no selection and the image has several layers
-  (otherwise the others would be copied into it). A message at the bottom says so.
+  adjustment layer, hidden or locked layer). A message at the bottom says so.
 - **AI > Put results in a new layer** (tick box): each result goes into a new layer, as before; handy to compare
   with the original by hiding the layer.
-- **What the AI looks at**: the **visible image** (all layers together, as in Photoshop), so that the result
-  matches what you see around it. The result itself goes **only** into the selected layer (or a new layer). A
-  hidden layer is not seen by the AI: to make it ignore a layer, hide it before starting.
+- **What the AI looks at**: the pixels of the **chosen layer** alone. A text or another photo placed above is neither
+  seen nor copied. If the chosen layer is not an image (text, group, adjustment) or is almost empty around the
+  selection (new layer above a photo), the AI looks at the visible image.
 - **Transparent holes** (for example the letters of a text cut out of a cover): with **Erase** and **Fill**, the
   holes that are in the selection and surrounded by the image are **filled**, opaque, with what surrounds them.
   Transparency that continues outside the selection (around a cut-out photo, beyond the edge of a cover) stays
@@ -531,6 +532,10 @@ Removes what is painted in red and rebuilds the background.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
 - Typical time: about 2 minutes (8 GB graphics card).
+- **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
+  first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
+  letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
+  same.
 - **Analysis before erasing**: Pixane Photo looks around the painted area. If it finds **the object's shadow** (shown
   in purple: otherwise a dark patch would remain) or a **missed edge of the object** (in orange: the AI would redraw
   it), it offers them, ticked; untick what you don't want, then **Erase**. The enlarged area is one Undo step.
@@ -618,7 +623,8 @@ Two frames appear on the photo:
   background), the addition is brought back to the photo's level right up to the edge: no lighter part and no bands
   ("ghosting"), and the faint **swirls** the AI sometimes leaves in these backgrounds are smoothed out (fine grain
   and what is really drawn, such as a star, are kept). This join is redone after *Full resolution*.
-- 3 options, about 1 minute each.
+- 3 options, about 1 minute each. On a large photo, the AI computes the addition smaller: it is then enlarged by
+  **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
@@ -1311,6 +1317,9 @@ end, without blur. With a selection, only the selected area changes. The whole L
 Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **polygon**, **line** or **arrow**
 (**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon. Top bar:
 **Fill** and **Outline** (boxes, each with its colour: click the colour to change it) and the outline **thickness**.
+
+- **Point by point**: one click per point; click the first point (or press **Enter**) to close; **Esc** cancels.
+- **Freehand**: draw the outline as with the lasso; the shape closes when you release.
 
 Each shape goes on a **shape layer** ("editable shape" in Layers), as in Photoshop: choose that layer with the Shapes
 tool or the Pen, and the top bar shows its settings; changing them redraws the shape (one Undo step). Moved, resized,

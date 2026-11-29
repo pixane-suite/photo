@@ -103,6 +103,11 @@ class Ciseaux:
         return [QPointF((x + 0.5) * k, (y + 0.5) * k) for x, y in c.reshape(-1, 2)]
 
 
+def _pointilles(p, dessin):
+    from .canevas import pointilles
+    pointilles(p, dessin)
+
+
 class CanevasPlusMixin:
     """Partie canevas des outils ajoutés. Les méthodes _presser_plus / _glisser_plus / _lacher_plus renvoient True
     quand elles ont traité le geste."""
@@ -518,9 +523,8 @@ class CanevasPlusMixin:
         if self._plus is not None and self._plus[0] == "loupe":
             _g, a, b, _alt = self._plus
             if QLineF(a, b).length() > 8:
-                p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
                 p.setBrush(Qt.NoBrush)
-                p.drawRect(QRectF(a, b).normalized())
+                _pointilles(p, lambda: p.drawRect(QRectF(a, b).normalized()))
         if self.outil == REGLE and self.regle is not None:
             a, b = (self.vers_ecran(q) for q in self.regle)
             for coul, ep in ((QColor(0, 0, 0, 160), 3), (QColor(255, 255, 255), 1)):
@@ -538,10 +542,8 @@ class CanevasPlusMixin:
             chemin = QPainterPath(self.vers_ecran(self._mag_points[0]))
             for q in self._mag_points[1:] + self._mag_suite[1:]:
                 chemin.lineTo(self.vers_ecran(q))
-            for coul, style in ((QColor(0, 0, 0), Qt.SolidLine), (QColor(255, 255, 255), Qt.DashLine)):
-                p.setPen(QPen(coul, 1, style))
-                p.setBrush(Qt.NoBrush)
-                p.drawPath(chemin)
+            p.setBrush(Qt.NoBrush)
+            _pointilles(p, lambda: p.drawPath(chemin))
             p.setPen(QPen(QColor(255, 255, 255), 1))
             for i in self._mag_ancres:
                 q = self.vers_ecran(self._mag_points[i])
@@ -550,9 +552,8 @@ class CanevasPlusMixin:
             chemin = QPainterPath(self.vers_ecran(self._plus[1][0]))
             for q in self._plus[1][1:]:
                 chemin.lineTo(self.vers_ecran(q))
-            p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
             p.setBrush(Qt.NoBrush)
-            p.drawPath(chemin)
+            _pointilles(p, lambda: p.drawPath(chemin))
         if self._plus is not None and self._plus[0] == "glisse":
             _g, a, b = self._plus
             d = (b - a) * self.zoom

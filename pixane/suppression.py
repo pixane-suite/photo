@@ -18,7 +18,7 @@ from PySide6.QtCore import QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from . import recettes
+from . import fond_uni, recettes
 from .document import FORMAT_IMAGE, Calque, a_plat, image_vide, peut_recevoir_ia, qimage_rgba, tableau
 from .langue import tr
 from .moteur import ErreurMoteur
@@ -107,11 +107,23 @@ class Suppression:
         # bord du trait un peu élargi : le contour flou d'un défaut part aussi
         x, y, zw, zh = zone.x(), zone.y(), zone.width(), zone.height()
         mz = np.clip(dilater(m[y:y + zh, x:x + zw], max(1.5, taille * 0.06)), 0, 1)
-        photo = tableau(doc.image.copy(zone).convertToFormat(FORMAT_IMAGE))
+        # le calque choisi seul ; le calque « Suppressions » (retouches posées par-dessus) : ce qu'on voit
+        base = doc.image if doc.calque_actif.nom.startswith(nom_calque()) else doc.base_ia((m > 0.02) * np.uint8(255))
+        photo = tableau(base.copy(zone).convertToFormat(FORMAT_IMAGE))
         self.f.statusBar().showMessage(tr("Suppression en cours…"))
         QApplication.setOverrideCursor(Qt.BusyCursor)
 
         def calcul(_progres):
+            plat = a_plat(photo)
+            try:                                 # fond propre : prolongé tel quel, sans IA (aucune trace)
+                fond = fond_uni.analyser(plat, mz > 0.3, photo[..., 3] < 250)
+            except Exception:
+                fond = None
+            if fond is not None and float(fond.sigma.max()) < 3:
+                px0, py0, px1, py1 = fond.rect
+                p = mz.copy()
+                p[py0:py1, px0:px1] = np.maximum(p[py0:py1, px0:px1], fond.poids())
+                return fond.remplir(plat), p
             k = min(1.0, COTE_MAX / max(zw, zh))
             rgb = Image.fromarray(a_plat(photo), "RGB")
             alpha = Image.fromarray(((1 - (mz > 0.02)) * 255).astype(np.uint8), "L")
@@ -130,12 +142,13 @@ class Suppression:
             out = Image.open(io.BytesIO(res[0][1])).convert("RGB")
             if out.size != (zw, zh):
                 out = out.resize((zw, zh), Image.LANCZOS)
-            return np.asarray(out)
+            return np.asarray(out), mz
 
-        def ok(rgb):
+        def ok(resultat):
+            rgb, poids = resultat
             QApplication.restoreOverrideCursor()
             if doc is self.f.doc:
-                self._poser(doc, zone, rgb, mz * (photo[:, :, 3] / 255))   # transparent : reste transparent
+                self._poser(doc, zone, rgb, poids * (photo[:, :, 3] / 255))   # transparent : reste transparent
                 self.f.statusBar().showMessage(tr("Supprimé. Ctrl+Z pour revenir."), 4000)
             self._suivant()
 

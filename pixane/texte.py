@@ -121,6 +121,21 @@ class Texte:
                        cadre_h=self.cadre_h * k, trace=tuple((px * k, py * k) for px, py in self.trace),
                        styles=styles)
 
+    def agrandi(self, kx: float, ky: float) -> "Texte":
+        """Agrandi ou réduit sur place (kx : largeur, ky : hauteur, dans le sens du texte) : la taille des lettres
+        change, le texte reste modifiable. Largeur et hauteur différentes : les lettres sont étirées."""
+        etirer = abs(kx - ky) > 0.01 * max(kx, ky)
+        k = ky if etirer else (kx * ky) ** 0.5
+        etire = kx / ky if etirer else 1.0
+
+        def largeur(v):
+            return max(10.0, min(1000.0, v * etire))
+        styles = tuple((a, b, tuple((c, v * k if c == "taille" else largeur(v) if c == "echelle_h" else v)
+                                    for c, v in ch)) for a, b, ch in self.styles)
+        return replace(self, taille=self.taille * k, echelle_h=largeur(self.echelle_h), cadre_l=self.cadre_l * kx,
+                       cadre_h=self.cadre_h * ky, trace=tuple((px * kx, py * ky) for px, py in self.trace),
+                       styles=styles)
+
     def pct(self, valeur: float) -> float:
         """% de la taille des lettres -> px."""
         return self.taille * valeur / 100

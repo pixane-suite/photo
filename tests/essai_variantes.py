@@ -23,6 +23,8 @@ Moteur.demarrer = lambda self, signaler=None: None
 Fenetre._moteur_en_echec = lambda self, *a: None
 sortie = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("sortie_variantes")
 sortie.mkdir(parents=True, exist_ok=True)
+from pixane import fond_uni                      # (proposition « Fond uni » : voir essai_fond_uni)
+fond_uni.analyser = lambda *a, **k: None
 erreurs = []
 
 

@@ -102,6 +102,8 @@ class OptionsForme:
     def _forme_barre_change(self, *_):
         c = self.canevas
         r = self.reglages
+        if c.forme != self.opt_genre.currentData():
+            c.annuler_forme_points()
         c.forme = self.opt_genre.currentData()
         c.forme_cotes = self.opt_cotes.value()
         c.forme_remplie = self.opt_remplir.isChecked()

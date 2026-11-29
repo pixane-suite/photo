@@ -458,7 +458,8 @@ def _lettre(c: str) -> str:
 
 def assembler(texte: str, fam: str, mem: dict | None = None) -> np.ndarray | None:
     """Le texte écrit avec les lettres en mémoire (sans crénage : assez pour un premier tri)."""
-    ligne_h, _base, lettres, espace, _duree = (memoire() if mem is None else mem)[fam]
+    # (les polices Google ont 2 champs de plus : identifiant, licence)
+    ligne_h, _base, lettres, espace = (memoire() if mem is None else mem)[fam][:4]
     if not lettres:
         return None
     lignes = texte.split("\n")

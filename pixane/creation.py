@@ -771,7 +771,7 @@ class CreationMixin(RetouchePlusMixin):
             if m is None:
                 return
             a = QAction(texte, self)
-            a.triggered.connect(fonction)
+            a.triggered.connect(lambda *_: fonction())       # (sans le booléen du clic de menu)
             setattr(self, cle, a)
             cible = next((x for x in m.actions() if x.text() == avant), None) if avant else None
             m.insertAction(cible, a) if cible is not None else m.addAction(a)

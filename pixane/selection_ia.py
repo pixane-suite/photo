@@ -267,11 +267,11 @@ class SelectionAuto(QObject):
         self._demander({"titre": titre, "doc": doc, "session": session, "mode": "nouvelle", "base": None,
                         "seule": True, "marge": True, "ensuite": self.f.ia_effacer})
 
-    def _image(self, doc):
-        """Image visible envoyée au moteur (une fois par version de l'image), réduite pour aller vite."""
-        img = doc.image
-        cle = (doc, doc.calques)                 # mêmes calques (objets fixes) = même image visible
-        if self._image_ia is not None and self._image_ia[0][0] is doc and len(self._image_ia[0][1]) == len(
+    def _image(self, doc, calque: bool = False):
+        """Image visible (ou le calque choisi seul : Effacer d'un clic) envoyée au moteur (une fois par version de l'image), réduite pour aller vite."""
+        img = doc.base_ia() if calque else doc.image
+        cle = (doc, doc.calques, doc.actif if calque else None)     # mêmes calques (objets fixes) = même image
+        if self._image_ia is not None and self._image_ia[0][0] is doc and self._image_ia[0][2] == cle[2] and len(self._image_ia[0][1]) == len(
                 doc.calques) and all(a is b for a, b in zip(self._image_ia[0][1], doc.calques)):
             return self._image_ia[1], self._image_ia[2]
         w, h = img.width(), img.height()
@@ -314,7 +314,7 @@ class SelectionAuto(QObject):
         neg_tous = list(session["neg"])
 
         def calcul(_progres):
-            nom, e = self._image(doc)
+            nom, e = self._image(doc, "ensuite" in d)
             neg = [(x * e, y * e) for x, y in neg_tous]
             nouveaux = {}
             for k, g in a_faire:

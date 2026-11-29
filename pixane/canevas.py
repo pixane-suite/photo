@@ -81,6 +81,31 @@ def _distance_segment(p: QPointF, a: QPointF, b: QPointF) -> float:
     return ((p - q).x() ** 2 + (p - q).y() ** 2) ** 0.5
 
 
+def pointilles(p: QPainter, dessin, cosmetique: bool = False):
+    """Trait visible sur tous les fonds (clair, sombre, coloré) : liseré blanc, trait noir et tirets blancs."""
+    for couleur, largeur, tirets in ((QColor(255, 255, 255, 150), 3, False), (QColor(0, 0, 0), 1.5, False),
+                                     (QColor(255, 255, 255), 1.5, True)):
+        stylo = QPen(couleur, largeur, Qt.SolidLine, Qt.FlatCap)
+        if tirets:
+            stylo.setDashPattern([3, 3])
+        stylo.setCosmetic(cosmetique)
+        p.setPen(stylo)
+        dessin()
+
+
+def reduire_ecran(img: QImage, w: int, h: int) -> QImage:
+    """Image réduite pour l'écran : moyenne des pixels remplacés (comme une réduction de qualité), sans crénelage."""
+    if (w, h) == (img.width(), img.height()):
+        return img
+    import cv2
+    src = img if img.format() == QImage.Format_ARGB32_Premultiplied else \
+        img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    a = np.frombuffer(src.constBits(), np.uint8, src.bytesPerLine() * src.height()).reshape(
+        src.height(), src.bytesPerLine())[:, :src.width() * 4].reshape(src.height(), src.width(), 4)
+    r = np.ascontiguousarray(cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA))
+    return QImage(r.data, w, h, w * 4, QImage.Format_ARGB32_Premultiplied).copy()
+
+
 class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
     selection_modifiee = Signal(object, str)   # (état avant, nom de l'action) -> pour annuler (sélection ou calque)
     infos = Signal(int, int, float)             # largeur, hauteur, zoom
@@ -147,6 +172,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.mode_retirer = False    # pinceau de sélection : pastilles Ajouter / Retirer
         self.lasso_points = False    # Lasso « Par points » : un clic par point (comme le lasso polygonal)
         self._poly = None            # lasso par points en cours : points posés (image)
+        self._forme_points = None    # forme par points en cours : points posés (image)
+        self._forme_libre = None     # forme à main levée en cours : points de la souris (image)
         self._poly_souris = None     # lasso par points : position de la souris (image), pour le segment suivant
         self.mode_forme = "nouvelle" # rectangle et lasso : « nouvelle » (remplace), « ajouter » ou « retirer »
         self._nouvelle = False       # tracé en cours qui remplacera la sélection
@@ -289,9 +316,27 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self._centrer()
         self._ajuste = True
 
+    def zoom_reel(self) -> float:
+        """Zoom en vrais pixels de l'écran : 1 = un pixel de l'image sur un pixel de l'écran, quelles que soient la
+        taille de l'interface et la mise à l'échelle de Windows."""
+        return self.zoom * self.devicePixelRatioF()
+
+    def _poser_pixmap(self, p: QPainter, pm: QPixmap):
+        """Image réduite (en vrais pixels) posée sur un pixel entier de l'écran, sauf vue tournée (lissée)."""
+        dpr = self.devicePixelRatioF()
+        p.save()
+        x, y = self.decalage.x() * dpr, self.decalage.y() * dpr
+        if self.angle_vue:
+            p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        else:
+            x, y = round(x), round(y)
+        p.setTransform(QTransform.fromScale(1 / dpr, 1 / dpr), True)
+        p.drawPixmap(QPointF(x, y), pm)
+        p.restore()
+
     def zoom_100(self):
         if self.doc:
-            self.definir_zoom(1.0, QPointF(self.width() / 2, self.height() / 2))
+            self.definir_zoom(1.0 / self.devicePixelRatioF(), QPointF(self.width() / 2, self.height() / 2))
 
     def _centrer(self):
         iw, ih = self.doc.image.width() * self.zoom, self.doc.image.height() * self.zoom
@@ -327,11 +372,14 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
     def _pixmap_reduite(self):
         """Image réduite et lissée, mise en cache, quand le zoom est < 100 %."""
         vue = self.doc.image_affichee()                  # avec l'aperçu d'impression s'il est allumé
-        cle = (vue.cacheKey(), round(self.zoom, 4))
+        # à la taille en vrais pixels de l'écran (taille de l'interface, mise à l'échelle de Windows) : l'image est
+        # posée pixel pour pixel, sans être retouchée une deuxième fois par Qt (elle paraissait crénelée ou floue)
+        cle = (vue.cacheKey(), round(self.zoom, 4), self.devicePixelRatioF())
         if self._cache is None or self._cache[0] != cle:
-            w = max(1, round(vue.width() * self.zoom))
-            h = max(1, round(vue.height() * self.zoom))
-            self._cache = (cle, QPixmap.fromImage(vue.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)))
+            dpr = self.devicePixelRatioF()
+            w = max(1, round(vue.width() * self.zoom * dpr))
+            h = max(1, round(vue.height() * self.zoom * dpr))
+            self._cache = (cle, QPixmap.fromImage(reduire_ecran(vue, w, h)))
         return self._cache[1]
 
     def paintEvent(self, _):
@@ -348,10 +396,13 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         photo = QRectF(self.decalage, self.decalage + QPointF(self.doc.image.width(),
                                                               self.doc.image.height()) * self.zoom)
         p.fillRect(photo, QBrush(self._damier()))
-        if self.zoom < 1:
-            p.drawPixmap(self.decalage, self._pixmap_reduite())
+        k = self.zoom_reel()
+        if k < 1.001:
+            self._poser_pixmap(p, self._pixmap_reduite())
         else:
             p.save()
+            # entre deux tailles entières (133 %…) : lissé ; 100 %, 200 %… et au-delà de 400 % : pixels nets
+            p.setRenderHint(QPainter.SmoothPixmapTransform, k < 4 and abs(k - round(k)) > 0.005)
             p.setTransform(QTransform(self.zoom, 0, 0, self.zoom, self.decalage.x(), self.decalage.y()), True)
             p.drawImage(QPointF(0, 0), self.doc.image_affichee())
             p.restore()
@@ -375,20 +426,19 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self._dessiner_auto(p)
         # tracé en cours
         if self._trace and self.outil in FORMES_SELECTION:
-            stylo = QPen(QColor(255, 255, 255), 0, Qt.DashLine)
-            stylo.setCosmetic(True)
-            p.setPen(stylo)
+            chemin = QPainterPath()
             if self.outil == RECTANGLE:
-                p.drawRect(QRectF(self._trace[0], self._trace[-1]).normalized())
+                chemin.addRect(QRectF(self._trace[0], self._trace[-1]).normalized())
             elif self.outil == ELLIPSE_SEL:
-                p.drawEllipse(QRectF(self._trace[0], self._trace[-1]).normalized())
+                chemin.addEllipse(QRectF(self._trace[0], self._trace[-1]).normalized())
             else:
-                chemin = QPainterPath(self._trace[0])
+                chemin.moveTo(self._trace[0])
                 for pt in self._trace[1:]:
                     chemin.lineTo(pt)
-                p.drawPath(chemin)
+            pointilles(p, lambda: p.drawPath(chemin), cosmetique=True)
         p.restore()
         self._dessiner_poly(p)
+        self._dessiner_forme_points(p)
         regles.dessiner(p, self)
         if self.cadre is not None:
             self._dessiner_cadre(p)
@@ -702,10 +752,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         p.fillPath(bande, QBrush(QColor(255, 255, 255, 120), Qt.BDiagPattern))
         # cadre intérieur (rouge, pointillés) et extérieur (accent, pointillés)
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(0, 0, 0, 160), 1))
-        p.drawRect(r)
-        p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
-        p.drawRect(r)
+        pointilles(p, lambda: p.drawRect(r))
         if sain != photo:
             p.setPen(QPen(QColor(230, 40, 40), 2, Qt.DashLine))
             p.drawRect(sain)
@@ -786,6 +833,11 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         p.setPen(QPen(self.couleur_accent, 1.5, Qt.DashLine))
         p.drawPolygon(ecran)
         if not self.doc.calque_actif.verrou:
+            p.setPen(QPen(QColor(0, 0, 0, 160), 1))
+            p.setBrush(QColor(255, 255, 255))
+            for q in self._poignees_texte(t).values():      # taille : tirer un coin ou un côté
+                p.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
+            p.setBrush(Qt.NoBrush)
             p.setPen(QPen(self.couleur_accent, 1.5))
             p.drawLine(haut, poignee)
             p.setPen(QPen(QColor(255, 255, 255), 1.5))
@@ -866,6 +918,54 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             return False
         return QLineF(pos, self._cadre_texte_ecran(t)[2]).length() <= 10
 
+    def _poignees_texte(self, t) -> dict:
+        """Poignées de taille du bloc de texte (nom -> point à l'écran), coins et milieux des côtés, même tourné."""
+        e = self._cadre_texte_ecran(t)[0]
+        a, b, c, d = e[0], e[1], e[2], e[3]
+        return {"hg": a, "h": (a + b) / 2, "hd": b, "d": (b + c) / 2, "bd": c, "b": (c + d) / 2, "bg": d,
+                "g": (d + a) / 2}
+
+    def _sous_poignee_texte(self, pos: QPointF) -> str | None:
+        t = self._texte_actif()
+        if t is None or self.doc.calque_actif.verrou:
+            return None
+        for nom, q in self._poignees_texte(t).items():
+            if QLineF(pos, q).length() <= 7:
+                return nom
+        return None
+
+    def _taille_texte(self, t0, nom: str, depart: QPointF, pt: QPointF, libre: bool):
+        """Texte t0 redimensionné en tirant la poignée `nom` de depart à pt (image) ; le coin ou le côté opposé ne
+        bouge pas. Coin : proportions gardées (Maj : libre). Côté d'un texte en cadre : le cadre change de largeur
+        ou de hauteur ; d'un texte libre : lettres étirées."""
+        from .transformation import _rot
+        from .texte import mise
+        gx, gy = POIGNEES[nom]
+        c0 = [QPointF(q) for q in contour_bloc(replace(t0, angle=0.0))]
+        w, h = max(1.0, c0[2].x() - c0[0].x()), max(1.0, c0[2].y() - c0[0].y())
+        d = _rot(pt - depart, -t0.angle)
+        nw, nh = max(4.0, w + d.x() * gx), max(4.0, h + d.y() * gy)
+        if gx and gy and not libre:
+            kx = ky = max(0.02, (nw * w + nh * h) / (w * w + h * h))
+        else:
+            kx, ky = nw / w, nh / h
+        if (gx and gy) or not (t0.cadre_l or t0.cadre_h) or t0.trace:
+            n = t0.agrandi(kx, ky)
+        else:                                              # texte en cadre : seul le cadre change
+            n = t0
+            if gx and t0.cadre_l:
+                n = replace(n, cadre_l=max(t0.taille, t0.cadre_l + d.x() * gx))
+            if gy:
+                n = replace(n, cadre_h=max(t0.taille, (t0.cadre_h or mise(t0).bloc.height()) + d.y() * gy))
+        if not 2 <= n.taille <= 20000:
+            return t0
+
+        def fixe(c):                                       # coin ou côté opposé, dans le repère du texte droit
+            return QPointF((c[0].x() + c[2].x()) / 2 - gx * (c[2].x() - c[0].x()) / 2,
+                           (c[0].y() + c[2].y()) / 2 - gy * (c[2].y() - c[0].y()) / 2)
+        ecart = _rot(fixe(c0) - fixe([QPointF(q) for q in contour_bloc(replace(n, angle=0.0))]), t0.angle)
+        return n.deplace(ecart.x(), ecart.y())
+
     def _sur_bord_texte(self, pos: QPointF) -> bool:
         """Souris sur le bord en pointillés du texte choisi (à 8 px près) : on le déplace en glissant."""
         t = self._texte_actif()
@@ -882,6 +982,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             return
         if self._sur_poignee_texte(pos):
             index, mode = self.doc.actif, "tourner"
+        elif self._sous_poignee_texte(pos) is not None:
+            index, mode = self.doc.actif, "taille:" + self._sous_poignee_texte(pos)
         elif self._sur_bord_texte(pos):
             index, mode = self.doc.actif, "deplacer"
         else:
@@ -910,6 +1012,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         pt = self.vers_image(pos)
         if mode == "deplacer":
             t = t0.deplace(pt.x() - depart.x(), pt.y() - depart.y())
+        elif mode.startswith("taille:"):
+            t = self._taille_texte(t0, mode[7:], depart, pt, magnetique)
         else:
             angle = math.degrees(math.atan2(pt.y() - t0.y, pt.x() - t0.x)) + 90
             if magnetique:                       # Maj : par pas de 15°
@@ -924,6 +1028,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self._texte_glisse = None
         if self.doc.calques[index].texte != t0:
             self.selection_modifiee.emit(avant, tr("Déplacer le texte") if mode == "deplacer"
+                                         else tr("Taille du texte") if mode.startswith("taille:")
                                          else tr("Tourner le texte"))
 
     # ---------------------------------------------------------- outil Déplacer
@@ -1401,6 +1506,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             self._degrade_depart = (self.doc.etat(), self.doc.actif, img, sur_masque)
             if sur_masque:
                 self.degrade_masque.emit()
+        if self.outil == FORMES and self.forme == "libre":
+            self._forme_libre = [pt]
+            return
         pt = regles.aimanter(self, pt)
         self._glisse_dessin = [pt, pt, bool(mods & Qt.ShiftModifier)]
 
@@ -1645,10 +1753,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             y = r.top() + r.height() * i / 3
             p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
             p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
-        p.setPen(QPen(QColor(0, 0, 0, 160), 1))
-        p.drawRect(r)
-        p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
-        p.drawRect(r)
+        pointilles(p, lambda: p.drawRect(r))
         c = r.center()
         p.setPen(QPen(QColor(0, 0, 0, 180), 1))
         p.setBrush(self.couleur_accent)
@@ -1713,10 +1818,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                 p.drawLine(t.map(QPointF(k, 0)), t.map(QPointF(k, 1)))
                 p.drawLine(t.map(QPointF(0, k)), t.map(QPointF(1, k)))
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(0, 0, 0, 170), 1))
-        p.drawPolygon(poly)
-        p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
-        p.drawPolygon(poly)
+        pointilles(p, lambda: p.drawPolygon(poly))
         p.setPen(QPen(QColor(0, 0, 0, 180), 1))
         p.setBrush(self.couleur_accent)
         for c in coins:
@@ -1741,6 +1843,10 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     def _apercu_transfo(self, lisse: bool):
         w, h = self.doc.taille()
+        nt = self.transfo.texte_resultat()
+        if nt is not None:                               # texte : redessiné à sa nouvelle taille, toujours net
+            self.doc.apercu_calque(self._transfo_index, rendre(nt, w, h), texte=nt)
+            return
         self.doc.apercu_calque(self._transfo_index, self.transfo.rendu(w, h, lisse))
 
     def _sous_transfo(self, pos: QPointF):
@@ -1768,10 +1874,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         p.save()
         p.setBrush(Qt.NoBrush)
         p.setRenderHint(QPainter.Antialiasing, t.maille is not None)
-        p.setPen(QPen(QColor(0, 0, 0, 160), 1))
-        p.drawPolygon(bord)
-        p.setPen(QPen(QColor(255, 255, 255), 1, Qt.DashLine))
-        p.drawPolygon(bord)
+        pointilles(p, lambda: p.drawPolygon(bord))
         if t.maille is not None:                    # déformation : lignes de la grille et bras des poignées
             p.setPen(QPen(QColor(255, 255, 255, 150), 1))
             for k in (1 / 3, 2 / 3):
@@ -1805,8 +1908,10 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                 or self.cadre is not None or self.style_ouvert or self.sur_masque()):
             return None
         c = self.doc.calque_actif
-        if c.verrou or c.special or c.texte is not None or not c.visible:
+        if c.verrou or c.special or not c.visible:
             return None
+        if c.texte is not None and self.doc.rect_selection() is None:
+            return contour_bloc(c.texte).boundingRect() if c.texte.texte.strip() else None
         if self._calque_glisse is not None and self._rect_cadre_deplacer is not None:   # pendant un déplacement :
             dx, dy = getattr(self, "_decalage_calque", (0, 0))                           # le cadre suit
             return self._rect_cadre_deplacer.translated(dx, dy)
@@ -1826,6 +1931,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         return self._rect_cadre_deplacer
 
     def _points_cadre_deplacer(self, r: QRectF) -> dict:
+        c = self.doc.calque_actif
+        if c.texte is not None and self.doc.rect_selection() is None:      # texte : le cadre suit le bloc, même tourné
+            return self._poignees_texte(c.texte)
         cx, cy, hw, hh = r.center().x(), r.center().y(), r.width() / 2, r.height() / 2
         return {nom: self.vers_ecran(QPointF(cx + gx * hw, cy + gy * hh)) for nom, (gx, gy) in POIGNEES.items()}
 
@@ -1851,10 +1959,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         coins = QPolygonF([points[n] for n in ("hg", "hd", "bd", "bg")])
         p.save()
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor(0, 0, 0, 120), 1))
-        p.drawPolygon(coins)
-        p.setPen(QPen(QColor(255, 255, 255, 200), 1, Qt.DashLine))
-        p.drawPolygon(coins)
+        pointilles(p, lambda: p.drawPolygon(coins))
         p.setPen(QPen(QColor(0, 0, 0, 160), 1))
         p.setBrush(QColor(255, 255, 255))
         for pt in points.values():
@@ -1963,8 +2068,16 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             p.save()
             p.setClipRect(QRectF(photo.left(), photo.top(), x - photo.left(), photo.height()))
             p.fillRect(photo, self.couleur_fond)
-            p.setRenderHint(QPainter.SmoothPixmapTransform, self.zoom < 1)
-            p.drawImage(self._rect_avant(photo), av)
+            r = self._rect_avant(photo)
+            dpr = self.devicePixelRatioF()
+            w, h = max(1, round(r.width() * dpr)), max(1, round(r.height() * dpr))
+            if w < av.width() and h < av.height():            # réduite en qualité, comme la photo à côté
+                cle = (av.cacheKey(), w, h)
+                if getattr(self, "_cache_avant", (None,))[0] != cle:
+                    self._cache_avant = (cle, reduire_ecran(av, w, h))
+                p.drawImage(r, self._cache_avant[1])
+            else:
+                p.drawImage(r, av)
             p.restore()
         haut, bas = max(photo.top(), 0), min(photo.bottom(), self.height())
         for couleur, largeur in ((QColor(0, 0, 0, 120), 4), (QColor(255, 255, 255), 2)):
@@ -2024,12 +2137,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                     p.drawPolyline(QPolygonF(d["points"]))
             elif genre in (OBJET, SEL_TEXTE, EFFACER_CLIC, YEUX) and d.get("fin") is not None:
                 r = QRectF(d["debut"], d["fin"]).normalized()
-                for couleur, style in ((QColor(0, 0, 0), Qt.SolidLine), (QColor(255, 255, 255), Qt.DashLine)):
-                    stylo = QPen(couleur, 0, style)
-                    stylo.setCosmetic(True)
-                    stylo.setWidth(2 if style == Qt.SolidLine else 1)
-                    p.setPen(stylo)
-                    p.drawRect(r)
+                pointilles(p, lambda: p.drawRect(r), cosmetique=True)
         if self.points_ia:
             rayon = 5 / self.zoom
             for pt, garder in self.points_ia:
@@ -2137,20 +2245,81 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             self._poly, self._poly_souris, self._avant = None, None, None
             self.update()
 
-    def _dessiner_poly(self, p: QPainter):
-        if self._poly is None:
+    # ---------------------------------------------------------- formes par points et à main levée
+    def _point_forme(self, pos: QPointF, mods) -> QPointF:
+        pt = regles.aimanter(self, self.vers_image(pos))
+        if mods & Qt.ShiftModifier and self._forme_points:       # Maj : à 45° près du point précédent
+            a = self._forme_points[-1]
+            d = pt - a
+            ang = round(math.atan2(d.y(), d.x()) / (math.pi / 4)) * (math.pi / 4)
+            r = math.hypot(d.x(), d.y())
+            pt = a + QPointF(math.cos(ang) * r, math.sin(ang) * r)
+        return pt
+
+    def _presser_forme_points(self, e, pos: QPointF):
+        """Un clic = un point. Clic sur le premier point (ou double-clic, Entrée) : la forme se ferme."""
+        if self._forme_points is not None and len(self._forme_points) >= 3 and \
+                QLineF(self.vers_ecran(self._forme_points[0]), pos).length() <= 8:
+            self.finir_forme_points()
             return
+        pt = self._point_forme(pos, e.modifiers())
+        if self._forme_points is None:
+            self._forme_points = []
+        self._forme_points.append(pt)
+        self._poly_souris = pt
+        self.setFocus()
+        self.update()
+
+    def finir_forme_points(self):
+        points, self._forme_points, self._poly_souris = self._forme_points, None, None
+        self.update()
+        if points:
+            self._creer_forme(points, "points")
+
+    def annuler_forme_points(self):
+        if self._forme_points is not None or self._forme_libre is not None:
+            self._forme_points = self._forme_libre = self._poly_souris = None
+            self.update()
+
+    def _creer_forme(self, points: list, genre: str):
+        """Les points deviennent un calque de forme (remplissage et contour de la barre)."""
+        from . import calque_forme as cf
+        f = cf.depuis_points(points, genre)
+        if f is None:
+            return
+        contour = self.forme_contour or not self.forme_remplie
+        f = f.avec(remplissage=self.forme_couleur.name(QColor.HexArgb) if self.forme_remplie else "",
+                   contour=self.forme_couleur_contour.name(QColor.HexArgb) if contour else "",
+                   epaisseur=max(1.0, float(self.forme_epaisseur)))
+        avant = self.doc.etat()
+        self.doc.appliquer_etat(self.doc.etat_nouvelle_forme(f, tr("Forme")))
+        self.selection_modifiee.emit(avant, tr("Forme"))
+
+    def _dessiner_forme_points(self, p: QPainter):
+        if self._forme_libre is not None:
+            ligne = QPolygonF([self.vers_ecran(q) for q in self._forme_libre + self._forme_libre[:1]])
+            p.save()
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setBrush(Qt.NoBrush)
+            pointilles(p, lambda: p.drawPolyline(ligne))
+            p.restore()
+        if self._forme_points is not None:
+            self._dessiner_points_poses(p, self._forme_points)
+
+    def _dessiner_poly(self, p: QPainter):
+        if self._poly is not None:
+            self._dessiner_points_poses(p, self._poly)
+
+    def _dessiner_points_poses(self, p: QPainter, points: list):
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
-        ecran = [self.vers_ecran(q) for q in self._poly]
+        ecran = [self.vers_ecran(q) for q in points]
         if self._poly_souris is not None:
             ecran_s = ecran + [self.vers_ecran(self._poly_souris)]
         else:
             ecran_s = ecran
-        for couleur, epaisseur, style in ((QColor(0, 0, 0, 160), 3, Qt.SolidLine), (QColor(255, 255, 255), 1, Qt.DashLine)):
-            p.setPen(QPen(couleur, epaisseur, style))
-            p.drawPolyline(QPolygonF(ecran_s))
-        pres = (len(self._poly) >= 3 and self._poly_souris is not None
+        pointilles(p, lambda: p.drawPolyline(QPolygonF(ecran_s)))
+        pres = (len(points) >= 3 and self._poly_souris is not None
                 and QLineF(ecran[0], self.vers_ecran(self._poly_souris)).length() <= 8)
         p.setPen(QPen(QColor(0, 0, 0), 1))
         for k, q in enumerate(ecran):
@@ -2332,6 +2501,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         if self.outil == PLUME:
             self._presser_plume(pos, e.modifiers())
             return
+        if self.outil == FORMES and (self.forme == "points" or self._forme_points is not None):
+            self._presser_forme_points(e, pos)
+            return
         if self.outil in (DEGRADE, SEAU, FORMES):
             self._presser_dessin(pos, e.modifiers())
             self.update()
@@ -2489,6 +2661,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         if self.outil == TEXTE and self.doc and not self._espace:
             if self._sur_poignee_texte(pos):
                 self.setCursor(Qt.PointingHandCursor)
+            elif self._sous_poignee_texte(pos) is not None:
+                self._curseur_poignee(self._sous_poignee_texte(pos), self._texte_actif().angle)
             elif self._sur_bord_texte(pos) or (e.modifiers() & Qt.ControlModifier
                                                and self._texte_sous(self.vers_image(pos)) is not None):
                 self.setCursor(Qt.SizeAllCursor)        # bord du cadre ou Ctrl : déplacer
@@ -2513,6 +2687,12 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                 self._minuteur_degrade.start()
         if self._poly is not None:
             self._poly_souris = self.vers_image(pos)
+        if self._forme_points is not None:
+            self._poly_souris = self._point_forme(pos, e.modifiers())
+        if self._forme_libre is not None:
+            pt = self.vers_image(pos)
+            if QLineF(pt, self._forme_libre[-1]).length() * self.zoom >= 1.5:
+                self._forme_libre.append(pt)
         if self._trace is not None:
             pt = self.vers_image(pos)
             if self.outil == GOMME_CALQUE:
@@ -2584,6 +2764,12 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         if self.repere_tire is not None:
             self.finir_repere(e.position())
             return
+        if self._forme_libre is not None:
+            points, self._forme_libre = self._forme_libre, None
+            from .calque_forme import simplifier
+            self._creer_forme(simplifier(points, 0.8 / max(0.05, min(1.0, self.zoom))), "libre")
+            self.update()
+            return
         if self._glisse_dessin is not None:
             self._lacher_dessin()
             self.update()
@@ -2621,6 +2807,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             return
         if self.outil == ROTATION_VUE and e.button() == Qt.LeftButton:
             self.definir_angle_vue(0)                 # double-clic : vue droite
+            return
+        if self._forme_points is not None and e.button() == Qt.LeftButton:
+            self.finir_forme_points()                 # double-clic : la forme par points se ferme
             return
         if self._poly is not None and e.button() == Qt.LeftButton:
             self.finir_poly()                         # double-clic : le lasso par points se ferme
@@ -2688,6 +2877,19 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             self.regle_changee.emit()
             self.update()
             return
+        if self._forme_points is not None:           # forme par points : mêmes touches que le lasso par points
+            if e.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.finir_forme_points()
+                return
+            if e.key() == Qt.Key_Escape:
+                self.annuler_forme_points()
+                return
+            if e.key() in (Qt.Key_Backspace, Qt.Key_Delete):
+                self._forme_points.pop()
+                if not self._forme_points:
+                    self.annuler_forme_points()
+                self.update()
+                return
         if self._poly is not None:                   # lasso par points : Entrée ferme, Échap annule, Retour arrière
             if e.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.finir_poly()

@@ -497,7 +497,7 @@ class ActionsPhotoIA:
         """Résultat de Kontext remis à la taille de la photo, seul le ciel gardé (voir composer_ciel)."""
         doc = self.doc
         w, h = doc.taille()
-        original = tableau(doc.image.convertToFormat(FORMAT_IMAGE)).copy()
+        original = tableau(doc.base_ia().convertToFormat(FORMAT_IMAGE)).copy()
 
         def apres(img: QImage) -> QImage:
             if (img.width(), img.height()) != (w, h):
@@ -562,7 +562,7 @@ class ActionsPhotoIA:
                 QMessageBox.information(self, titre, tr("Aucune personne trouvée dans cette image."))
                 return
             from .choix_personnes import ChoixPersonnes, union
-            d = ChoixPersonnes(self.doc.image, masques, self)
+            d = ChoixPersonnes(self.doc.base_ia(), masques, self)
             if not d.exec():
                 return
             coches = d.coches()

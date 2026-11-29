@@ -398,10 +398,50 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0) -> np.ndarr
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)
 
 
-def finaliser(orig: np.ndarray, flux: np.ndarray, geo: Geometrie) -> np.ndarray:
-    """orig : original sans liseré (h, w, 3) ; flux : résultat de Flux à la taille de travail. -> (H, W, 3) uint8."""
+NET_MINI = 1.15                # ajout calculé au moins 15 % plus petit que la photo : il est agrandi par RealESRGAN
+
+
+def a_rendre_net(geo: Geometrie) -> float:
+    """Facteur d'agrandissement à demander à RealESRGAN pour l'ajout (0 : inutile, l'ajout est déjà à la vraie
+    taille). Agrandi par simple étirement, l'ajout était bien plus flou que la photo."""
+    k = max(geo.taille[0] / geo.travail[0], geo.taille[1] / geo.travail[1])
+    return min(4.0, k) if k >= NET_MINI else 0.0
+
+
+def doser_net(orig: np.ndarray, doux: np.ndarray, net: np.ndarray, geo: Geometrie) -> float:
+    """Part de `net` (0..1) pour que l'ajout ait la netteté de la photo, ni plus ni moins. Mesurée là où Flux a gardé
+    la photo : le même dessin y existe dans les trois images."""
+    mh, _mb, mg, _md = geo.marges
+    h, w = orig.shape[:2]
+
+    def fin(a):
+        g = a.astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
+        d = 4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]
+        return float(np.sqrt((d * d).mean()))
+    a = doux[mh:mh + h, mg:mg + w]
+    b = net[mh:mh + h, mg:mg + w]
+    voulu = fin(orig)
+    if fin(b) <= voulu:
+        return 1.0
+    bas, haut = 0.0, 1.0
+    for _ in range(7):
+        t = (bas + haut) / 2
+        if fin((1 - t) * a + t * b) < voulu:
+            bas = t
+        else:
+            haut = t
+    return (bas + haut) / 2
+
+
+def finaliser(orig: np.ndarray, flux: np.ndarray, geo: Geometrie, net: np.ndarray | None = None) -> np.ndarray:
+    """orig : original sans liseré (h, w, 3) ; flux : résultat de Flux à la taille de travail ; net : ce résultat
+    agrandi par RealESRGAN. -> (H, W, 3) uint8."""
     W, H = geo.taille
     R = np.asarray(Image.fromarray(flux).resize((W, H), Image.LANCZOS)).astype(np.float32)
+    if net is not None:
+        N = np.asarray(Image.fromarray(net).resize((W, H), Image.LANCZOS)).astype(np.float32)
+        t = doser_net(orig, R, N, geo)
+        R = (1 - t) * R + t * N
     return _assembler(orig, R, geo)
 
 

@@ -93,6 +93,8 @@ def trait(points):
     c.event(QMouseEvent(QEvent.MouseButtonRelease, ecran[-1], ecran[-1], Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
 
 
+from pixane import fond_uni                      # (fond propre : prolongé sans IA, voir essai_fond_uni ; ici on essaie l IA)
+vrai_analyser, fond_uni.analyser = fond_uni.analyser, lambda *a, **k: None
 f._choisir_outil(SUPPRIMER)
 c.definir_taille(24) if hasattr(c, "definir_taille") else None
 c.taille_pinceau = 24
