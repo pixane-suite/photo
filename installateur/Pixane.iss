@@ -138,6 +138,9 @@ french.OrthoEn=Anglais (dictionnaire SCOWL en_US, 0,6 Mo)
 french.Polices=Recherche de police semblable (Pixane Photo prépare une fois la liste de tes polices en arrière-plan ; la durée dépend du nombre de polices installées : environ 1 min 20 et 15 Mo pour 1 200 polices ; rien n'est téléchargé)
 french.PolicesGoogle=Polices gratuites Google Fonts dans la recherche de police semblable (environ 1 960 polices, environ 100 Mo téléchargés une fois depuis Fontsource / jsDelivr au premier démarrage ; licences libres, surtout OFL ; celle que tu choisis s'installe d'un clic)
 french.TypeProjet=Projet Pixane Photo
+french.PageQualiteTitre=Qualité et vitesse des actions IA
+french.PageQualiteDescription=À savoir avant d'installer le moteur et les modules IA.
+french.PageQualite=Le résultat des actions IA dépend de l'image et du matériel de votre ordinateur : plus la carte graphique est puissante, plus le traitement est rapide et plus le résultat peut être fin. L'IA peut aussi se tromper. Les auteurs de Pixane Photo ne sont pas responsables de la qualité de l'image finale.%n%nLes mesures données dans le guide ont été faites avec une carte NVIDIA RTX 3060 Ti (8 Go).
 french.PageMoteurTitre=Moteur IA
 french.PageMoteurDescription=Le moteur IA n'est pas sur ce PC : Pixane Photo peut le télécharger et l'installer.
 french.MoteurIntro=Les actions IA (Effacer, Remplir, Agrandir, Upscale) utilisent ComfyUI, caché derrière les boutons de Pixane Photo. Tout vient des sites officiels (GitHub, Hugging Face) ; le téléchargement se fait après l'installation, dans une fenêtre qui montre l'avancement. On peut l'arrêter : il reprendra plus tard (menu IA > Installer le moteur IA).
@@ -195,6 +198,9 @@ english.OrthoEn=English (SCOWL en_US dictionary, 0.6 MB)
 english.Polices=Similar font search (Pixane Photo prepares the list of your fonts once, in the background; the time depends on the number of installed fonts: about 1 min 20 and 15 MB for 1,200 fonts; nothing is downloaded)
 english.PolicesGoogle=Free Google Fonts in the similar font search (about 1,960 fonts, about 100 MB downloaded once from Fontsource / jsDelivr at first start; free licences, mostly OFL; the one you choose installs in one click)
 english.TypeProjet=Pixane Photo project
+english.PageQualiteTitre=Quality and speed of the AI actions
+english.PageQualiteDescription=Good to know before installing the AI engine and modules.
+english.PageQualite=The result of the AI actions depends on the image and on your computer's hardware: the more powerful the graphics card, the faster the processing and the finer the result can be. The AI can also make mistakes. The authors of Pixane Photo are not responsible for the quality of the final image.%n%nThe times given in the guide were measured with an NVIDIA RTX 3060 Ti card (8 GB).
 english.PageMoteurTitre=AI engine
 english.PageMoteurDescription=The AI engine is not on this PC: Pixane Photo can download and install it.
 english.MoteurIntro=The AI actions (Erase, Fill, Expand, Upscale) use ComfyUI, hidden behind Pixane Photo's buttons. Everything comes from the official sites (GitHub, Hugging Face); the download runs after the installation, in a window showing its progress. It can be stopped and resumed later (AI menu > Install the AI engine).
@@ -336,6 +342,7 @@ var
   CarteMo: Integer;
   CarteAutre: String;           { carte qui n'est pas NVIDIA (AMD, Intel…), pour le message }
   PageMoteur: TWizardPage;
+  PageQualite: TOutputMsgWizardPage;
   CaseMoteur, CaseSchnell, CaseProfondeur, CaseVisages, CaseDescription, CaseLicence: TNewCheckBox;
   EditMoteur: TNewEdit;
   MoteurAbsent: Boolean;        { ComfyUI introuvable au moment de la page Moteur IA }
@@ -832,7 +839,9 @@ var
   Bouton: TNewButton;
   Y: Integer;
 begin
-  PageMoteur := CreateCustomPage(PagePC.ID, CustomMessage('PageMoteurTitre'), CustomMessage('PageMoteurDescription'));
+  PageQualite := CreateOutputMsgPage(PagePC.ID, CustomMessage('PageQualiteTitre'),
+    CustomMessage('PageQualiteDescription'), CustomMessage('PageQualite'));
+  PageMoteur := CreateCustomPage(PageQualite.ID, CustomMessage('PageMoteurTitre'), CustomMessage('PageMoteurDescription'));
   Intro := Texte(PageMoteur, 0);
   Intro.Caption := CustomMessage('MoteurIntro');
   Intro.Height := ScaleY(56);

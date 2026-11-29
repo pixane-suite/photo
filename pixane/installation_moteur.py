@@ -607,6 +607,14 @@ class Installation(QObject):
         self.etat.emit("gguf", tr("prêt"))
 
 
+def avertissement_qualite() -> QLabel:
+    """Prévient, avant d'installer des modules IA, que la qualité dépend du matériel."""
+    e = QLabel("<b>" + tr("Important :") + "</b> " + tr("Le résultat des actions IA dépend de l'image et du matériel de votre ordinateur : plus la carte graphique est puissante, plus le traitement est rapide et plus le résultat peut être fin. L'IA peut aussi se tromper. Les auteurs de Pixane Photo ne sont pas responsables de la qualité de l'image finale."))
+    e.setWordWrap(True)
+    e.setObjectName("avertissement_qualite")
+    return e
+
+
 class FenetreInstallation(QDialog):
     """Montre ce qui sera téléchargé (taille, source, licence), fait accepter la licence FLUX.1 [dev], installe."""
     installe = Signal(str)                       # dossier de ComfyUI, une fois tout installé
@@ -626,6 +634,7 @@ class FenetreInstallation(QDialog):
                           "Tout est téléchargé depuis les sites officiels (GitHub, Hugging Face)."))
         intro.setWordWrap(True)
         lay.addWidget(intro)
+        lay.addWidget(avertissement_qualite())
         if self.pilote is None:
             avert = QLabel(tr("Attention : aucune carte graphique NVIDIA trouvée. Le moteur IA a besoin d'une carte "
                               "NVIDIA (8 Go de mémoire graphique conseillés)."))

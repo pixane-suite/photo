@@ -31,6 +31,8 @@ each new feature.
 | Sharp upscale | 20 to 30 seconds per 1024 px tile |
 | Restore an old photo | about 2 minutes per proposal |
 
+> **Important**: The result of the AI actions depends on the image and on your computer's hardware: the more powerful the graphics card, the faster the processing and the finer the result can be. The AI can also make mistakes. The authors of Pixane Photo are not responsible for the quality of the final image.
+
 The first use of a model after start-up takes a little longer (it is loaded into memory).
 
 For **Create an image**, **Edit with an instruction** and **Restore**, Pixane Photo measures the time on your PC: the window then shows “about … each, measured on this PC”. Before the first measurement, it gives the time on an RTX 3060 Ti, warning that it depends on the PC.
@@ -639,18 +641,19 @@ Two frames appear on the photo:
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), a **crowd** already there (it is continued), and those you **ask for in the Description** (“a
   man in the distance”, “a crowd”…). Without SAM 3.1 installed: no check.
-- 3 options, about 1 minute each. On a large photo, the AI computes the addition smaller: it is then enlarged by
+- 3 options, about 1 minute each (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
+  3060 Ti). On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
   edge (it would be stretched). *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
-- **Full resolution** (box in the bar, ticked by default): the AI invents the addition on an image reduced to about
-  1 million pixels, then the addition is enlarged to the size of the photo; on a large photo it would therefore be
-  blurrier than the rest. With the box ticked, once the option is chosen, the addition is **redrawn at the real
-  size**, in 1024 px pieces, keeping its shape: it becomes as sharp and detailed as the photo, and gets the **same
-  grain**. Slower: about 30 s to 1 min per piece (the waiting window shows "Piece 2 of 6" and the time left).
+- **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
+  photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1
+  million pixels, faster but less fine. If the expanded image is much larger (about 5 million pixels and more), once
+  the option is chosen, the addition is also **redrawn at the real size**, in 1024 px pieces, keeping its shape, and
+  gets the **same grain** as the photo. Slower: about 30 s to 1 min per piece (the waiting window shows "Piece 2 of 6" and the time left).
   **Cancel** during this work keeps the option as it is. No effect on a small photo (already done at its real size).
 - **Tips** for a realistic addition: expand in small steps (20 to 30% at a time) rather than 100% at once; compare
   the options ("More options"); mark a border or frame as a damaged edge.

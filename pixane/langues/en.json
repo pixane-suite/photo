@@ -2363,5 +2363,7 @@
  "Ouvrir un SVG": "Open an SVG",
  "SVG, textes et formes vectoriels": "SVG, vector texts and shapes",
  "essai": "test",
- "Vérification : pas de personnage inventé": "Check: no invented character"
+ "Vérification : pas de personnage inventé": "Check: no invented character",
+ "Le résultat des actions IA dépend de l'image et du matériel de votre ordinateur : plus la carte graphique est puissante, plus le traitement est rapide et plus le résultat peut être fin. L'IA peut aussi se tromper. Les auteurs de Pixane Photo ne sont pas responsables de la qualité de l'image finale.": "The result of the AI actions depends on the image and on your computer's hardware: the more powerful the graphics card, the faster the processing and the finer the result can be. The AI can also make mistakes. The authors of Pixane Photo are not responsible for the quality of the final image.",
+ "Important :": "Important:"
 }

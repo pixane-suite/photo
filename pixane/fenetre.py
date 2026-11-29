@@ -49,7 +49,7 @@ from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Doc
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import garder_aplats, part_aplats
-from .raccord import a_rendre_net, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
+from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
@@ -4001,6 +4001,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         except Exception:
             return texte
 
+    def _pixels_agrandir(self) -> int:
+        """Taille de travail d'Agrandir : 2 millions de pixels en pleine définition (si la carte le permet)."""
+        go = self.moteur.memoire_graphique()
+        return (PIXELS_PLEINS if self.barre_agrandir.pleine.isChecked() and (go is None or go >= MEMOIRE_PLEINE)
+                else PIXELS_TRAVAIL)
+
     def _fin_agrandir(self):
         self.barre_agrandir.hide()
         self.canevas.finir_cadre()
@@ -4030,15 +4036,16 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             total = [a + m for a, m in zip(ajout, abime)]
         w, h = image.width(), image.height()
         v = {cle: t * 100 / n for cle, t, n in zip(("haut", "bas", "gauche", "droite"), total, (h, h, w, w))}
-        png, geo, orig = preparer(a_plat(tableau(image.convertToFormat(FORMAT_IMAGE))), **v, enlever_lisere=False)
+        png, geo, orig = preparer(a_plat(tableau(image.convertToFormat(FORMAT_IMAGE))), **v, enlever_lisere=False,
+                                  pixels=self._pixels_agrandir())
 
         def raccord(img: QImage) -> QImage:
-            flux, net, k = tableau(img)[:, :, :3], None, a_rendre_net(geo)
+            flux, net, k = detramer(tableau(img)[:, :, :3]), None, a_rendre_net(geo)
             if k:                      # l'ajout rejoint la netteté de la photo (sans RealESRGAN : simple étirement)
                 try:
                     tampon = QBuffer()
                     tampon.open(QBuffer.WriteOnly)
-                    img.save(tampon, "PNG")
+                    qimage_rgb(flux).save(tampon, "PNG")
                     nom = self.moteur.envoyer_image(bytes(tampon.data()))
                     prompt, sorties = recettes.upscale_rapide(nom, k)
                     q = QImage.fromData(self.moteur.executer(prompt, sorties, threading.Event())[0][1])
@@ -4120,7 +4127,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     morceau = QImage.fromData(donnees)
                     if morceau.isNull():
                         raise ErreurMoteur(tr("Résultat illisible."))
-                    res = affinage.coller(res, tableau(morceau.convertToFormat(FORMAT_IMAGE))[:, :, :3], m_t, r)
+                    res = affinage.coller(res, detramer(tableau(morceau.convertToFormat(FORMAT_IMAGE))[:, :, :3]),
+                                          m_t, r)
             fini = affinage.terminer(img, res, m, s)
             if accorder is not None:          # Flux a pu de nouveau éclaircir l'ajout : raccord refait
                 fini = accorder(fini)

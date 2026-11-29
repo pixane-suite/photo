@@ -4,7 +4,7 @@ Pourquoi pas l'extension « Crop and Stitch » : son recollage mélangeait l'ajo
 (effet fantôme) et laissait apparaître le liseré clair que beaucoup d'images ont sur leurs bords.
 
 Étapes :
-1. preparer() : enlève le liseré éventuel des bords à agrandir, réduit l'image agrandie à ~1 mégapixel
+1. preparer() : enlève le liseré éventuel des bords à agrandir, réduit l'image agrandie à 1 ou 2 mégapixels
    (taille de travail de Flux), et marque la zone à peindre : l'ajout + une bande de raccord dans l'original.
 2. Flux peint toute cette zone (recette « agrandir »).
 3. finaliser() : remet le résultat à la taille réelle, accorde les couleurs de l'ajout sur l'original (mesurées
@@ -21,6 +21,9 @@ import numpy as np
 from PIL import Image
 
 PIXELS_TRAVAIL = 1024 * 1024   # taille de travail de Flux
+PIXELS_PLEINS = 1920 * 1088    # « Pleine définition » : dessiné d'emblée jusqu'à 2 millions de pixels (le plus que Flux
+                               # sait faire), donc à la taille de la photo ; agrandi après coup, l'ajout perdait son herbe
+MEMOIRE_PLEINE = 7.5           # Go de mémoire graphique qu'il faut pour cela (sinon : 1 million de pixels)
 BANDE_TRAVAIL = 40             # bande de raccord peinte dans l'original (px de travail)
 LISERE_MAX = 8                 # liseré de bord maximal détecté (px)
 SEUIL_LISERE = 3.0             # écart de luminosité moyen qui signale un liseré
@@ -115,9 +118,10 @@ def lisere_auto(original: np.ndarray) -> tuple[int, int, int, int]:
 
 
 def preparer(original: np.ndarray, haut: float, bas: float, gauche: float, droite: float,
-             enlever_lisere: bool = True):
+             enlever_lisere: bool = True, pixels: int | None = None):
     """original : (h, w, 3) uint8. Renvoie (png RGBA pour ComfyUI, géométrie, original sans liseré).
-    enlever_lisere=False quand le bord abîmé a déjà été choisi (et retiré) dans Pixane."""
+    enlever_lisere=False quand le bord abîmé a déjà été choisi (et retiré) dans Pixane. pixels : taille de travail
+    (PIXELS_TRAVAIL sinon)."""
     lum = _lumi(original.astype(np.float32))
     auto = enlever_lisere
     ch = _lisere(lum.mean(axis=1)) if auto and haut > 0 else 0
@@ -131,7 +135,7 @@ def preparer(original: np.ndarray, haut: float, bas: float, gauche: float, droit
     mh, mb = round(h * haut / 100), round(h * bas / 100)
     mg, md = round(w * gauche / 100), round(w * droite / 100)
     W, H = w + mg + md, h + mh + mb
-    echelle = min(1.0, math.sqrt(PIXELS_TRAVAIL / (W * H)))
+    echelle = min(1.0, math.sqrt((pixels or PIXELS_TRAVAIL) / (W * H)))
     Wt, Ht = max(64, round(W * echelle / 16) * 16), max(64, round(H * echelle / 16) * 16)
     sx, sy = Wt / W, Ht / H
 
@@ -310,6 +314,45 @@ def _poids_ajout(H: int, W: int, original: tuple[int, int, int, int], marges, fo
     return t * t * (3 - 2 * t)
 
 
+TRAME = 16                     # Flux dessine par carrés de 16 px : il en reste une trame de fines lignes
+
+
+def detramer(rgb: np.ndarray) -> np.ndarray:
+    """rgb : image sortie de Flux, à sa taille de travail. Retire la trame de fines lignes répétées tous les 16 px
+    (visible dans les fonds et l'herbe lointaine). On cherche, autour de chaque point, ce qui se répète exactement
+    tous les 16 px sur plusieurs carrés : un vrai dessin ne s'y répète pas."""
+    A = rgb.astype(np.float32)
+    H, W = A.shape[:2]
+    g = _lumi(A)
+    hp = np.clip(g - _flou(g[:, :, None], 5.0)[:, :, 0], -10, 10)
+    total = np.zeros_like(g)
+    for axe in (0, 1):                                       # lignes verticales (moyenne le long de y), puis horizontales
+        m = hp if axe == 0 else hp.T                         # (le long, en travers)
+        h, w = m.shape
+        # moyenne le long de la ligne, puis sur les carrés voisins (décalages de 16 px)
+        l = _flou_axe(m[:, :, None], 40.0, 0)[:, :, 0]
+        n = -(-w // TRAME)
+        plein = np.pad(l, ((0, 0), (0, n * TRAME - w)), mode="edge").reshape(h, n, TRAME)
+        # moyenne glissante sur ±3 carrés
+        rep = np.stack([plein[:, np.clip(np.arange(n) + d, 0, n - 1)] for d in range(-3, 4)])
+        motif = np.median(rep, axis=0)                       # médiane : un objet isolé ne compte pas
+        motif = motif - motif.mean(axis=2, keepdims=True)
+        motif = motif.reshape(h, n * TRAME)[:, :w]
+        motif = np.clip(motif, -4, 4)
+        total += motif if axe == 0 else motif.T
+    return np.clip(A - total[:, :, None] + 0.5, 0, 255).astype(np.uint8)
+
+
+def _garder_matiere(A: np.ndarray, N: np.ndarray) -> np.ndarray:
+    """Où RealESRGAN (N) est permis (1) : il efface l'herbe lointaine, le sable, le grain (il les prend pour du
+    bruit) ; là, on garde l'agrandissement simple (A). (H, W) 0..1."""
+    H, W = A.shape[:2]
+    a, n = _matiere(_bandes_detail(A)[1]), _matiere(_bandes_detail(N)[1])
+    ok = np.clip((n / np.maximum(a, 0.05) - 0.8) / 0.15, 0, 1)
+    ok = np.where(a < 0.15, 1.0, ok)                         # fond vraiment lisse : rien à perdre
+    return _grand(_flou(ok[:, :, None].astype(np.float32), 3.0), W, H)[:, :, 0]
+
+
 def _matiere(fin: np.ndarray, k: int = 4) -> np.ndarray:
     """fin : détail fin (H, W). Force moyenne autour de chaque point, en basse résolution (racine du carré moyen)."""
     m = _flou(_petit((fin * fin)[:, :, None].astype(np.float32), k), 3.0)
@@ -337,7 +380,7 @@ def renforcer_matiere(R: np.ndarray, marges, original: tuple[int, int, int, int]
     ajout = _bandes_detail(R)
     photo = _bandes_detail(O)
     forces = [_matiere(d, k) for d in ajout]
-    textures = np.clip((forces[1] - MATIERE_MIN / 2) / (MATIERE_MIN / 2), 0, 1)
+    textures = np.clip((forces[1] - 0.7 * MATIERE_MIN) / (0.6 * MATIERE_MIN), 0, 1)
     coul = _flou(_petit(O, k), 4.0)
     reference = [_matiere(d, k) for d in photo]
     hp, wp = reference[0].shape
@@ -508,7 +551,7 @@ def finaliser(orig: np.ndarray, flux: np.ndarray, geo: Geometrie, net: np.ndarra
     R = np.asarray(Image.fromarray(flux).resize((W, H), Image.LANCZOS)).astype(np.float32)
     if net is not None:
         N = np.asarray(Image.fromarray(net).resize((W, H), Image.LANCZOS)).astype(np.float32)
-        t = doser_net(orig, R, N, geo)
+        t = doser_net(orig, R, N, geo) * _garder_matiere(R, N)[:, :, None]
         R = (1 - t) * R + t * N
     return _assembler(orig, R, geo)
 
@@ -516,13 +559,14 @@ def finaliser(orig: np.ndarray, flux: np.ndarray, geo: Geometrie, net: np.ndarra
 def reaccorder(orig: np.ndarray, image: np.ndarray, geo: Geometrie) -> np.ndarray:
     """Après « Pleine définition » (l'ajout redessiné par morceaux à la vraie taille) : Flux a pu de nouveau éclaircir
     l'ajout ou y laisser des bandes près de la photo ; même accord que finaliser, sur l'image (H, W, 3) finale."""
-    return _assembler(orig, image[:, :, :3].astype(np.float32), geo)
+    return _assembler(orig, image[:, :, :3].astype(np.float32), geo, renforcer=False)     # (déjà fait une fois)
 
 
-def couture(ecart: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def couture(ecart: np.ndarray, lisse: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """ecart : (n, l) différence photo / ajout dans la bande de raccord, ligne 0 = bord de la photo. -> chemin de
     moindre différence (l,), et demi-largeur du fondu autour de lui (l,) : large si tout se ressemble (fond uni),
-    étroite dans une matière (un fondu large y fait une traînée floue)."""
+    étroite dans une matière (un fondu large y fait une traînée floue). lisse : (n, l) 1 là où il n'y a pas de matière
+    (gradins flous, ciel) : fondu large même si les deux images diffèrent (étroit, il y faisait une coupure droite)."""
     n, l = ecart.shape
     if n < 8:
         return np.full(l, n / 2, np.float32), np.full(l, max(1.0, n / 2), np.float32)
@@ -553,11 +597,14 @@ def couture(ecart: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     large = np.minimum(c, n - 1 - c).astype(np.float32)        # le fondu reste dans la bande
     sur = e[c, np.arange(l)]                                   # différence le long du chemin
     part = np.clip(1.2 - _lisser(sur[:, None].astype(np.float32), max(2.0, n / 4))[:, 0] / 5, 0.12, 1)
+    if lisse is not None:
+        part = np.maximum(part, np.clip(_lisser(lisse.mean(axis=0)[:, None].astype(np.float32), max(2.0, n / 4))[:, 0],
+                                        0, 1))
     doux = np.maximum(1.5, _lisser((large * part)[:, None].astype(np.float32), max(1.0, n / 8))[:, 0])
     return c.astype(np.float32), np.minimum(doux, np.maximum(1.5, large))
 
 
-def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
+def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie, renforcer: bool = True) -> np.ndarray:
     W, H = geo.taille
     mh, mb, mg, md = geo.marges
     h, w = orig.shape[:2]
@@ -572,7 +619,8 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
     R += _champ_correction(O - zone, (mx, my), geo.marges, (W, H))
     R = retirer_bandes(R, geo.marges, (x0, y0, w, h))
     R = lisser_tourbillons(R, geo.marges, (x0, y0, w, h), max(bx, by))
-    R = renforcer_matiere(R, geo.marges, (x0, y0, w, h), O, max(bx, by))
+    if renforcer:
+        R = renforcer_matiere(R, geo.marges, (x0, y0, w, h), O, max(bx, by))
 
     # 2. recoudre l'original intact dans la bande de raccord, le long d'un chemin où les deux images se ressemblent
     #    (une ligne droite se voyait dans l'herbe, 29/11/2026)
@@ -580,6 +628,9 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
     xs = np.arange(w, dtype=np.float32)[None, :]
     alpha = np.ones((h, w), np.float32)
     Z = R[y0:y0 + h, x0:x0 + w]
+    matiere = _grand(_flou(np.maximum(_matiere(_bandes_detail(O)[1]), _matiere(_bandes_detail(Z)[1]))[:, :, None], 3.0),
+                     w, h)[:, :, 0]
+    lisse = np.clip((MATIERE_MIN - matiere) / (MATIERE_MIN / 2), 0, 1)
     for actif, n, axe, fin in ((mh > 0, by, 0, False), (mb > 0, by, 0, True), (mg > 0, bx, 1, False),
                                (md > 0, bx, 1, True)):
         if not actif:
@@ -588,7 +639,8 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie) -> np.ndarray:
         e = np.abs(np.take(O, range(n), axe) - np.take(Z, range(n), axe)) if not fin else np.abs(
             np.take(O, range(-1, -n - 1, -1), axe) - np.take(Z, range(-1, -n - 1, -1), axe))
         e = e.mean(axis=2)
-        chemin, doux = couture(e if axe == 0 else e.T)         # distance au bord de la photo, tout le long du côté
+        lis = np.take(lisse, range(n) if not fin else range(-1, -n - 1, -1), axe)
+        chemin, doux = couture(e if axe == 0 else e.T, lis if axe == 0 else lis.T)         # distance au bord de la photo, tout le long du côté
         d = ys if axe == 0 else xs
         if fin:
             d = ((h if axe == 0 else w) - 1) - d

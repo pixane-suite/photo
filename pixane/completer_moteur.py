@@ -135,6 +135,8 @@ class FenetreCompleter(QDialog):
                           dossier=install["dir"]))
         intro.setWordWrap(True)
         lay.addWidget(intro)
+        from .installation_moteur import avertissement_qualite
+        lay.addWidget(avertissement_qualite())
         self.liste = QTreeWidget()
         self.liste.setHeaderLabels([tr("Élément"), tr("Taille"), tr("Licence"), tr("Source"), tr("Dossier"),
                                     tr("État")])

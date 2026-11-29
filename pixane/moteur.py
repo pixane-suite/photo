@@ -132,6 +132,7 @@ class Moteur:
         self._arret = threading.Event()   # le programme se ferme
         self.infos: dict = {}             # /object_info de ComfyUI (ce qu'il sait faire, ses modèles)
         self.noeuds_manquants: list[str] = []
+        self._memoire: float | None = None
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
 
     # ------------------------------------------------------------------ réseau
@@ -216,6 +217,16 @@ class Moteur:
             return {d["name"]: d["folders"] for d in self._json("/experiment/models", delai=30)}
         except Exception:
             return {}
+
+    def memoire_graphique(self) -> float | None:
+        """Mémoire de la carte graphique, en Go (None : inconnue). Lue une fois."""
+        if self._memoire is None and self.url:
+            try:
+                self._memoire = max(d.get("vram_total", 0) for d in self._json("/system_stats", delai=3)["devices"]
+                                    ) / 1024 ** 3
+            except (OSError, ValueError, KeyError):
+                pass
+        return self._memoire
 
     def arreter(self):
         self._arret.set()

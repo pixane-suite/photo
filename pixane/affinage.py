@@ -16,7 +16,7 @@ from PIL import Image
 MORCEAU = 1024          # côté d'un morceau (px réels)
 RECOUVREMENT = 160      # chevauchement entre deux morceaux (fondu)
 MAX_MORCEAUX = 12       # au-delà, on travaille un peu en dessous de la pleine taille (temps raisonnable)
-GAIN_MINI = 1.25        # en dessous (photo déjà proche de 1 mégapixel), l'affinage n'apporte rien
+GAIN_MINI = 1.6         # en dessous, l'affinage n'apporte rien (il effaçait l'herbe fine et y laissait une trame)
 FORCE = 0.4             # part redessinée par Flux (0 : rien, 1 : tout)
 
 

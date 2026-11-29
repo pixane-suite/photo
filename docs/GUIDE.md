@@ -32,6 +32,8 @@ Ce guide explique chaque outil et chaque réglage : **à quoi il sert** et **com
 | Upscale net | 20 à 30 secondes par morceau de 1024 px |
 | Restaurer une vieille photo | environ 2 minutes par proposition |
 
+> **Important** : Le résultat des actions IA dépend de l'image et du matériel de votre ordinateur : plus la carte graphique est puissante, plus le traitement est rapide et plus le résultat peut être fin. L'IA peut aussi se tromper. Les auteurs de Pixane Photo ne sont pas responsables de la qualité de l'image finale.
+
 La première utilisation d'un modèle après le démarrage est un peu plus longue (il se charge en mémoire).
 
 Pour **Créer une image**, **Modifier avec une consigne** et **Restaurer**, Pixane Photo mesure la durée sur ton PC : ensuite, la fenêtre affiche « environ … chacune, mesuré sur ce PC ». Avant la première mesure, elle donne la durée sur une RTX 3060 Ti, en prévenant que ça dépend du PC.
@@ -661,17 +663,19 @@ Deux cadres apparaissent sur la photo :
   de la photo, ceux que son bord coupait (ils sont continués), une **foule** déjà présente (elle est continuée), et ceux
   que vous **demandez dans la Description** (« un homme au loin », « une foule »…). Sans SAM 3.1 installé : pas de
   vérification.
-- 3 propositions, environ 1 minute chacune. Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
+- 3 propositions, environ 1 minute chacune (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
+  mesuré avec une RTX 3060 Ti). Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
-- **Pleine définition** (case dans la barre, cochée par défaut) : l'IA invente l'ajout sur une image réduite à
-  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
-  vraie taille**, par morceaux de 1024 px, en gardant sa forme : il devient aussi net et détaillé que la photo, et
-  reçoit le **même grain**. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
+- **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
+  photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image
+  réduite à 1 million de pixels, plus rapide mais moins fin. Si l'image agrandie est beaucoup plus grande (environ 5
+  millions de pixels et plus), une fois la proposition choisie, l'ajout est en plus **redessiné à la
+  vraie taille**, par morceaux de 1024 px, en gardant sa forme, et reçoit le **même grain** que la photo. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
   sur 6 » et le temps restant). **Annuler** pendant ce travail garde la proposition telle quelle. Sans effet sur une
   petite photo (déjà travaillée à sa vraie taille).
 - **Conseils** pour un ajout réaliste : agrandir par petites étapes (20 à 30 % à la fois) plutôt que 100 % d'un

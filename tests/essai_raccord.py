@@ -150,6 +150,25 @@ autre5[:, 400:] = herbe(2.2)[:, 400:] + [90, 20, 90]
 verifier(np.abs(renforcer_matiere(autre5.copy(), m5, o5, R5[:, :400], 24) - autre5).mean() < 0.15,
          "autre couleur que la photo : pas touchée")
 
+# ------------------------------------------------------------ trame de Flux (lignes répétées tous les 16 px)
+from pixane.raccord import PIXELS_PLEINS, _garder_matiere, detramer
+fond6 = np.clip(60 + r5.normal(0, 2, (480, 640, 1)) + np.array([0, 30, -20]), 0, 255)
+fond6[100:300, 200:260] += 90                                        # un objet
+trame6 = 3 * (np.arange(640) % 16 == 0)[None, :, None]
+avec6 = np.clip(fond6 + trame6, 0, 255).astype(np.uint8)
+sans6 = detramer(avec6).astype(float)
+prof = lambda a: float(np.ptp(a[320:, 16:624].mean(axis=(0, 2)).reshape(-1, 16).mean(0)))
+verifier(prof(avec6.astype(float)) > 2.5 and prof(sans6) < 0.7, f"trame retirée ({prof(avec6.astype(float)):.1f} -> {prof(sans6):.1f})")
+verifier(np.abs(sans6[100:300, 200:260] - fond6[100:300, 200:260]).mean() < 1.5, "objet et grain gardés")
+verifier(np.abs(detramer(fond6.astype(np.uint8)).astype(float) - fond6.astype(np.uint8)).mean() < 0.6,
+         "image sans trame : presque rien ne change")
+h7 = herbe(2.2)
+ok7 = _garder_matiere(h7, np.broadcast_to(h7.mean(axis=(0, 1)), h7.shape).astype(np.float32))
+verifier(ok7.max() < 0.1, "herbe effacée par RealESRGAN : agrandissement simple gardé")
+verifier(_garder_matiere(h7, h7).min() > 0.9, "RealESRGAN utilisé là où il n'efface rien")
+_p, g7, _o = preparer(np.zeros((1080, 960, 3), np.uint8), 0, 0, 50, 50, enlever_lisere=False, pixels=PIXELS_PLEINS)
+verifier(g7.travail == (1920, 1088), f"pleine définition : dessiné à la taille de la photo {g7.travail}")
+
 print()
 print("ÉCHECS :" if erreurs else "Tout est bon.", *erreurs, sep="\n  ")
 sys.exit(1 if erreurs else 0)

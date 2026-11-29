@@ -10,9 +10,12 @@ la 0.29.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
-- **Agrandir l'image** : plus de personnage inventé (sauf foule déjà dans la photo, ou demandé dans la Description) ; herbe et matières dessinées avec autant de détail que la photo ; couture invisible qui suit la matière.
+- **Agrandir l'image** : plus de personnage inventé (sauf foule déjà dans la photo, ou demandé dans la Description) ; herbe et matières dessinées avec autant de détail que la photo ; couture invisible qui suit la matière ; en *Pleine définition*, l'ajout est dessiné directement à la taille de la photo (jusqu'à 2 millions de pixels).
+- **Installation du moteur et des modules IA** : on prévient que la qualité et la vitesse dépendent du matériel.
 
 ## Corrections
+
+- **Agrandir l'image** : fines lignes répétées (trame de l'IA) retirées ; herbe lointaine plus effacée par l'agrandissement.
 
 - **Agrandir l'image** : l'herbe et les autres matières sombres de l'ajout étaient effacées (aplat lisse) ; elles sont gardées, et l'ajout reprend la force de matière de la photo.
 
