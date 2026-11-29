@@ -89,7 +89,7 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   interface size change at the next start (Pixane Photo offers to restart); the rest right away.
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
-- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*; the AI engine
+- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*; the AI engine
   folder and the *Install or complete the AI engine…* button.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
   folder** offered to open and save; **Undo (Ctrl+Z)**: number of steps that can be undone per image (**100** at
@@ -534,7 +534,9 @@ only that one**, even if other layers are visible: so choose the photo's layer b
 
 ### While computing
 A window shows the current step, a **progress bar**, the elapsed time and the **estimated time left**.
-A reminder is written there in small print: AI is not magic, you move forward by small edits.
+A reminder is written there in small print (AI is not magic, you move forward by small edits), followed by **tips** that
+change every 10 seconds, those of the current action first. To hide them: Edit > Preferences > Artificial
+intelligence, *Tips during calculations*.
 **Cancel** stops the computation.
 
 ### Erase (Shift+E)

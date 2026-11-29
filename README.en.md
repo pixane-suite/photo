@@ -19,7 +19,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 **AI retouching** (several proposals each time: you pick the best one, as in Photoshop; the AI works on the chosen layer only; the result goes there, without spilling outside the selection, or into a new layer if you prefer; Undo puts everything back)
 - **Erase** an object: paint over it, the AI removes it and rebuilds the background
 - **Fill** an area: the AI invents what fits best in that spot (with or without a prompt)
-- **Expand the image** beyond its edges (outpaint): the AI extends the scenery, joined without a lighter part; it also redraws damaged edges (border line, frame, blurred edge, detected automatically); for a plain background, an “Extended background” proposal without AI; an optional **description** guides what is added (the AI can write it itself)
+- **Expand the image** beyond its edges (outpaint): the AI extends the scenery, at the size of the photo, joined without a visible seam and without invented characters (a box lets you accept them); it also redraws damaged edges (border line, frame, blurred edge, detected automatically); for a plain background, an “Extended background” proposal without AI; an optional **description** guides what is added (the AI can write it itself)
 - **Upscale**: increase the resolution (×1.5 to ×4), fast or sharper (details redrawn)
 - **Start from this one**: an option that is almost right? The AI makes variations of it (Close ↔ Free setting), instead of starting over
 - **Remove** (J): one brush stroke on a small defect (wire, spot, dust), it disappears on release; **One-click erase**: one click on an object is enough
@@ -196,7 +196,7 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   interface size change at the next start (Pixane Photo offers to restart); the rest right away.
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
-- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*; the AI engine
+- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*; the AI engine
   folder and the *Install or complete the AI engine…* button.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
   folder** offered to open and save; **Undo (Ctrl+Z)**: number of steps that can be undone per image (**100** at
@@ -641,6 +641,9 @@ only that one**, even if other layers are visible: so choose the photo's layer b
 
 ### While computing
 A window shows the current step, a **progress bar**, the elapsed time and the **estimated time left**.
+A reminder is written there in small print (AI is not magic, you move forward by small edits), followed by **tips** that
+change every 10 seconds, those of the current action first. To hide them: Edit > Preferences > Artificial
+intelligence, *Tips during calculations*.
 **Cancel** stops the computation.
 
 ### Erase (Shift+E)
@@ -741,18 +744,28 @@ Two frames appear on the photo:
   background), the addition is brought back to the photo's level right up to the edge: no lighter part and no bands
   ("ghosting"), and the faint **swirls** the AI sometimes leaves in these backgrounds are smoothed out (fine grain
   and what is really drawn, such as a star, are kept). This join is redone after *Full resolution*.
-- 3 options, about 1 minute each. On a large photo, the AI computes the addition smaller: it is then enlarged by
+  The seam is not a straight line: it runs where the photo and the addition look most alike. The **texture** (grass,
+  fabric, sand, wall…) of the addition is brought to the same strength as that of the photo.
+- **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
+  the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
+  option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
+  (they are continued), and a **crowd** already there (it is continued). Without SAM 3.1 installed: no check.
+- **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
+  checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
+  untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
+- 3 options, about 1 minute each (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
+  3060 Ti). On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
   edge (it would be stretched). *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
-- **Full resolution** (box in the bar, ticked by default): the AI invents the addition on an image reduced to about
-  1 million pixels, then the addition is enlarged to the size of the photo; on a large photo it would therefore be
-  blurrier than the rest. With the box ticked, once the option is chosen, the addition is **redrawn at the real
-  size**, in 1024 px pieces, keeping its shape: it becomes as sharp and detailed as the photo, and gets the **same
-  grain**. Slower: about 30 s to 1 min per piece (the waiting window shows "Piece 2 of 6" and the time left).
+- **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
+  photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1
+  million pixels, faster but less fine. If the expanded image is much larger (about 5 million pixels and more), once
+  the option is chosen, the addition is also **redrawn at the real size**, in 1024 px pieces, keeping its shape, and
+  gets the **same grain** as the photo. Slower: about 30 s to 1 min per piece (the waiting window shows "Piece 2 of 6" and the time left).
   **Cancel** during this work keeps the option as it is. No effect on a small photo (already done at its real size).
 - **Tips** for a realistic addition: expand in small steps (20 to 30% at a time) rather than 100% at once; compare
   the options ("More options"); mark a border or frame as a damaged edge.
@@ -1699,6 +1712,8 @@ Everything can be undone with Ctrl+Z.
 Advice for better results. This chapter also opens from **Help > Tips**.
 
 ### Artificial intelligence
+- **AI is not magic**: a good result comes from one small edit after another. Work in small areas, keep the best
+  option, then start again from it.
 - **Remove tool (AI)**: use a **very good quality** image and work in **small areas**, one after another. The
   better the image quality, the more the removal respects the original image.
 - **Erase**: paint **a little wider** than the object, shadow included. The analysis before erasing offers to add

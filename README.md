@@ -19,7 +19,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 **Retouche par IA** (plusieurs propositions à chaque fois : vous choisissez la meilleure, comme dans Photoshop ; l'IA travaille sur le calque choisi, et lui seul ; le résultat y va, sans déborder de la sélection, ou dans un nouveau calque si vous préférez ; Annuler remet tout comme avant)
 - **Effacer** un objet : on peint dessus, l'IA le fait disparaître et reconstruit le fond
 - **Remplir** une zone : l'IA invente ce qui va le mieux à cet endroit (avec ou sans texte)
-- **Agrandir l'image** au-delà de ses bords (outpaint) : l'IA prolonge le décor, raccordé sans partie plus claire ; elle refait aussi les bords abîmés (liseré, cadre, bord flou, détectés d'office) ; pour un fond uni, une proposition « Fond prolongé » sans IA ; une **description** facultative guide ce qui est ajouté (l'IA peut l'écrire elle-même)
+- **Agrandir l'image** au-delà de ses bords (outpaint) : l'IA prolonge le décor, à la taille de la photo, raccordé sans couture visible et sans personnage inventé (case pour en accepter) ; elle refait aussi les bords abîmés (liseré, cadre, bord flou, détectés d'office) ; pour un fond uni, une proposition « Fond prolongé » sans IA ; une **description** facultative guide ce qui est ajouté (l'IA peut l'écrire elle-même)
 - **Upscale** : augmenter la définition (×1,5 à ×4), en version rapide ou plus nette (détails redessinés)
 - **Partir de celle-ci** : une proposition presque bonne ? L'IA en fait des variantes (réglage Proche ↔ Libre), au lieu de tout recommencer
 - **Supprimer** (J) : un coup de pinceau sur un petit défaut (fil, tache, poussière), il disparaît au lâcher ; **Effacer d'un clic** : un clic sur un objet suffit
@@ -199,7 +199,7 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
-  définition* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
+  définition*, *Astuces pendant les calculs* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
 - **Enregistrement** : fréquence de la **copie de récupération** (toutes les 1, 3, 5 ou 10 minutes, ou jamais) et
   **dossier des images** proposé pour ouvrir et enregistrer ; **Annuler (Ctrl+Z)** : nombre d'étapes que l'on peut
   annuler par image (**100** au départ, de 10 à 1000 ; plus il y en a, plus Pixane garde de mémoire).
@@ -659,7 +659,9 @@ avant de lancer.
 
 ### Pendant le calcul
 Une fenêtre affiche l'étape en cours, une **barre de progression**, le temps écoulé et le **temps restant estimé**.
-**Annuler** arrête le calcul.
+**Annuler** arrête le calcul. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
+changent toutes les 10 secondes, celles de l'action en cours d'abord. Pour ne plus les voir : Édition > Préférences >
+Intelligence artificielle, *Astuces pendant les calculs*.
 
 ### Effacer (Maj+E)
 Enlève ce qui est peint en rouge et reconstruit le fond.
@@ -760,17 +762,30 @@ Deux cadres apparaissent sur la photo :
   mur, fond sombre), l'ajout est remis au niveau de la photo jusqu'au bord : pas de partie plus claire ni de bandes
   (« effet fantôme »), et les légers **tourbillons** que l'IA laisse parfois dans ces fonds sont lissés (le grain
   fin et ce qui est vraiment dessiné, comme une étoile, sont gardés). Ce raccord est refait après *Pleine définition*.
-- 3 propositions, environ 1 minute chacune. Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
+  La couture ne suit pas une ligne droite : elle passe là où la photo et l'ajout se ressemblent le plus. La **matière**
+  (herbe, tissu, sable, mur…) de l'ajout est amenée à la même force que celle de la photo.
+- **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
+  a ajouté quelqu'un, l'endroit est redessiné sans lui, puis tout l'ajout si quelqu'un revient (environ une minute
+  par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
+  de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée).
+  Sans SAM 3.1 installé : pas de vérification.
+- **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
+  n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
+  loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
+  les retire, et elle peut en manquer un.
+- 3 propositions, environ 1 minute chacune (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
+  mesuré avec une RTX 3060 Ti). Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
-- **Pleine définition** (case dans la barre, cochée par défaut) : l'IA invente l'ajout sur une image réduite à
-  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
-  vraie taille**, par morceaux de 1024 px, en gardant sa forme : il devient aussi net et détaillé que la photo, et
-  reçoit le **même grain**. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
+- **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
+  photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image
+  réduite à 1 million de pixels, plus rapide mais moins fin. Si l'image agrandie est beaucoup plus grande (environ 5
+  millions de pixels et plus), une fois la proposition choisie, l'ajout est en plus **redessiné à la
+  vraie taille**, par morceaux de 1024 px, en gardant sa forme, et reçoit le **même grain** que la photo. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
   sur 6 » et le temps restant). **Annuler** pendant ce travail garde la proposition telle quelle. Sans effet sur une
   petite photo (déjà travaillée à sa vraie taille).
 - **Conseils** pour un ajout réaliste : agrandir par petites étapes (20 à 30 % à la fois) plutôt que 100 % d'un
@@ -1769,6 +1784,8 @@ Tout s'annule par Ctrl+Z.
 Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par **Aide > Astuces**.
 
 ### Intelligence artificielle
+- **L'IA n'est pas magique** : c'est petite retouche après petite retouche que l'on obtient un bon résultat. Travaillez
+  par petites zones, gardez la meilleure proposition, puis recommencez dessus.
 - **Outil Supprimer (IA)** : utilisez une image de **très bonne qualité** et travaillez par **petites zones**, l'une
   après l'autre. Plus l'image est de bonne qualité, plus la suppression respecte l'image d'origine.
 - **Effacer** : peignez **un peu plus large** que l'objet, ombre comprise. L'analyse avant d'effacer propose de

@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
-from . import langue, theme
+from . import astuces, langue, theme
 from .langue import tr
 
 ANNULATIONS = 100                    # étapes d'annulation par image, au départ
@@ -146,6 +146,10 @@ class DialoguePreferences(QDialog):
         self.analyse.setToolTip(tr("Avant Effacer, Pixane Photo cherche l'ombre de l'objet et un bord de l'objet "
                                    "resté hors de la zone peinte, les montre en couleur et propose de les ajouter."))
         form.addRow("", self.analyse)
+        self.astuces = QCheckBox(tr("Astuces pendant les calculs"))
+        self.astuces.setChecked(fenetre.reglages.value(astuces.CLE, True, type=bool))
+        self.astuces.setToolTip(tr("Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre."))
+        form.addRow("", self.astuces)
         d = dossier_moteur()
         moteur = QLabel(d or tr("pas trouvé"))
         moteur.setWordWrap(True)
@@ -227,7 +231,7 @@ class DialoguePreferences(QDialog):
                 "polices": self.polices.isChecked(), "orthographe": self.orthographe.isChecked(),
                 "google": self.google.isChecked(),
                 "nouveau_calque": self.nouveau_calque.isChecked(), "pleine": self.pleine.isChecked(),
-                "analyse": self.analyse.isChecked(),
+                "analyse": self.analyse.isChecked(), "astuces": self.astuces.isChecked(),
                 "recuperation": self.recuperation.currentData(), "dossier": self.dossier.text().strip(),
                 "annulations": self.annulations.value(),
                 "maj": self.maj.isChecked()}

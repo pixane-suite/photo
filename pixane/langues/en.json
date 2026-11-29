@@ -2369,5 +2369,18 @@
  "Accepter des personnages": "Accept characters",
  "L'ajout est dessiné directement à la taille de la photo, jusqu'à 2 millions de pixels : plus fin, mais plus long. Sur une image bien plus grande, il est ensuite redessiné par morceaux de 1024 px (environ 30 s à 1 min chacun). Sans effet sur une petite photo.": "The addition is drawn directly at the size of the photo, up to 2 million pixels: finer, but slower. On a much larger image, it is then redrawn in 1024 px pieces (about 30 s to 1 min each). No effect on a small photo.",
  "Décochée : Pixane Photo vérifie chaque proposition et fait redessiner celles où l'IA a inventé quelqu'un (les personnages de la photo et une foule déjà présente sont gardés). Cochée : l'IA est libre, sans vérification. Se coche toute seule quand la description demande des personnages. La vérification a besoin de SAM 3.1 (sélection d'objet).": "Unticked: Pixane Photo checks each option and has those where the AI invented someone redrawn (the characters of the photo and a crowd already there are kept). Ticked: the AI is free, without any check. Ticks itself when the description asks for characters. The check needs SAM 3.1 (object selection).",
- "L'IA n'est pas magique : c'est petite retouche après petite retouche que l'on obtient un bon résultat.": "AI is not magic: a good result comes from one small edit after another."
+ "L'IA n'est pas magique : c'est petite retouche après petite retouche que l'on obtient un bon résultat.": "AI is not magic: a good result comes from one small edit after another.",
+ "Travaille par petites zones, l'une après l'autre.": "Work in small areas, one after another.",
+ "Plus l'image de départ est de bonne qualité, meilleur est le résultat.": "The better the quality of the starting image, the better the result.",
+ "Effacer : peins un peu plus large que l'objet, ombre comprise.": "Erase: paint a little wider than the object, shadow included.",
+ "Petit défaut (fil, tache, poussière) : l'outil Supprimer (J) suffit. Gros objet : préfère Effacer (Maj+E).": "Small defect (wire, stain, dust): the Remove tool (J) is enough. Large object: prefer Erase (Shift+E).",
+ "Résultat décevant ? Relance : l'IA ne donne jamais deux fois la même chose.": "Disappointing result? Run it again: the AI never gives the same thing twice.",
+ "Proposition presque bonne ? « Partir de celle-ci » en fait des variantes (Effacer, Remplir, Agrandir).": "Option almost right? “Start from this one” makes variations of it (Erase, Fill, Expand).",
+ "Agrandir : par petites étapes (20 à 30 %) plutôt que 100 % d'un coup.": "Expand: in small steps (20 to 30 %) rather than 100 % at once.",
+ "Agrandir : la Description guide ce que l'IA ajoute (ciel nuageux, fumée…).": "Expand: the Description guides what the AI adds (cloudy sky, smoke…).",
+ "L'IA écrit mal les textes : ajoute-les ensuite avec l'outil Texte.": "The AI writes texts badly: add them afterwards with the Text tool.",
+ "Upscale : la force 0,35 convient dans la plupart des cas.": "Upscale: strength 0.35 suits most cases.",
+ "L'IA travaille sur le calque choisi, et lui seul.": "The AI works on the chosen layer, and only that one.",
+ "Astuces pendant les calculs": "Tips during calculations",
+ "Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre.": "Shows advice in the AI calculation window, one after another."
 }

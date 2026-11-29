@@ -49,6 +49,7 @@ from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Doc
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import garder_aplats, part_aplats
+from .astuces import CLE as CLE_ASTUCES
 from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
@@ -2083,6 +2084,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if self.barre_agrandir.pleine.isChecked() != v["pleine"]:
             self.barre_agrandir.pleine.setChecked(v["pleine"])
         self.reglages.setValue("analyse_effacer", v["analyse"])
+        self.reglages.setValue(CLE_ASTUCES, v["astuces"])
         if v["grille"] != self.canevas.pas_grille:
             self.canevas.pas_grille = v["grille"]
             self.reglages.setValue("pas_grille", v["grille"])

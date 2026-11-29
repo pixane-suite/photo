@@ -1,12 +1,13 @@
 """Fenêtres : choix du résultat, barre Agrandir, réglages Upscale."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
-from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
+from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGraphicsOpacityEffect, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QRadioButton, QSpinBox,
                                QSlider, QVBoxLayout, QWidget, QCheckBox)
 
+from . import astuces
 from .langue import tr
 
 
@@ -640,12 +641,73 @@ def regler_barre(barre: QProgressBar, info: dict):
         barre.setValue(int(info["fraction"] * 1000))
 
 
+class DefileAstuces(QLabel):
+    """Astuces montrées l'une après l'autre, avec un petit fondu. Arrêté quand la fenêtre est cachée."""
+
+    def __init__(self, textes: list[str], parent=None):
+        super().__init__(parent)
+        self.textes, self.i = textes, 0
+        self.setObjectName("discret")
+        self.setWordWrap(True)
+        self.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self._opacite = QGraphicsOpacityEffect(self)
+        self._opacite.setOpacity(1.0)
+        self.setGraphicsEffect(self._opacite)
+        self._fondu = QPropertyAnimation(self._opacite, b"opacity", self)
+        self._fondu.setDuration(350)
+        self._fondu.finished.connect(self._fondu_fini)
+        self._minuterie = QTimer(self)
+        self._minuterie.setInterval(astuces.DUREE)
+        self._minuterie.timeout.connect(self.suivante)
+        self._montrer()
+
+    def _texte(self, i: int) -> str:
+        return "💡 " + self.textes[i]
+
+    def _montrer(self):
+        self.setText(self._texte(self.i))
+
+    def reserver(self, largeur: int):
+        self.ensurePolished()
+        haut = 0
+        for i in range(len(self.textes)):
+            self.setText(self._texte(i))
+            haut = max(haut, self.heightForWidth(largeur))
+        self._montrer()
+        self.setFixedHeight(haut)
+
+    def suivante(self):
+        self._fondre(0.0)
+
+    def _fondre(self, vers: float):
+        self._fondu.stop()
+        self._fondu.setStartValue(self._opacite.opacity())
+        self._fondu.setEndValue(vers)
+        self._fondu.start()
+
+    def _fondu_fini(self):
+        if self._opacite.opacity() < 0.5:
+            self.i = (self.i + 1) % len(self.textes)
+            self._montrer()
+            self._fondre(1.0)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._minuterie.start()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._minuterie.stop()
+        self._fondu.stop()
+        self._opacite.setOpacity(1.0)
+
+
 class Attente(QDialog):
     """Fenêtre « calcul en cours » : étape, barre de progression, temps, bouton Annuler."""
     annuler = Signal()
 
     def __init__(self, titre: str, parent=None, astuce: bool = True):
-        """astuce : rappel sur l'IA, en petit (False quand on ne calcule pas avec l'IA : téléchargement)."""
+        """astuce : rappel sur l'IA et astuces, en petit (case des Préférences ; False quand on ne calcule pas avec l'IA : téléchargement)."""
         super().__init__(parent)
         self.setWindowTitle(titre)
         self.setModal(True)
@@ -665,14 +727,20 @@ class Attente(QDialog):
         lay.addWidget(self.etape)
         lay.addWidget(self.barre)
         lay.addWidget(self.temps)
-        self.astuce = None
-        if astuce:
+        self.astuce = self.defile = None
+        r = getattr(parent, "reglages", None)
+        if astuce and (r is None or r.value(astuces.CLE, True, type=bool)):
             self.astuce = QLabel(tr("L'IA n'est pas magique : c'est petite retouche après petite retouche que l'on obtient un bon résultat."))
             self.astuce.setObjectName("discret")
             self.astuce.setWordWrap(True)
             lay.addWidget(self.astuce)
+            self.defile = DefileAstuces(astuces.pour(titre))
+            lay.addWidget(self.defile)
         lay.addWidget(self.bouton, alignment=Qt.AlignRight)
         self.setFixedWidth(440)
+        if self.defile is not None:          # place de la plus longue : la fenêtre ne bouge pas d'une astuce à l'autre
+            m = lay.contentsMargins()
+            self.defile.reserver(440 - m.left() - m.right())
 
     def maj(self, info: dict):
         self.etape.setText(info["etape"])

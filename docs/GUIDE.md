@@ -94,7 +94,7 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
-  définition* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
+  définition*, *Astuces pendant les calculs* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
 - **Enregistrement** : fréquence de la **copie de récupération** (toutes les 1, 3, 5 ou 10 minutes, ou jamais) et
   **dossier des images** proposé pour ouvrir et enregistrer ; **Annuler (Ctrl+Z)** : nombre d'étapes que l'on peut
   annuler par image (**100** au départ, de 10 à 1000 ; plus il y en a, plus Pixane garde de mémoire).
@@ -554,7 +554,9 @@ avant de lancer.
 
 ### Pendant le calcul
 Une fenêtre affiche l'étape en cours, une **barre de progression**, le temps écoulé et le **temps restant estimé**.
-**Annuler** arrête le calcul. Un rappel y est écrit en petit : l'IA n'est pas magique, on avance par petites retouches.
+**Annuler** arrête le calcul. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
+changent toutes les 10 secondes, celles de l'action en cours d'abord. Pour ne plus les voir : Édition > Préférences >
+Intelligence artificielle, *Astuces pendant les calculs*.
 
 ### Effacer (Maj+E)
 Enlève ce qui est peint en rouge et reconstruit le fond.
