@@ -103,6 +103,30 @@ for _ in range(600):
     time.sleep(0.02)
 verifier(len(list(lot.glob("*_lot.*"))) == len(photos) and "Terminé" in dl.etat.text(), dl.etat.text())
 dl.grab().save(str(sortie / "dialogue_lot.png"))
+# même nom, formats différents : numérotés ; une photo du dossier n'est jamais remplacée par un résultat
+import shutil
+memes = sortie / "memes"
+shutil.rmtree(memes, ignore_errors=True)
+memes.mkdir()
+for n, c in (("Photo.jpg", 10), ("photo.png", 120), ("photo.bmp", 240), ("photo_lot.jpg", 60)):
+    Image.new("RGB", (80, 60), (c, c, c)).save(memes / n)
+avant = {p.name: p.read_bytes() for p in memes.iterdir()}
+dl.source.setText(str(memes))
+dl.sortie.setText(str(memes))
+dl.format.setCurrentIndex(dl.format.findData("jpg"))
+for tour in (1, 2):
+    dl.lancer()
+    for _ in range(600):
+        app.processEvents()
+        if dl._fil is None:
+            break
+        time.sleep(0.02)
+    if tour == 1:
+        noms = sorted(p.name for p in memes.iterdir() if p.name not in avant)
+        verifier(len(noms) == 4 and "photo_lot_2.jpg" in [n.lower() for n in noms], f"même nom : numérotés {noms}")
+        gris = sorted(Image.open(memes / n).getpixel((5, 5))[0] for n in noms)
+        verifier(len(set(g // 20 for g in gris)) == 4, f"chaque photo a son résultat {gris}")
+    verifier(all((memes / n).read_bytes() == b for n, b in avant.items()), f"photos d'origine intactes (passage {tour})")
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.stdout.flush()
 f.close()

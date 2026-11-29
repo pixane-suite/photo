@@ -14,13 +14,14 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 
 ## What Pixane Photo can do
 
-**AI retouching** (several proposals each time: you pick the best one, as in Photoshop; the result goes into the chosen layer, without spilling outside the selection, or into a new layer if you prefer; Undo puts everything back)
+**AI retouching** (several proposals each time: you pick the best one, as in Photoshop; the AI works on the chosen layer only; the result goes there, without spilling outside the selection, or into a new layer if you prefer; Undo puts everything back)
 - **Erase** an object: paint over it, the AI removes it and rebuilds the background
 - **Fill** an area: the AI invents what fits best in that spot (with or without a prompt)
 - **Expand the image** beyond its edges (outpaint): the AI extends the scenery, joined without a lighter part; it also redraws damaged edges (border line, frame, blurred edge, detected automatically); for a plain background, an “Extended background” proposal without AI; an optional **description** guides what is added (the AI can write it itself)
 - **Upscale**: increase the resolution (×1.5 to ×4), fast or sharper (details redrawn)
 - **Start from this one**: an option that is almost right? The AI makes variations of it (Close ↔ Free setting), instead of starting over
 - **Remove** (J): one brush stroke on a small defect (wire, spot, dust), it disappears on release; **One-click erase**: one click on an object is enough
+- **Clean background** (plain, gradient, grain): erased **without any trace**, halo around letters included, with the “Plain background” option made without AI
 - **Move an object**: the AI rebuilds the background behind it; **Replace a text** of the photo with another one, in a similar font
 - **Remove background** and **Select subject** in one click
 - **Reduce noise** (grain, JPEG artefacts) and **Sharpen** (slight blur)
@@ -54,7 +55,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Shaped brushes** as in Photoshop and Krita: 235 brushes and 87 patterns included, **17 ready-made styles** (pencil, charcoal, watercolour, oil, spray…), import of Photoshop (.abr), GIMP and Krita brushes; size up to 5000 px, rotation, full settings (spacing, angle, scattering, texture, dual brush…) and **tablet pressure**
 - **Multi-colour gradient** with a **Photoshop-like editor** (colour and opacity stops, ready-made and saved gradients), shown **live** while you drag; on a text, it goes on the letters (the text stays editable)
 - **Patterns**: paint bucket, Fill with a pattern, **pattern stamp**, Pattern overlay style (Photoshop .pat, GIMP, Krita patterns, images)
-- **Paint bucket**, **editable shapes** (rectangle, ellipse, line, arrow, star, polygon)
+- **Paint bucket**, **editable shapes** (rectangle, ellipse, line, arrow, star, polygon, **point by point**, **freehand**)
 - **Editable brush layer**: colour, size, opacity, brush shape changed afterwards, all strokes are redrawn
 - **Retouching brushes**: Dodge / Burn, Sponge, Blur, Sharpen, Smudge, History brush
 - **Editable text, as in Photoshop**: font, size, colour, outline, shadow, background, rotation, kerning, case, superscript, ligatures, text in a frame (justified, hyphenation), vertical text, **warp** (arc, flag, wave…), **text on a path**, **per-letter style**, glyphs, text styles
@@ -79,10 +80,10 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 **Files**
 - **New image** with 34 ready-made formats (CD and vinyl covers, Spotify, books, Amazon KDP, social media, A4, posters…), units (px, cm, mm, inches, points, picas), resolution, **bleed** and **safe area** for print
 - **Export for print in CMYK** (TIFF, PDF, JPEG; Windows profiles such as Coated FOGRA39) and **on-screen preview** of the printed colours
-- JPG, PNG, TIFF, WebP, BMP, **camera RAW** (Canon, Nikon, Sony, DNG, Fujifilm…, developed in 16 bits); PNG, TIFF and PSD in **16 bits**; **HDR** images **.exr** (OpenEXR), **.hdr** and TIFF in **32 bits**; **PSD** (Photoshop) with layers, groups, masks, modes and styles; `.piximg` (Pixane Photo project, everything stays editable) and `.ora` (Krita, GIMP)
+- JPG, PNG, TIFF, WebP, **AVIF**, **SVG** (open sharp at the size you want; save texts and shapes as paths), BMP, **camera RAW** (Canon, Nikon, Sony, DNG, Fujifilm…, developed in 16 bits); PNG, TIFF and PSD in **16 bits**; **HDR** images **.exr** (OpenEXR), **.hdr** and TIFF in **32 bits**; **PSD** (Photoshop) with layers, groups, masks, modes and styles; `.piximg` (Pixane Photo project, everything stays editable) and `.ora` (Krita, GIMP)
 - **Several photos open** in tabs, each with its own Undo
 - **Autosave** and recovery after a crash
-- **Export for web** (JPEG, WebP, PNG; size, quality, file size shown, personal information removed)
+- **Export for web** (JPEG, WebP, AVIF, PNG; size, quality, file size shown, personal information removed)
 - **Batch processing** of a whole folder (resize, auto adjust, AI upscale, background, format, recorded action)
 - **Print** (Ctrl+P): paper, orientation, actual size or fill the page, preview
 - **New image from the clipboard**; **Export as** (a copy in another format, the open photo does not change)
@@ -94,7 +95,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - Light or dark theme, Windows accent colour; built-in guide with search (F1); **Preferences** (Ctrl+,)
 - **Movable panels** and **workspaces**, **Navigator**, **Info** and **Second image** panels, start screen, **full screen** (F11)
 - **Search a command** (Ctrl+F), customizable **keyboard shortcuts**, **contextual bar**, **quick menu** (right-click), adjust by dragging a name, **before / after comparison**
-- **Update check** (on request or at startup)
+- **One-click updates** (on request or at startup): downloaded, checked, installed in the same folder
 - Installer that checks the PC and downloads the AI engine itself (ComfyUI and the models), resuming after an interruption; with a ComfyUI already installed, only what it is missing
 
 ![Pixane Photo: curved text on a landscape, Artificial intelligence panel on the right](docs/screenshots/pixane-2k-en.png)
@@ -238,13 +239,16 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 
 ## 2. Opening and saving
 
-- **File > Open** (Ctrl+O): JPG, PNG, TIFF, WebP, BMP, **HDR** images **.exr** (OpenEXR) and **.hdr** (Radiance),
+- **File > Open** (Ctrl+O): JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, **HDR** images **.exr** (OpenEXR) and **.hdr** (Radiance),
   and the **.piximg**, **.ora** and **.psd** (Photoshop) layered files.
   The photo is rotated according to the camera orientation.
 - Camera **RAW files** (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus .ORF, Panasonic
   .RW2, Pentax .PEF…): they open like a photo, developed with the camera's white balance (LibRaw library); then
   retouch with the adjustments (Levels, Curves, Balance…). The RAW file is never replaced: **Save** suggests
   another file (JPG, or .piximg if there are layers).
+- **SVG** (.svg, .svgz: logos, icons): a vector drawing, sharp at any size; Pixane Photo asks **at which size** to open
+  it, then it becomes a pixel image. Dropped on a photo, it becomes a layer whose long side is half that of the photo.
+  **Save** never replaces the original drawing.
 - **Save** (Ctrl+S), **Save as** (Ctrl+Shift+S):
   - **.piximg** (Pixane Photo project): Pixane Photo's own format. Keeps **everything**: layers (names, order, visibility,
     opacity, lock), **editable texts** and **editable layer styles**. Suggested automatically when the image has several layers or a text.
@@ -260,7 +264,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
     PSD opens flattened (a single layer). Large .psb documents are not supported.
   - **PSD files saved by Pixane Photo**: layers, groups, masks and blend modes are kept; styles are baked into the
     pixels; an adjustment layer becomes an image layer (the adjusted result).
-  - **JPG** (quality 95), **PNG**, **TIFF**, **WebP**: the **flattened** image (what you see, layers merged).
+  - **.svg**: **text** and **shape** layers become vector paths, sharp at any size (texts are no longer editable, but the
+    font is not needed to see them). **Photos** are included as images. A blend mode, style, clipping mask, group or
+    adjustment layer is turned into an image **together with everything below it**. To turn a photo or a logo into
+    paths: *Image > Vectorize*.
+  - **JPG** (quality 95), **PNG**, **TIFF**, **WebP**, **AVIF** (very light, keeps transparency): the **flattened** image (what you see, layers merged).
     A message reminds you of this if the image has several layers.
   Camera information (EXIF) and the colour profile are kept.
 - **Undo** (Ctrl+Z) / **Redo** (Ctrl+Y or Ctrl+Shift+Z): every edit and every selection can be undone (30 steps).
@@ -282,11 +290,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 - **If an error occurs**: when a command fails, Pixane Photo shows it and writes it to
   `%LOCALAPPDATA%\Pixane\erreurs.log` (useful to report the problem).
 - **File > Export as…** (Ctrl+Alt+Shift+W): a copy **for a normal send** (printer, friend, USB stick): full size,
-  full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF or WebP.
+  full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF, WebP, AVIF or SVG.
   The open photo does not change (it still needs saving if it was modified); Pixane Photo never offers to overwrite the
   original photo and remembers the last format chosen.
 - **File > Export for web…** (Ctrl+Alt+Shift+S): a light copy for the Internet, without touching the photo.
-  - **Format**: JPEG (photos), **WebP** (lighter at the same quality, keeps transparency), PNG (lossless).
+  - **Format**: JPEG (photos), **WebP** (lighter at the same quality, keeps transparency), **AVIF** (often even lighter), PNG (lossless).
   - **Shrink: longest side** (for example 2048 px); never enlarged.
   - **Quality** (30 to 100; about 80 is enough for the web).
   - The **file size** is shown live.
@@ -301,7 +309,9 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   - **Photos to process** (source folder, never modified) and **Results in** (another folder).
   - Options: **Shrink** (longest side), **Auto adjust** (brightness, contrast, temperature, like the Auto button),
     **AI upscale ×2** (RealESRGAN), **Remove background** (results as transparent PNG), **Format** (keep, JPEG,
-    WebP, PNG) and quality, **Add to name** (e.g. `_web`).
+    WebP, AVIF, PNG) and quality, **Add to name** (e.g. `_web`).
+  - Two photos with the same name (`photo.jpg` and `photo.png`): the results are numbered (`photo_web.jpg`,
+    `photo_web_2.jpg`); a photo to process is never replaced.
   - A bar shows progress; **Stop** finishes the current photo then stops. A photo that causes a problem is listed
     at the end; the others are done.
   - **Action**: an action recorded in the **Actions** panel (see chapter 9) is played on each photo.
@@ -356,7 +366,7 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 |---|---|
 | Zoom | Mouse wheel (around the cursor), Ctrl++ / Ctrl+-, magnifier buttons |
 | Fit to window | Ctrl+0 |
-| Actual size (100%) | Ctrl+1 |
+| Actual size (100%): one image pixel = one screen pixel | Ctrl+1 |
 | Move the view | **Hand** tool (H), or hold **Space** and drag, or drag with the **middle button** |
 | Move **a layer** | **Move** tool (V): only the selected layer moves (the Hand only moves the view) |
 | **Zoom tool** | **Zoom** tool (Z, grouped with the Hand): click = zoom ×2, **Alt**+click = zoom ÷2; drag a frame to zoom exactly on it |
@@ -569,8 +579,10 @@ outside the canvas is kept and can be brought back; refused on a locked layer).
   - Enlarging **beyond** the best version makes the image softer: those pixels never existed (use the Upscale).
   - Transforming only a **selected part** of the layer: the current version becomes the reference.
   - In Ctrl+T, the percentages are counted from the best version (100 % = its original size).
-- The **Show transform controls** box (at the top) hides it if it gets in the way. No frame on an empty, locked,
-  hidden or text layer (a text changes size with the Text tool).
+- The **Show transform controls** box (at the top) hides it if it gets in the way. No frame on an empty, locked
+  or hidden layer.
+- **Text layer**: the same frame (Move and Text tools, or Ctrl+T) changes the size of the text like that of an image;
+  the **font size** follows and the text stays **editable**.
 
 The **Layer eraser** (G) **really** erases the pixels of the
 chosen layer (see chapter 6); it is grouped with the colour brush and the clone stamp.
@@ -585,8 +597,8 @@ than the stroke; don't forget the shadow or outline if there is one. Pixane Phot
 
 Each action offers **several results**: you pick the best one, as in Photoshop.
 The result you keep goes **into the chosen layer** (the one highlighted in the Layers panel): it becomes part of it
-and follows it when you move, transform or resize it. Ctrl+Z goes back. The AI always works on the image **as you
-see it** (all visible layers together): so choose the photo's layer before starting.
+and follows it when you move, transform or resize it. Ctrl+Z goes back. The AI works **on the chosen layer, and
+only that one**, even if other layers are visible: so choose the photo's layer before starting.
 - The result **does not go outside the selection**: the AI retouches a little around it for the join, but Pixane Photo
   only keeps the inside, plus a blend of a few pixels, so that no edge shows.
 - **Transparent** areas (transparent background, cut-out logo, text alone) **stay transparent**: no black is added,
@@ -594,13 +606,12 @@ see it** (all visible layers together): so choose the photo's layer before start
   shows these areas on a plain contrasting background (dark behind white text, white behind a dark logo), then
   removes that background from the result, letter edges included.
 - It goes into a **new layer** ("Erase 1", "Fill 2"…) when the chosen layer cannot receive it (text, group,
-  adjustment layer, hidden or locked layer), or when there is no selection and the image has several layers
-  (otherwise the others would be copied into it). A message at the bottom says so.
+  adjustment layer, hidden or locked layer). A message at the bottom says so.
 - **AI > Put results in a new layer** (tick box): each result goes into a new layer, as before; handy to compare
   with the original by hiding the layer.
-- **What the AI looks at**: the **visible image** (all layers together, as in Photoshop), so that the result
-  matches what you see around it. The result itself goes **only** into the selected layer (or a new layer). A
-  hidden layer is not seen by the AI: to make it ignore a layer, hide it before starting.
+- **What the AI looks at**: the pixels of the **chosen layer** alone. A text or another photo placed above is neither
+  seen nor copied. If the chosen layer is not an image (text, group, adjustment) or is almost empty around the
+  selection (new layer above a photo), the AI looks at the visible image.
 - **Transparent holes** (for example the letters of a text cut out of a cover): with **Erase** and **Fill**, the
   holes that are in the selection and surrounded by the image are **filled**, opaque, with what surrounds them.
   Transparency that continues outside the selection (around a cut-out photo, beyond the edge of a cover) stays
@@ -637,6 +648,10 @@ Removes what is painted in red and rebuilds the background.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
 - Typical time: about 2 minutes (8 GB graphics card).
+- **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
+  first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
+  letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
+  same.
 - **Analysis before erasing**: Pixane Photo looks around the painted area. If it finds **the object's shadow** (shown
   in purple: otherwise a dark patch would remain) or a **missed edge of the object** (in orange: the AI would redraw
   it), it offers them, ticked; untick what you don't want, then **Erase**. The enlarged area is one Undo step.
@@ -724,7 +739,8 @@ Two frames appear on the photo:
   background), the addition is brought back to the photo's level right up to the edge: no lighter part and no bands
   ("ghosting"), and the faint **swirls** the AI sometimes leaves in these backgrounds are smoothed out (fine grain
   and what is really drawn, such as a star, are kept). This join is redone after *Full resolution*.
-- 3 options, about 1 minute each.
+- 3 options, about 1 minute each. On a large photo, the AI computes the addition smaller: it is then enlarged by
+  **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
@@ -1418,6 +1434,9 @@ Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **po
 (**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon. Top bar:
 **Fill** and **Outline** (boxes, each with its colour: click the colour to change it) and the outline **thickness**.
 
+- **Point by point**: one click per point; click the first point (or press **Enter**) to close; **Esc** cancels.
+- **Freehand**: draw the outline as with the lasso; the shape closes when you release.
+
 Each shape goes on a **shape layer** ("editable shape" in Layers), as in Photoshop: choose that layer with the Shapes
 tool or the Pen, and the top bar shows its settings; changing them redraws the shape (one Undo step). Moved, resized,
 rotated (Ctrl+T), or the image enlarged: the shape is redrawn sharp and stays editable; it is kept in the .piximg
@@ -1794,7 +1813,7 @@ while keeping its models, extensions and settings; a replaced old model is delet
 update and restarted afterwards. A ComfyUI installed another way (for example ComfyUI Desktop) updates itself:
 Pixane Photo does not touch it.
 
-**Help > Check for updates…** (or at startup, if *Check for updates at startup* is ticked): when a new version exists, a window shows **what's new** (new features, fixes) in every version you do not have yet; **Download** opens the download page. A new version installs over the old one (settings kept). To uninstall: Windows Settings > Apps. The uninstaller
+**Help > Check for updates…** (or at startup, if *Check for updates at startup* is ticked): when a new version exists, a window shows **what's new** (new features, fixes) in every version you do not have yet; **Download and install** does everything: Pixane Photo downloads the new version, checks that the file is complete and intact (checksum given by GitHub), asks you to save modified images, closes, installs without questions **in the same folder** (settings kept) and opens again. **View on GitHub** opens the version's page, to install by hand. After an update, if the new version brings **options that need a download** (an AI model, fonts…), the **New options available** window shows them once (what they do, size, licence): tick the ones you want, or *Not now* (they stay in Preferences and AI > Install the AI engine). A new version also installs over the old one with the installer (settings kept). To uninstall: Windows Settings > Apps. The uninstaller
 asks two questions (default answer "No"):
 - also delete the **AI engine installed by Pixane Photo** (ComfyUI, extensions, models)? A ComfyUI installed another
   way, such as ComfyUI Desktop, is never touched;

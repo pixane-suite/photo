@@ -196,8 +196,15 @@ class DialogueExport(QDialog):
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".avif", ".bmp")
 
 
-def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=None) -> Path:
-    """Une photo du lot : ouvrir, (IA), réglage auto, taille, format. -> chemin écrit."""
+def _cle(chemin: Path) -> str:
+    """Windows ne distingue pas les majuscules dans les noms de fichiers."""
+    return str(chemin.resolve()).lower()
+
+
+def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=None, pris: set | None = None) -> Path:
+    """Une photo du lot : ouvrir, (IA), réglage auto, taille, format. -> chemin écrit. pris (voir _cle) : fichiers à ne
+    pas remplacer (photos d'origine, résultats déjà écrits par ce lot) : photo.jpg et photo.png donnent photo_web.jpg
+    et photo_web_2.jpg."""
     from .document import FORMAT_CALQUE, pil_vers_qimage, qimage_vers_pil
     from .reglages_image import ajuster, auto
     from .raw import developper, est_raw
@@ -236,8 +243,14 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
         fmt = "png"                                    # garder la transparence
     donnees = encoder(im, fmt, opts.get("qualite", 90), opts.get("meta", False), exif, icc)
     sortie.mkdir(parents=True, exist_ok=True)
-    cible = sortie / (chemin.stem + opts.get("suffixe", "") + FORMATS[fmt][1])
+    base, n = chemin.stem + opts.get("suffixe", ""), 1
+    cible = sortie / (base + FORMATS[fmt][1])
+    while pris is not None and _cle(cible) in pris:
+        n += 1
+        cible = sortie / f"{base}_{n}{FORMATS[fmt][1]}"
     cible.write_bytes(donnees)
+    if pris is not None:
+        pris.add(_cle(cible))
     return cible
 
 
@@ -424,12 +437,13 @@ class DialogueLot(QDialog):
         def travail():
             erreurs = []
             fait = 0
+            pris = {_cle(p) for p in photos}
             for k, p in enumerate(photos):
                 if self._annuler.is_set():
                     break
                 self.avance.emit(k, p.name)
                 try:
-                    traiter_une(p, dst, opts, moteur, self._annuler)
+                    traiter_une(p, dst, opts, moteur, self._annuler, pris)
                     fait += 1
                 except Exception as e:
                     erreurs.append(f"{p.name} : {e}")

@@ -14,13 +14,14 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 ## Ce que Pixane Photo sait faire
 
-**Retouche par IA** (plusieurs propositions à chaque fois : vous choisissez la meilleure, comme dans Photoshop ; le résultat va dans le calque choisi, sans déborder de la sélection, ou dans un nouveau calque si vous préférez ; Annuler remet tout comme avant)
+**Retouche par IA** (plusieurs propositions à chaque fois : vous choisissez la meilleure, comme dans Photoshop ; l'IA travaille sur le calque choisi, et lui seul ; le résultat y va, sans déborder de la sélection, ou dans un nouveau calque si vous préférez ; Annuler remet tout comme avant)
 - **Effacer** un objet : on peint dessus, l'IA le fait disparaître et reconstruit le fond
 - **Remplir** une zone : l'IA invente ce qui va le mieux à cet endroit (avec ou sans texte)
 - **Agrandir l'image** au-delà de ses bords (outpaint) : l'IA prolonge le décor, raccordé sans partie plus claire ; elle refait aussi les bords abîmés (liseré, cadre, bord flou, détectés d'office) ; pour un fond uni, une proposition « Fond prolongé » sans IA ; une **description** facultative guide ce qui est ajouté (l'IA peut l'écrire elle-même)
 - **Upscale** : augmenter la définition (×1,5 à ×4), en version rapide ou plus nette (détails redessinés)
 - **Partir de celle-ci** : une proposition presque bonne ? L'IA en fait des variantes (réglage Proche ↔ Libre), au lieu de tout recommencer
 - **Supprimer** (J) : un coup de pinceau sur un petit défaut (fil, tache, poussière), il disparaît au lâcher ; **Effacer d'un clic** : un clic sur un objet suffit
+- **Fond propre** (uni, dégradé, grain) : effacé **sans aucune trace**, halo des lettres compris, avec la proposition « Fond uni » sans IA
 - **Déplacer un objet** : l'IA refait le fond derrière lui ; **Remplacer un texte** de la photo par un autre, dans une police semblable
 - **Supprimer l'arrière-plan** et **Sélectionner le sujet** en un clic
 - **Réduire le bruit** (grain, défauts JPEG) et **Netteté** (flou léger)
@@ -54,7 +55,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Pinceaux à forme** comme dans Photoshop et Krita : 235 pinceaux et 87 motifs livrés, **17 styles prêts** (crayon, fusain, aquarelle, huile, bombe…), import des pinceaux Photoshop (.abr), GIMP et Krita ; taille jusqu'à 5000 px, rotation, réglages complets (espacement, angle, dispersion, texture, double pinceau…) et **pression de la tablette**
 - **Dégradé à plusieurs couleurs** avec un **éditeur comme Photoshop** (points de couleur et d'opacité, dégradés tout prêts et enregistrés), vu **en direct** pendant qu'on le tire ; sur un texte, il se pose sur les lettres (le texte reste modifiable)
 - **Motifs** : pot de peinture, Remplir avec un motif, **tampon de motif**, style Incrustation de motif (motifs Photoshop .pat, GIMP, Krita, images)
-- **Pot de peinture**, **formes modifiables** (rectangle, ellipse, ligne, flèche, étoile, polygone)
+- **Pot de peinture**, **formes modifiables** (rectangle, ellipse, ligne, flèche, étoile, polygone, **par points**, **main levée**)
 - **Calque de pinceau modifiable** : couleur, taille, opacité, forme du pinceau changées après coup, tous les traits sont redessinés
 - **Pinceaux de retouche** : Densité − / +, Éponge, Goutte d'eau, Netteté, Doigt, Pinceau d'historique
 - **Texte modifiable, comme dans Photoshop** : police, taille, couleur, contour, ombre, fond, rotation, crénage, casse, exposant, ligatures, texte en cadre (justifié, césure), texte vertical, **déformation** (arc, drapeau, vague…), **texte sur un tracé**, **style par lettre**, glyphes, styles de texte
@@ -79,10 +80,10 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 **Fichiers**
 - **Nouvelle image** avec 34 formats tout prêts (pochettes CD et vinyle, Spotify, livres, Amazon KDP, réseaux sociaux, A4, affiches…), unités (px, cm, mm, pouces, points, picas), résolution, **fond perdu** et **zone de sécurité** pour l'impression
 - **Exporter pour l'impression en CMJN** (TIFF, PDF, JPEG ; profils de Windows comme Coated FOGRA39) et **aperçu à l'écran** des couleurs imprimées
-- JPG, PNG, TIFF, WebP, BMP, **RAW des appareils photo** (Canon, Nikon, Sony, DNG, Fujifilm…, développés en 16 bits) ; PNG, TIFF et PSD en **16 bits** ; images **HDR** **.exr** (OpenEXR), **.hdr** et TIFF en **32 bits** ; **PSD** (Photoshop) avec calques, groupes, masques, modes et styles ; `.piximg` (projet Pixane Photo, tout reste modifiable) et `.ora` (Krita, GIMP)
+- JPG, PNG, TIFF, WebP, **AVIF**, **SVG** (ouvrir net à la taille voulue ; enregistrer textes et formes en tracés), BMP, **RAW des appareils photo** (Canon, Nikon, Sony, DNG, Fujifilm…, développés en 16 bits) ; PNG, TIFF et PSD en **16 bits** ; images **HDR** **.exr** (OpenEXR), **.hdr** et TIFF en **32 bits** ; **PSD** (Photoshop) avec calques, groupes, masques, modes et styles ; `.piximg` (projet Pixane Photo, tout reste modifiable) et `.ora` (Krita, GIMP)
 - **Plusieurs photos ouvertes** dans des onglets, chacune avec son Annuler
 - **Enregistrement automatique** et récupération après un plantage
-- **Exporter pour le web** (JPEG, WebP, PNG ; taille, qualité, poids affiché, informations personnelles enlevées)
+- **Exporter pour le web** (JPEG, WebP, AVIF, PNG ; taille, qualité, poids affiché, informations personnelles enlevées)
 - **Traitement par lot** d'un dossier entier (réduire, réglage auto, upscale IA, arrière-plan, format, action enregistrée)
 - **Imprimer** (Ctrl+P) : papier, orientation, taille réelle ou remplir la page, aperçu
 - **Nouvelle image depuis le presse-papiers** ; **Exporter sous** (une copie dans un autre format, la photo ouverte ne change pas)
@@ -94,7 +95,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Thème clair ou sombre, couleur d'accent de Windows ; guide intégré avec recherche (F1) ; **Préférences** (Ctrl+,)
 - **Panneaux déplaçables** et **espaces de travail**, panneaux **Navigateur**, **Info** et **Deuxième image**, écran d'accueil, **plein écran** (F11)
 - **Rechercher une commande** (Ctrl+F), **raccourcis clavier** personnalisables, **barre contextuelle**, **menu rapide** (clic droit), réglage en glissant sur un nom, **comparer avant / après**
-- **Recherche des mises à jour** (sur demande ou au démarrage)
+- **Mises à jour en un clic** (sur demande ou au démarrage) : téléchargées, vérifiées, installées dans le même dossier
 - Installateur qui vérifie le PC et télécharge lui-même le moteur IA (ComfyUI et les modèles), avec reprise après coupure ; avec un ComfyUI déjà installé, seulement ce qui lui manque
 
 ![Pixane Photo : texte en arc sur un paysage, panneau Intelligence artificielle à droite](docs/screenshots/pixane-2k-fr.png)
@@ -240,13 +241,16 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 
 ## 2. Ouvrir et enregistrer
 
-- **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
+- **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
   (Radiance), et les fichiers à calques **.piximg**, **.ora** et **.psd** (Photoshop).
   La photo est redressée selon son orientation d'appareil.
 - **Fichiers RAW** des appareils photo (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus
   .ORF, Panasonic .RW2, Pentax .PEF…) : ils s'ouvrent comme une photo, développés avec la balance des blancs de
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW
   n'est jamais remplacé : **Enregistrer** propose un autre fichier (JPG, ou .piximg s'il y a des calques).
+- **SVG** (.svg, .svgz : logos, icônes) : c'est un dessin vectoriel, net à toutes les tailles ; Pixane Photo demande **à
+  quelle taille** l'ouvrir, puis il devient une image en pixels. Glissé sur une photo, il devient un calque dont le
+  grand côté fait la moitié de la photo. **Enregistrer** ne remplace jamais le dessin d'origine.
 - **Enregistrer** (Ctrl+S), **Enregistrer sous** (Ctrl+Maj+S) :
   - **.piximg** (projet Pixane Photo) : le format de Pixane Photo. Garde **tout** : calques (noms, ordre, visibilité, opacité,
     verrou), **textes modifiables** et **styles de calque modifiables**. Proposé d'office quand l'image a plusieurs calques ou un texte.
@@ -263,7 +267,11 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
     calque). Les grands documents .psb ne sont pas pris en charge.
   - **PSD enregistrés par Pixane Photo** : calques, groupes, masques et modes de fusion sont gardés ; les styles sont mis
     dans les pixels ; un calque de réglage devient un calque d'image (le résultat du réglage).
-  - **JPG** (qualité 95), **PNG**, **TIFF**, **WebP** : l'image **à plat** (ce que vous voyez, calques fusionnés).
+  - **.svg** : les calques de **texte** et de **forme** deviennent des tracés vectoriels, nets à toute taille (les textes
+    ne sont plus modifiables, mais la police n'est pas nécessaire pour les voir). Les **photos** y sont mises en images.
+    Un mode de fusion, un style, un masque d'écrêtage, un groupe ou un calque de réglage est mis en image **avec tout
+    ce qui est dessous**. Pour transformer une photo ou un logo en tracés : *Image > Vectoriser*.
+  - **JPG** (qualité 95), **PNG**, **TIFF**, **WebP**, **AVIF** (très léger, garde la transparence) : l'image **à plat** (ce que vous voyez, calques fusionnés).
     Un message le rappelle si l'image a plusieurs calques.
   Les informations de l'appareil (EXIF) et le profil de couleur sont conservés.
 - **Annuler** (Ctrl+Z) / **Rétablir** (Ctrl+Y ou Ctrl+Maj+Z) : chaque retouche et chaque sélection peut être annulée
@@ -288,10 +296,10 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
 - **Fichier > Exporter sous…** (Ctrl+Alt+Maj+W) : une copie **pour un envoi normal** (imprimeur, ami, clé USB) :
   pleine taille, pleine qualité, résolution, profil de couleur et informations de l'appareil photo gardés. JPEG, PNG
-  (avec la transparence), TIFF ou WebP. La photo ouverte ne change pas (elle reste à enregistrer si elle a été
+  (avec la transparence), TIFF, WebP, AVIF ou SVG. La photo ouverte ne change pas (elle reste à enregistrer si elle a été
   modifiée) ; Pixane Photo ne propose jamais d'écraser la photo d'origine et retient le dernier format choisi.
 - **Fichier > Exporter pour le web…** (Ctrl+Alt+Maj+S) : une copie légère pour Internet, sans toucher à la photo.
-  - **Format** : JPEG (photos), **WebP** (plus léger à qualité égale, garde la transparence), PNG (sans perte).
+  - **Format** : JPEG (photos), **WebP** (plus léger à qualité égale, garde la transparence), **AVIF** (souvent plus léger encore), PNG (sans perte).
   - **Réduire : plus grand côté** (par exemple 2048 px) ; jamais agrandie.
   - **Qualité** (30 à 100 ; 80 environ suffit pour le web).
   - Le **poids du fichier** s'affiche en direct.
@@ -306,7 +314,9 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   - **Photos à traiter** (dossier d'origine, jamais modifié) et **Résultats dans** (un autre dossier).
   - Au choix : **Réduire** (plus grand côté), **Réglage automatique** (luminosité, contraste, température, comme
     le bouton Auto), **Upscale IA ×2** (RealESRGAN), **Supprimer l'arrière-plan** (résultats en PNG transparent),
-    **Format** (garder, JPEG, WebP, PNG) et qualité, **Ajouter au nom** (ex. `_web`).
+    **Format** (garder, JPEG, WebP, AVIF, PNG) et qualité, **Ajouter au nom** (ex. `_web`).
+  - Deux photos de même nom (`photo.jpg` et `photo.png`) : les résultats sont numérotés (`photo_web.jpg`,
+    `photo_web_2.jpg`) ; une photo à traiter n'est jamais remplacée.
   - Une barre montre l'avancement ; **Arrêter** termine la photo en cours puis s'arrête. Une photo qui pose
     problème est signalée à la fin, les autres sont faites.
   - **Action** : une action enregistrée dans le panneau **Actions** (voir chapitre 9) est jouée sur chaque photo.
@@ -363,7 +373,7 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 |---|---|
 | Zoomer | Molette (autour du curseur), Ctrl++ / Ctrl+-, boutons loupe |
 | Ajuster à la fenêtre | Ctrl+0 |
-| Taille réelle (100 %) | Ctrl+1 |
+| Taille réelle (100 %) : un pixel de l'image = un pixel de l'écran | Ctrl+1 |
 | Déplacer la vue | Outil **Main** (H), ou maintenir **Espace** et glisser, ou glisser avec le **bouton du milieu** |
 | Déplacer **un calque** | Outil **Déplacer** (V) : seul le calque choisi bouge (la Main, elle, ne déplace que la vue) |
 | **Loupe** | Outil **Loupe** (Z, rangé avec la Main) : clic = zoom ×2, **Alt**+clic = zoom ÷2 ; tirez un cadre pour zoomer exactement dessus |
@@ -587,7 +597,9 @@ sort de la feuille est gardé, on peut le faire revenir ; refusé sur un calque 
   - Transformer seulement une **partie sélectionnée** du calque : la version actuelle devient la référence.
   - Dans Ctrl+T, les pourcentages sont comptés par rapport à la meilleure version (100 % = sa taille d'origine).
 - La case **Afficher le cadre de transformation** (en haut) le cache s'il gêne. Pas de cadre sur un calque vide,
-  verrouillé, caché ou de texte (un texte change de taille avec l'outil Texte).
+  verrouillé ou caché.
+- **Calque de texte** : le même cadre (outils Déplacer et Texte, ou Ctrl+T) change la taille du texte comme celle d'une
+  image ; la **taille de la police** suit et le texte reste **modifiable**.
 
 La **Gomme de calque** (G) efface **pour de vrai** les
 pixels du calque choisi (voir chapitre 6) ; elle est rangée avec le pinceau de couleur et le tampon.
@@ -602,9 +614,9 @@ pour attraper les bords flous.
 
 Chaque action propose **plusieurs résultats** : on choisit le meilleur, comme dans Photoshop.
 Le résultat gardé va **dans le calque choisi** (celui surligné dans le panneau Calques) : il en fait partie et le
-suit quand on le déplace, le transforme ou change sa taille. Ctrl+Z revient en arrière. L'IA travaille toujours sur
-l'image **telle qu'on la voit** (tous les calques visibles ensemble) : choisissez donc le calque de la photo avant
-de lancer.
+suit quand on le déplace, le transforme ou change sa taille. Ctrl+Z revient en arrière. L'IA travaille **sur le
+calque choisi, et seulement lui**, même si d'autres calques sont visibles : choisissez donc le calque de la photo
+avant de lancer.
 - Le résultat **ne sort pas de la sélection** : l'IA retouche un peu autour pour le raccord, mais Pixane Photo ne garde
   que l'intérieur, plus un fondu de quelques pixels, pour qu'aucun bord ne se voie.
 - Les zones **transparentes** (fond transparent, logo détouré, texte seul) **restent transparentes** : aucun noir
@@ -612,13 +624,12 @@ de lancer.
   dessus, Pixane Photo lui montre ces zones sur un fond uni qui contraste (sombre derrière un texte blanc, blanc derrière
   un logo foncé), puis retire ce fond du résultat, bords des lettres compris.
 - Il va dans un **nouveau calque** (« Effacer 1 », « Remplir 2 »…) quand le calque choisi ne peut pas le recevoir
-  (texte, groupe, calque de réglage, calque caché ou verrouillé), ou quand il n'y a pas de sélection et que
-  l'image a plusieurs calques (sinon les autres y seraient recopiés). Un message le dit en bas.
+  (texte, groupe, calque de réglage, calque caché ou verrouillé). Un message le dit en bas.
 - **IA > Mettre les résultats dans un nouveau calque** (à cocher) : chaque résultat va dans un nouveau calque,
   comme avant ; pratique pour comparer avec l'original en masquant le calque.
-- **Ce que l'IA regarde** : l'**image visible** (tous les calques ensemble, comme Photoshop), pour que le résultat
-  aille avec ce qu'on voit autour. Le résultat, lui, va **seulement** dans le calque choisi (ou un nouveau calque).
-  Un calque caché n'est pas vu par l'IA : pour qu'elle ne tienne pas compte d'un calque, cachez-le avant de lancer.
+- **Ce que l'IA regarde** : les pixels du **calque choisi**, seuls. Un texte ou une autre photo posés au-dessus ne
+  sont ni vus ni recopiés. Si le calque choisi n'est pas une image (texte, groupe, réglage) ou s'il est presque vide
+  autour de la sélection (nouveau calque au-dessus d'une photo), l'IA regarde l'image visible.
 - **Trous transparents** (par exemple les lettres d'un texte coupé dans une pochette) : avec **Effacer** et
   **Remplir**, les trous qui sont dans la sélection et entourés par l'image sont **remplis**, opaques, avec ce qui
   les entoure. Le transparent qui continue hors de la sélection (autour d'une photo détourée, au-delà du bord
@@ -655,6 +666,9 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
 - Durée indicative : environ 2 minutes (carte graphique 8 Go).
+- **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
+  premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
+  trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
 - **Analyse avant d'effacer** : Pixane Photo regarde autour de la zone peinte. S'il trouve **l'ombre de l'objet**
   (montrée en violet : sinon une tache sombre resterait) ou un **bord de l'objet oublié** (en orange : l'IA le
   redessinerait), il les propose, cochés ; décochez ce que vous ne voulez pas, puis **Effacer**. La zone agrandie
@@ -744,15 +758,15 @@ Deux cadres apparaissent sur la photo :
   mur, fond sombre), l'ajout est remis au niveau de la photo jusqu'au bord : pas de partie plus claire ni de bandes
   (« effet fantôme »), et les légers **tourbillons** que l'IA laisse parfois dans ces fonds sont lissés (le grain
   fin et ce qui est vraiment dessiné, comme une étoile, sont gardés). Ce raccord est refait après *Pleine définition*.
-- 3 propositions, environ 1 minute chacune.
+- 3 propositions, environ 1 minute chacune. Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
+  agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA invente l'ajout sur une image réduite à
-  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo ; sur une grande photo, il serait
-  donc plus flou que le reste. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
+  environ 1 million de pixels, puis l'ajout est agrandi à la taille de la photo. Avec la case cochée, une fois la proposition choisie, l'ajout est **redessiné à la
   vraie taille**, par morceaux de 1024 px, en gardant sa forme : il devient aussi net et détaillé que la photo, et
   reçoit le **même grain**. Plus long : environ 30 s à 1 min par morceau (la fenêtre d'attente montre « Morceau 2
   sur 6 » et le temps restant). **Annuler** pendant ce travail garde la proposition telle quelle. Sans effet sur une
@@ -1472,7 +1486,11 @@ Toute la Fluidité est une seule étape d'Annuler.
 
 ### Formes (U)
 Glissez pour dessiner un **rectangle**, un **rectangle arrondi**, une **ellipse**, une **étoile**, un **polygone**,
-une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite). **Côtés** : nombre de branches de l'étoile ou
+une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite).
+- **Par points** : un clic par point ; clic sur le premier point (ou **Entrée**) pour fermer ; **Échap** annule.
+- **Main levée** : dessinez le tour comme avec le lasso, la forme se ferme au relâchement.
+
+**Côtés** : nombre de branches de l'étoile ou
 de côtés du polygone. Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
 couleur pour la changer) et l'**épaisseur** du contour.
 
@@ -1866,7 +1884,7 @@ Seul ce qui a changé est téléchargé. ComfyUI est remplacé en gardant ses mo
 un ancien modèle remplacé est effacé. Le moteur est arrêté pendant la mise à jour et relancé après. Un ComfyUI
 installé autrement (par exemple ComfyUI Desktop) se met à jour de son côté : Pixane Photo n'y touche pas.
 
-**Aide > Rechercher une mise à jour…** (ou au démarrage, si *Vérifier les mises à jour au démarrage* est coché) : quand une nouvelle version existe, une fenêtre montre **ce qui change** (nouveautés, corrections) dans toutes les versions que vous n'avez pas encore ; **Télécharger** ouvre la page de téléchargement. Une nouvelle version s'installe par-dessus l'ancienne (réglages gardés). Désinstaller : Paramètres de Windows >
+**Aide > Rechercher une mise à jour…** (ou au démarrage, si *Vérifier les mises à jour au démarrage* est coché) : quand une nouvelle version existe, une fenêtre montre **ce qui change** (nouveautés, corrections) dans toutes les versions que vous n'avez pas encore ; **Télécharger et installer** fait tout seul : Pixane Photo télécharge la nouvelle version, vérifie que le fichier est complet et intact (empreinte donnée par GitHub), demande d'enregistrer les images modifiées, se ferme, s'installe sans questions **dans le même dossier** (réglages gardés) et se rouvre. **Voir sur GitHub** ouvre la page de la version, pour installer à la main. Après une mise à jour, si la nouvelle version apporte des **options qui demandent un téléchargement** (un modèle d'IA, des polices…), la fenêtre **Nouvelles options disponibles** les montre une fois (ce qu'elles font, taille, licence) : cochez celles que vous voulez, ou *Pas maintenant* (elles restent dans Préférences et IA > Installer le moteur IA). Une nouvelle version s'installe aussi par-dessus l'ancienne avec l'installateur (réglages gardés). Désinstaller : Paramètres de Windows >
 Applications. Le désinstalleur pose deux questions (réponse « Non » par défaut) :
 - supprimer aussi le **moteur IA installé par Pixane Photo** (ComfyUI, extensions, modèles) ? Un ComfyUI installé
   autrement, par exemple ComfyUI Desktop, n'est jamais touché ;

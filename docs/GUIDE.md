@@ -210,6 +210,8 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   - Au choix : **Réduire** (plus grand côté), **Réglage automatique** (luminosité, contraste, température, comme
     le bouton Auto), **Upscale IA ×2** (RealESRGAN), **Supprimer l'arrière-plan** (résultats en PNG transparent),
     **Format** (garder, JPEG, WebP, AVIF, PNG) et qualité, **Ajouter au nom** (ex. `_web`).
+  - Deux photos de même nom (`photo.jpg` et `photo.png`) : les résultats sont numérotés (`photo_web.jpg`,
+    `photo_web_2.jpg`) ; une photo à traiter n'est jamais remplacée.
   - Une barre montre l'avancement ; **Arrêter** termine la photo en cours puis s'arrête. Une photo qui pose
     problème est signalée à la fin, les autres sont faites.
   - **Action** : une action enregistrée dans le panneau **Actions** (voir chapitre 9) est jouée sur chaque photo.

@@ -203,6 +203,8 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   - Options: **Shrink** (longest side), **Auto adjust** (brightness, contrast, temperature, like the Auto button),
     **AI upscale ×2** (RealESRGAN), **Remove background** (results as transparent PNG), **Format** (keep, JPEG,
     WebP, AVIF, PNG) and quality, **Add to name** (e.g. `_web`).
+  - Two photos with the same name (`photo.jpg` and `photo.png`): the results are numbered (`photo_web.jpg`,
+    `photo_web_2.jpg`); a photo to process is never replaced.
   - A bar shows progress; **Stop** finishes the current photo then stops. A photo that causes a problem is listed
     at the end; the others are done.
   - **Action**: an action recorded in the **Actions** panel (see chapter 9) is played on each photo.
