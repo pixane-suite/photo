@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 from . import ESSAI, __version__
+from . import signature_maj
 from .langue import tr
 
 API = "https://api.github.com/repos/pixane-suite/photo/releases/latest"
@@ -92,15 +93,55 @@ def trier_nouveautes(liste: list, locale: str = __version__, essai: bool = ESSAI
 
 def installateur_de(fichiers: list) -> dict | None:
     """Le fichier Pixane-Photo-Setup-x.y.z-64bits.exe d'une version publiée, avec son empreinte sha256 (donnée par
-    GitHub) : {url, nom, taille, sha256}, ou None (pas d'installateur, ou pas d'empreinte pour le vérifier)."""
+    GitHub) : {url, nom, taille, sha256}, ou None (pas d'installateur, ou pas d'empreinte pour le vérifier).
+    Avec la clé de la Suite dans Pixane (signature_maj), seulement une version signée par l'auteur : en plus
+    {manifeste, signature} (adresses de pixane-maj.json et de sa signature)."""
+    signes = {str(f.get("name", "")): f.get("browser_download_url") for f in fichiers
+              if f.get("name") in (signature_maj.MANIFESTE, signature_maj.MANIFESTE + ".sig")}
     for f in fichiers:
         nom = str(f.get("name", ""))
         empreinte = str(f.get("digest") or "")
         if (re.fullmatch(r"Pixane-Photo-Setup-[\d.]+-64bits\.exe", nom) and empreinte.startswith("sha256:")
                 and f.get("browser_download_url") and f.get("size")):
-            return {"url": f["browser_download_url"], "nom": nom, "taille": int(f["size"]),
+            inst = {"url": f["browser_download_url"], "nom": nom, "taille": int(f["size"]),
                     "sha256": empreinte.split(":", 1)[1].lower()}
+            if signature_maj.cle_publique():
+                manifeste = signes.get(signature_maj.MANIFESTE)
+                sig = signes.get(signature_maj.MANIFESTE + ".sig")
+                if not (manifeste and sig):
+                    return None                         # pas signée : pas d'installation automatique
+                inst.update(manifeste=manifeste, signature=sig)
+            return inst
     return None
+
+
+def _petit_fichier(url: str, delai: float = 15) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": f"Pixane/{__version__}"})
+    with urllib.request.urlopen(req, timeout=delai) as r:
+        return r.read(1 << 20)
+
+
+def verifier_signature(inst: dict) -> dict:
+    """Avec la clé de la Suite : la taille et l'empreinte de l'installateur viennent du manifeste signé par l'auteur,
+    pas de GitHub. Lève OSError si la signature manque ou n'est pas celle de l'auteur."""
+    cle = signature_maj.cle_publique()
+    if not cle:
+        return inst
+    if not inst.get("manifeste") or not inst.get("signature"):
+        raise OSError(tr("Cette version n'est pas signée par l'auteur de Pixane : par sécurité, rien n'a été installé."))
+    try:
+        manifeste = _petit_fichier(inst["manifeste"])
+        sig = _petit_fichier(inst["signature"])
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        raise OSError(tr("La signature de cette version n'a pas pu être téléchargée (connexion à Internet ?). "
+                         "Rien n'a été installé. Réessaie plus tard.")) from e
+    m = re.fullmatch(r"Pixane-Photo-Setup-([\d.]+)-64bits\.exe", inst["nom"])
+    fichier = signature_maj.fichier_du_manifeste(manifeste, "Pixane Photo", m.group(1) if m else "", inst["nom"]) \
+        if signature_maj.verifier(manifeste, sig, cle) else None
+    if not fichier:
+        raise OSError(tr("La signature de cette version n'est pas celle de l'auteur de Pixane : par sécurité, rien "
+                         "n'a été installé."))
+    return dict(inst, **fichier)
 
 
 # ------------------------------------------------------------------ télécharger et installer
@@ -148,6 +189,7 @@ def telecharger_installateur(inst: dict, progres=None, annule=None, delai: float
     """Télécharge l'installateur dans %TEMP%\Pixane-mise-a-jour et vérifie sa taille et son empreinte sha256.
     progres(dict) : {etape, fraction, secondes, restant} ; annule() -> vrai pour arrêter (lève InterruptedError).
     Lève OSError avec un message clair si le téléchargement échoue ou si le fichier n'est pas le bon."""
+    inst = verifier_signature(inst)
     dossier = dossier_telechargement()
     dossier.mkdir(parents=True, exist_ok=True)
     final = dossier / inst["nom"]

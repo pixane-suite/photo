@@ -2382,5 +2382,8 @@
  "Upscale : la force 0,35 convient dans la plupart des cas.": "Upscale: strength 0.35 suits most cases.",
  "L'IA travaille sur le calque choisi, et lui seul.": "The AI works on the chosen layer, and only that one.",
  "Astuces pendant les calculs": "Tips during calculations",
- "Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre.": "Shows advice in the AI calculation window, one after another."
+ "Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre.": "Shows advice in the AI calculation window, one after another.",
+ "Cette version n'est pas signée par l'auteur de Pixane : par sécurité, rien n'a été installé.": "This version is not signed by the author of Pixane: for safety, nothing was installed.",
+ "La signature de cette version n'a pas pu être téléchargée (connexion à Internet ?). Rien n'a été installé. Réessaie plus tard.": "The signature of this version could not be downloaded (Internet connection?). Nothing was installed. Try again later.",
+ "La signature de cette version n'est pas celle de l'auteur de Pixane : par sécurité, rien n'a été installé.": "The signature of this version is not the one of the author of Pixane: for safety, nothing was installed."
 }

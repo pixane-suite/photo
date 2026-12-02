@@ -10,6 +10,8 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
+- Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).
+
 ## Corrections
 
 ## À mettre à jour le jour de la publication
@@ -23,4 +25,6 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
       cours, Prévu.
 - [ ] Notes de version (« ## Nouveautés », « ## Corrections ») à partir des listes ci-dessus, sans pied « Generated
       with Claude Code ».
+- [ ] **Signature** : après l'installateur, `signer-version.cmd` (dans D:\clone adobe premier, choix 2 = Photo) puis joindre
+      `pixane-maj.json` et `pixane-maj.json.sig` (publication\installateur) à la release, avec l'installateur.
 - [ ] Installateur, push, release GitHub, ligne au JOURNAL ; puis vider ce carnet.
