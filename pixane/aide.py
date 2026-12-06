@@ -291,6 +291,8 @@ TELECHARGES = [
     Composant("T5, CLIP, VAE", "https://huggingface.co/comfyanonymous/flux_text_encoders",
               "Encodeurs de texte et décodeur d'image", "Apache-2.0"),
     Composant("LaMa", "https://github.com/advimman/lama", "Effacer (premier passage)", "Apache-2.0"),
+    Composant("Qwen-Image-Edit-2511", "https://huggingface.co/Qwen/Qwen-Image-Edit-2511",
+              "Récupérer le fond (facultatif ; version GGUF d'unsloth, Lightning de lightx2v)", "Apache-2.0"),
     Composant("RealESRGAN x4plus", "https://github.com/xinntao/Real-ESRGAN", "Upscale", "BSD-3-Clause"),
     Composant("SCUNet", "https://github.com/cszn/SCUNet", "Réduire le bruit", "Apache-2.0"),
     Composant("GFPGAN v1.4", "https://github.com/TencentARC/GFPGAN", "Restaurer les visages flous (facultatif)",

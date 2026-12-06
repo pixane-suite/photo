@@ -765,12 +765,27 @@ Pour changer un mot d'une pochette en gardant le même style.
    des propositions), puis le nouveau texte est posé **à la même place et à la même hauteur**, dans sa couleur, en
    **calque Texte modifiable**.
 
+### Récupérer le fond (Maj+F, menu IA)
+Enlève un objet ou une personne et **retrouve ce qu'il cachait** : le banc, le mur, le trottoir, l'herbe… sont
+continués naturellement, avec leurs lignes et leur lumière. Pour les grandes zones (une personne, une poubelle, une
+voiture), c'est plus réaliste qu'**Effacer**.
+- Peignez ou sélectionnez l'objet (un peu large, c'est mieux), puis **IA > Récupérer le fond**.
+- L'IA regarde d'abord ce qui est entouré et le **nomme** (Qwen3.5), puis **Qwen-Image-Edit** refait le décor
+  autour (2 propositions).
+- Pixane Photo remet ensuite le résultat **exactement en place** (l'IA décale parfois l'image de quelques pixels),
+  enlève **l'ombre** que l'objet laissait au sol, repose le **grain** de la photo et ne change **rien en dehors** de
+  la zone.
+- Durée indicative : 1 à 2 minutes par proposition (carte graphique 8 Go).
+- Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés.
+
 ### Supprimer les personnes (menu IA)
 L'IA (**SAM 3.1**) trouve **chaque personne** de la photo. Une fenêtre les montre : les personnes **cochées** (en
 rouge) seront effacées ; **cliquez sur une personne** dans l'image (ou sur sa case) pour la cocher ou la décocher.
 Au départ, tout est coché sauf le **sujet principal** (la personne nettement plus grande que les autres).
 - **Effacer les personnes cochées** : elles sont sélectionnées (avec une petite marge pour les ombres et les
-  cheveux), puis **Effacer** reconstruit le fond derrière elles (fenêtre de choix du résultat habituelle).
+  cheveux), puis **Récupérer le fond** (ou **Effacer** s'il n'est pas installé) reconstruit le fond derrière elles
+  (fenêtre de choix du résultat habituelle).
 - **Seulement sélectionner** : pour compléter la sélection, par exemple une personne oubliée par l'IA (outil
   **Sélection d'objet**, Maj + clic), avant de lancer **IA > Effacer**.
 
@@ -1723,6 +1738,7 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 | Maj / Alt (en commençant un rectangle ou un lasso) | Ajouter / Retirer |
 | Alt (maintenu, pinceau de sélection) | Retirer le temps d'un geste |
 | Maj+E, Maj+R, Maj+A, Maj+U | Effacer, Remplir, Agrandir, Upscale |
+| Maj+F | Récupérer le fond |
 | Ctrl+Z, Ctrl+Y | Annuler, Rétablir |
 | Ctrl+A, Ctrl+D, Ctrl+Maj+I | Tout sélectionner, Désélectionner, Inverser |
 | Ctrl+X, Ctrl+C, Ctrl+V, Suppr | Couper, Copier, Coller (nouveau calque), Supprimer la sélection |

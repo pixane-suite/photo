@@ -35,6 +35,8 @@ OPTIONS = [
     Option("visages", "GFPGAN v1.4", "« Restaurer les visages flous »", "349 Mo", "Apache-2.0"),
     Option("description", "Qwen3.5 2B", "« Décrire (IA) » dans Agrandir l'image", "4,2 Go", "Apache-2.0",
            cochee=False),
+    Option("fond", "Qwen-Image-Edit-2511", "« Récupérer le fond » : enlever un objet ou une personne et retrouver ce "
+           "qu'il cachait", "environ 26 Go (32 Go de mémoire vive conseillés)", "Apache-2.0", cochee=False),
     Option("polices_google", "Polices gratuites Google Fonts", "« Trouver une police semblable » compare aussi "
            "environ 1 960 polices gratuites", "environ 100 Mo", "OFL (presque toutes)", moteur=False, cochee=False),
 ]

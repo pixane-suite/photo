@@ -1,0 +1,154 @@
+"""IA > Récupérer le fond (Qwen-Image-Edit-2511).
+1. Sans moteur : recette, détection des modèles, découpe, objet entouré, remise en place (recalage, zone seule).
+2. Avec le vrai moteur (si une photo et son masque sont donnés) : la vraie fenêtre, la sélection posée depuis le
+   masque, IA > Récupérer le fond, fenêtre des propositions capturée puis la première choisie, photo enregistrée.
+Usage : essai_fond.py dossier_sortie [photo masque.png]"""
+import os
+import sys
+import time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("PIXANE_REGLAGES", "Pixane-essais")
+import cv2
+import numpy as np
+
+from pixane import fond, recettes
+
+sortie = Path(sys.argv[1])
+sortie.mkdir(parents=True, exist_ok=True)
+erreurs = []
+
+
+def verifier(cond, texte):
+    print(("ok  " if cond else "ÉCHEC ") + texte, flush=True)
+    if not cond:
+        erreurs.append(texte)
+
+
+# ---------------------------------------------------------------- 1. sans moteur
+o = lambda *noms: {"input": {"required": {k: [list(v)] for k, v in noms}}}
+infos = {"UnetLoaderGGUF": o(("unet_name", [recettes.FOND_MODELE])),
+         "CLIPLoader": o(("clip_name", [recettes.FOND_TEXTE, recettes.DESCRIPTION])),
+         "VAELoader": o(("vae_name", [recettes.FOND_VAE])),
+         "LoraLoaderModelOnly": o(("lora_name", [recettes.FOND_LORA])),
+         "TextEncodeQwenImageEditPlus": {}, "FluxKontextMultiReferenceLatentMethod": {}, "TextGenerate": {},
+         "PreviewAny": {}}
+recettes.configurer(infos)
+verifier(recettes.fond_disponible() and recettes.description_disponible(), "modèles de « Récupérer le fond » vus")
+recettes.configurer({k: v for k, v in infos.items() if k != "LoraLoaderModelOnly"})
+verifier(not recettes.fond_disponible(), "sans Lightning : pas disponible")
+recettes.configurer(infos)
+p, s = recettes.recuperer_fond("m.png", "the trash can", (1548, 2283), net=True)
+ks = [n for n in p.values() if n["class_type"] == "KSampler"]
+verifier(len(s) == recettes.NB_FOND and len({k["inputs"]["seed"] for k in ks}) == recettes.NB_FOND
+         and all(k["inputs"]["steps"] == 8 for k in ks), "recette : 2 propositions, 8 étapes, graines différentes")
+verifier("Remove the trash can." in p["26"]["inputs"]["prompt"], "consigne : l'objet nommé")
+verifier(all(n["inputs"]["width"] == 1548 and n["inputs"]["height"] == 2283 for n in p.values()
+             if n["class_type"] == "ImageScale") and any(n["class_type"] == "ImageUpscaleWithModel"
+                                                       for n in p.values()), "résultat réagrandi (RealESRGAN) à la taille du morceau")
+p, _s = recettes.nommer_objet("e.png")
+verifier(p["12"]["class_type"] == "TextGenerate" and "red" in p["12"]["inputs"]["prompt"], "nommer : Qwen3.5, trait rouge")
+verifier(fond.nettoyer_nom(' "The trash can."\n') == "The trash can", "nom nettoyé")
+
+H, W = 900, 1200
+rng = np.random.default_rng(1)
+photo = np.clip(rng.normal(120, 12, (H, W, 3)), 0, 255).astype(np.uint8)
+sel = np.zeros((H, W), np.uint8)
+sel[300:600, 500:700] = 255
+z = fond.zone_elargie(sel)
+c = fond.cadre(z)
+verifier(c[0] <= 485 and c[0] + c[2] >= 715 and c[2] >= 768 and c[1] + c[3] <= H, f"morceau autour de la zone {c}")
+tw, th = fond.taille_envoi(c[2], c[3])
+verifier(tw % 16 == 0 and th % 16 == 0 and 0.85e6 < tw * th <= 1024 * 1024, f"morceau envoyé environ 1 Mpx ({tw} × {th})")
+e = fond.entoure(photo, z, c)
+verifier(((e[..., 0] == 255) & (e[..., 1] == 0)).sum() > 500, "objet entouré de rouge")
+# résultat de l'IA : la zone refaite (unie), toute l'image décalée de 12 px et agrandie de 1 % (comme Qwen)
+x, y, w, h = c
+res = photo[y:y + h, x:x + w].copy()
+res[z[y:y + h, x:x + w]] = 120
+M = np.float32([[1.01, 0, -12], [0, 1.01, -9]])
+res = cv2.warpAffine(res, M, (w, h), borderMode=cv2.BORDER_REFLECT)
+out = fond.recoller(photo, res, z, c)
+loin = np.ones((H, W), bool)
+loin[200:700, 400:800] = False
+verifier(np.array_equal(out[loin], photo[loin]), "hors de la zone : la photo n'a pas bougé d'un pixel")
+dedans = out[330:570, 530:670].astype(np.float32)
+verifier(abs(dedans.mean() - 120) < 4 and 6 < dedans.std() < 20, f"zone refaite, grain reposé (écart {dedans.std():.1f})")
+
+# ---------------------------------------------------------------- 2. avec le vrai moteur
+if len(sys.argv) >= 4:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    from pixane.dialogues import ChoixResultat
+    from pixane.document import FORMAT_IMAGE, tableau
+    from pixane.fenetre import Fenetre
+    app = QApplication(sys.argv)
+    f = Fenetre()
+    f.resize(1500, 950)
+    f.show()
+    f.charger(sys.argv[2])
+    m = cv2.imread(sys.argv[3], 0)
+    from pixane.document import qimage_rgba
+    from pixane.document import COULEUR_SELECTION
+    sel = f.doc.selection
+    from PySide6.QtGui import QImage, QPainter
+    msk = np.ascontiguousarray(np.dstack([np.zeros_like(m)] * 3 + [m]))
+    p = QPainter(sel)
+    p.setCompositionMode(QPainter.CompositionMode_Source)
+    p.drawImage(0, 0, qimage_rgba(msk).convertToFormat(sel.format()))
+    p.end()
+    f.doc.change.emit()
+    from pixane.document import masque
+    verifier(abs(int((masque(f.doc.selection) > 127).sum()) - int((m > 127).sum())) < 50, "sélection posée")
+    debut = time.time()
+    etat = {"choix": False}
+    original = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE)).copy()
+
+    def surveiller():
+        if not etat.get("lance"):
+            if f.moteur.etat == "prêt":
+                print(f"moteur prêt en {time.time() - debut:.0f} s", flush=True)
+                etat["lance"] = time.time()
+                f.ia_recuperer_fond()
+            elif time.time() - debut > 600:
+                verifier(False, "moteur prêt en moins de 10 min")
+                app.quit()
+                return
+        for d in app.topLevelWidgets():
+            if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
+                    and not etat["choix"]:
+                etat["choix"] = True
+                print(f"{len(d.images)} propositions en {time.time() - etat['lance']:.0f} s", flush=True)
+                for k in range(len(d.images)):
+                    d.vignettes.setCurrentRow(k)
+                    app.processEvents()
+                    d.grab().save(str(sortie / f"propositions_{k}.png"))
+                    d.images[k].save(str(sortie / f"proposition_{k}.png"))
+                d.vignettes.setCurrentRow(0)
+                QTimer.singleShot(300, d.accept)
+                QTimer.singleShot(3000, fin)
+                return
+        if time.time() - debut > 1500:
+            verifier(False, "propositions en moins de 25 min")
+            app.quit()
+            return
+        QTimer.singleShot(500, surveiller)
+
+    def fin():
+        app.processEvents()
+        apres = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE))
+        change = np.any(apres != original, axis=2)
+        dans = (cv2.dilate((m > 127).astype(np.uint8), np.ones((121, 121), np.uint8)) > 0)
+        verifier(change[m > 127].mean() > 0.9, f"objet remplacé ({change[m > 127].mean():.0%} de ses pixels)")
+        verifier(change[~dans].mean() < 0.02, f"le reste de la photo intact ({change[~dans].mean():.2%} changé loin)")
+        f.grab().save(str(sortie / "fenetre_apres.png"))
+        cv2.imwrite(str(sortie / "resultat.png"), cv2.cvtColor(apres, cv2.COLOR_RGBA2BGR))
+        f.doc.modifie = False
+        f.moteur.arreter()
+        app.quit()
+
+    QTimer.singleShot(1000, surveiller)
+    app.exec()
+
+print("\n" + ("TOUT EST BON" if not erreurs else f"{len(erreurs)} ÉCHEC(S) : " + " ; ".join(erreurs)))
+sys.exit(1 if erreurs else 0)

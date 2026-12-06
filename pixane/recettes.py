@@ -45,6 +45,22 @@ TEXTE_GARDER_COULEURS = (" Keep exactly the original colors: if the photo is bla
                          "do not colorize it.")
 
 
+# Récupérer le fond (enlever un objet et retrouver ce qu'il cachait) : Qwen-Image-Edit-2511 (Apache-2.0), version
+# GGUF Q5_K_M (unsloth), avec Lightning 8 étapes (lightx2v, Apache-2.0), son encodeur Qwen2.5-VL et son VAE
+FOND_MODELE = "qwen-image-edit-2511-Q5_K_M.gguf"
+FOND_TEXTE = "qwen_2.5_vl_7b_fp8_scaled.safetensors"
+FOND_VAE = "qwen_image_vae.safetensors"
+FOND_LORA = "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"
+_fond: dict = {"modele": None}
+NB_FOND = 2
+CONSIGNE_FOND = ("Remove {objet}. Show the background that was hidden behind, continuing the surroundings "
+                 "naturally. Keep everything else exactly the same.")
+# Nommer ce qu'il faut enlever (entouré en rouge), pour la consigne de Qwen-Image-Edit : Qwen3.5 2B (« Décrire »)
+CONSIGNE_NOMMER = ("In this photo, some things are outlined with a thick red line. Name what is inside the red "
+                   "outline, as a short English noun phrase with a few words of context so it can be found in the "
+                   "picture (for example: 'the red car parked by the wall', 'the woman holding an umbrella', 'the "
+                   "lamp post'). If there are several, name them all together. Answer with the noun phrase only.")
+
 # Flou selon la profondeur : Depth Anything 3 Small (Apache-2.0), nœuds intégrés à ComfyUI (LoadDA3Model…)
 PROFONDEUR = "depth_anything_3_small.safetensors"
 _profondeur: dict = {"fichier": None}
@@ -125,6 +141,14 @@ def configurer(infos: dict) -> str | None:
     qwens = sorted(f for f in _options(infos, "CLIPLoader", "clip_name") if "qwen3.5" in f.lower())
     _description["fichier"] = (DESCRIPTION if DESCRIPTION in qwens else qwens[0] if qwens else None) \
         if "TextGenerate" in infos and "PreviewAny" in infos else None
+    qwen_edit = sorted(f for f in _options(infos, "UnetLoaderGGUF", "unet_name") + _options(infos, "UNETLoader", "unet_name")
+                       if "qwen-image-edit-2511" in f.lower() or "qwen_image_edit_2511" in f.lower())
+    _fond["modele"] = None
+    if (qwen_edit and "TextEncodeQwenImageEditPlus" in infos and "FluxKontextMultiReferenceLatentMethod" in infos
+            and FOND_TEXTE in _options(infos, "CLIPLoader", "clip_name")
+            and FOND_VAE in _options(infos, "VAELoader", "vae_name")
+            and FOND_LORA in _options(infos, "LoraLoaderModelOnly", "lora_name")):
+        _fond["modele"] = FOND_MODELE if FOND_MODELE in qwen_edit else qwen_edit[-1]
     kontext_gguf = sorted(f for f in _options(infos, "UnetLoaderGGUF", "unet_name") if "kontext" in f.lower())
     if "ReferenceLatent" not in infos:
         _kontext.update(type=None, fichier=None)
@@ -676,6 +700,65 @@ def restaurer(image: str, taille: tuple[int, int], coloriser: bool = False, nb: 
                        denoise=1.0)
         p[str(b + 1)] = _n("VAEDecode", samples=[str(b), 0], vae=["22", 0])
         p[str(b + 2)] = _n("ImageScale", image=[str(b + 1), 0], upscale_method="lanczos", width=taille[0],
+                           height=taille[1], crop="disabled")
+        p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
+        sorties[str(b + 3)] = tr("Proposition")
+    return p, sorties
+
+
+# ---------------------------------------------------------------------------------------------- récupérer le fond
+def fond_disponible() -> bool:
+    return _fond["modele"] is not None
+
+
+def nommer_objet(image: str):
+    """Ce qui est entouré en rouge, nommé en quelques mots anglais (consigne de Qwen-Image-Edit). Sortie texte."""
+    p = {"10": _n("LoadImage", image=image),
+         "11": _n("CLIPLoader", clip_name=_description["fichier"] or DESCRIPTION, type="stable_diffusion",
+                  device="default"),
+         "12": _n("TextGenerate", clip=["11", 0], prompt=CONSIGNE_NOMMER, max_length=40, sampling_mode="off",
+                  image=["10", 0]),
+         "13": _n("PreviewAny", source=["12", 0])}
+    return p, {"13": tr("Objet")}
+
+
+def recuperer_fond(image: str, objet: str, taille: tuple[int, int], nb: int = NB_FOND, graine: int | None = None,
+                   net: bool = False):
+    """Qwen-Image-Edit-2511 enlève `objet` du morceau envoyé (environ 1 Mpx) et redessine ce qu'il cachait.
+    taille : taille du morceau dans la photo (le résultat y est remis) ; net : morceau réduit à l'envoi, le résultat
+    est réagrandi par RealESRGAN (plus net qu'un simple agrandissement). Une sortie par proposition."""
+    modele = _fond["modele"] or FOND_MODELE
+    chargeur = _n("UnetLoaderGGUF", unet_name=modele) if modele.endswith(".gguf") else         _n("UNETLoader", unet_name=modele, weight_dtype="default")
+    consigne = CONSIGNE_FOND.format(objet=objet.strip() or "the object outlined in the picture")
+    p = {"10": _n("LoadImage", image=image),
+         "20": chargeur,
+         "21": _n("LoraLoaderModelOnly", model=["20", 0], lora_name=FOND_LORA, strength_model=1.0),
+         "22": _n("ModelSamplingAuraFlow", model=["21", 0], shift=3.1),
+         "23": _n("CFGNorm", model=["22", 0], strength=1.0),
+         "24": _n("CLIPLoader", clip_name=FOND_TEXTE, type="qwen_image", device="default"),
+         "25": _n("VAELoader", vae_name=FOND_VAE),
+         "26": _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt=consigne, vae=["25", 0], image1=["10", 0]),
+         "27": _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt="", vae=["25", 0], image1=["10", 0]),
+         "28": _n("FluxKontextMultiReferenceLatentMethod", conditioning=["26", 0],
+                  reference_latents_method="index_timestep_zero"),
+         "29": _n("FluxKontextMultiReferenceLatentMethod", conditioning=["27", 0],
+                  reference_latents_method="index_timestep_zero"),
+         "30": _n("VAEEncode", pixels=["10", 0], vae=["25", 0])}
+    if net:
+        p["31"] = _n("UpscaleModelLoader", model_name="RealESRGAN_x4plus.pth")
+    graine = graine or _graine()
+    sorties = {}
+    for k in range(nb):
+        b = 40 + 10 * k
+        p[str(b)] = _n("KSampler", model=["23", 0], seed=graine + k, steps=8, cfg=1.0, sampler_name="euler",
+                       scheduler="simple", positive=["28", 0], negative=["29", 0], latent_image=["30", 0],
+                       denoise=1.0)
+        p[str(b + 1)] = _n("VAEDecode", samples=[str(b), 0], vae=["25", 0])
+        image_res = [str(b + 1), 0]
+        if net:
+            p[str(b + 4)] = _n("ImageUpscaleWithModel", upscale_model=["31", 0], image=image_res)
+            image_res = [str(b + 4), 0]
+        p[str(b + 2)] = _n("ImageScale", image=image_res, upscale_method="lanczos", width=taille[0],
                            height=taille[1], crop="disabled")
         p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
         sorties[str(b + 3)] = tr("Proposition")

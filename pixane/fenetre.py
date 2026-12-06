@@ -883,6 +883,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
         m = self.menuBar().addMenu(tr("&IA"))
         self._action(m, tr("Effacer"), "Shift+E", self.ia_effacer, "a_effacer", "effacer")
+        self._action(m, tr("Récupérer le fond"), "Shift+F", self.ia_recuperer_fond, "a_ia_fond")
         self._action(m, tr("Supprimer les personnes…"), None, self.ia_supprimer_personnes, "a_ia_personnes")
         self._action(m, tr("Remplacer un texte…"), None, self.ia_remplacer_texte, "a_ia_remplacer_texte")
         self._action(m, tr("Remplir"), "Shift+R", self.ia_remplir, "a_remplir", "remplir")
@@ -2228,7 +2229,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         for a in (self.a_effacer, self.a_remplir, self.a_modifier, self.a_agrandir, self.a_upscale, self.a_arriere_plan,
                   self.a_ia_bruit, self.a_ia_nettete, self.a_ia_restaurer,
                   self.a_sujet, self.a_sel_ciel, self.a_ia_coloriser, self.a_ia_lumiere, self.a_ia_ciel,
-                  self.a_ia_profondeur, self.a_ia_personnes, self.a_ia_portrait):
+                  self.a_ia_profondeur, self.a_ia_personnes, self.a_ia_portrait, self.a_ia_fond):
             a.setEnabled(pret)
         self.a_ia_creer.setEnabled(self.moteur.etat == "prêt")      # aussi sans image ouverte : en crée une
         for b in (self.b_effacer, self.b_remplir, self.b_modifier, self.b_agrandir, self.b_upscale, self.b_arriere_plan):
@@ -2261,7 +2262,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 self.completer_moteur(install, cocher)  # ComfyUI installé autrement : seulement ce qui manque
                 return
             dossier = str(racine.parent)        # installé par Pixane : on complète (ex. Flux Schnell)
-        schnell = kontext = description = False
+        schnell = kontext = description = fond = False
         profondeur = True                       # petit modèle (137 Mo) : toujours proposé (case cochée)
         visages = True
         if dossier is not None:
@@ -2270,13 +2271,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             schnell = "schnell" in infos.get("elements", []) or "schnell" in (infos.get("versions") or {})
             kontext = "kontext" in infos.get("elements", []) or "kontext" in (infos.get("versions") or {})
             description = "description" in infos.get("elements", []) or "description" in (infos.get("versions") or {})
+            fond = "fond" in infos.get("elements", []) or "fond" in (infos.get("versions") or {})
             if cocher:                          # nouvelles options : seulement celles choisies, plus ce qui est là
                 profondeur = "profondeur" in cocher or "profondeur" in infos.get("elements", [])
                 visages = "visages" in cocher or "visages" in infos.get("elements", [])
         schnell, kontext = schnell or "schnell" in cocher, kontext or "kontext" in cocher
         description = description or "description" in cocher
+        fond = fond or "fond" in cocher
         f = FenetreInstallation(self, dossier=dossier, schnell=schnell, kontext=kontext, profondeur=profondeur,
-                                description=description, visages=visages)
+                                description=description, visages=visages, fond=fond)
         f.commence.connect(self.moteur.arreter)      # ComfyUI ne doit pas tourner pendant qu'on le remplace
         f.installe.connect(lambda _d: self._redemarrer_moteur())
         f.exec()

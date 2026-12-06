@@ -11,6 +11,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 ## Nouveautés
 
 - Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).
+- **Récupérer le fond** (Maj+F, menu IA) : enlève un objet ou une personne et retrouve ce qu'il cachait (Qwen-Image-Edit-2511, module facultatif de 26 Go, Apache-2.0) ; remis exactement en place, ombre au sol enlevée, grain de la photo reposé. « Supprimer les personnes » s'en sert quand il est installé.
 
 ## Corrections
 

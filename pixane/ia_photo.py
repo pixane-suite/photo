@@ -507,6 +507,63 @@ class ActionsPhotoIA:
             return QImage(res.data, w, h, w * 4, FORMAT_IMAGE).copy()
         return apres
 
+    # ---------------------------------------------------------- récupérer le fond (Qwen-Image-Edit)
+    def _fond_present(self, titre: str) -> bool:
+        if recettes.fond_disponible() and recettes.description_disponible():
+            return True
+        QMessageBox.information(self, titre, tr(
+            "Cette action a besoin de Qwen-Image-Edit (environ 26 Go avec Qwen3.5 2B), qui n'est pas installé. "
+            "Menu IA > Installer le moteur IA permet de l'ajouter (case « Récupérer le fond »)."))
+        return False
+
+    def ia_recuperer_fond(self):
+        """IA > Récupérer le fond : la sélection (un objet, une personne…) est enlevée et le fond qu'elle cachait est
+        redessiné par Qwen-Image-Edit, avec son ombre ; le reste de la photo ne bouge pas (voir fond.py)."""
+        import io
+        from . import fond
+        from .document import masque, qimage_rgba
+        titre = tr("Récupérer le fond")
+        if not (self.doc and self._verifier_verrou(titre) and self._verifier_selection()
+                and self._fond_present(titre)):
+            return
+        doc = self.doc
+        sel = masque(doc.selection).copy()
+        zone = fond.zone_elargie(sel)
+        if not zone.any():
+            return
+        base = doc.base_ia(sel)
+        rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
+        rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+        c = fond.cadre(zone)
+        net = fond.net_utile(c)
+
+        def en_png(a: np.ndarray) -> bytes:
+            t = io.BytesIO()
+            Image.fromarray(np.ascontiguousarray(a), "RGB").save(t, "PNG", compress_level=1)
+            return t.getvalue()
+
+        png = en_png(fond.morceau(rgb, zone, c))
+        png_entoure = en_png(fond.entoure(rgb, zone, c))
+        objet = {}                                         # nommé une seule fois (pas à chaque « Autres »)
+
+        def fabriquer(nom):
+            if "nom" not in objet:
+                p, sorties = recettes.nommer_objet(self.moteur.envoyer_image(png_entoure))
+                res = self.moteur.executer(p, sorties, threading.Event())
+                objet["nom"] = fond.nettoyer_nom(res[0][1].decode("utf-8", "replace")) if res else ""
+            return recettes.recuperer_fond(nom, objet["nom"], (c[2], c[3]), net=net)
+
+        def apres(img: QImage) -> QImage:
+            res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+            out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c)
+            change = np.any(out != rgb, axis=2)
+            a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)    # zone transparente remplie, opaque
+            return qimage_rgba(np.dstack([out, a]))
+
+        nouveau = self.a_ia_nouveau_calque.isChecked()
+        self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond",
+                     placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+
     # ---------------------------------------------------------- Flux Kontext : coloriser, lumière
     def _kontext_present(self, titre: str) -> bool:
         if recettes.restauration_disponible():
@@ -570,8 +627,11 @@ class ActionsPhotoIA:
                 return
             w, h = self.doc.taille()
             self._poser_selection(union(masques, coches, max(3.0, max(w, h) / 250)), titre)
-            if d.resultat() == "effacer":
-                self.ia_effacer()
+            if d.resultat() == "effacer":     # fond retrouvé par Qwen-Image-Edit s'il est là (bien meilleur)
+                if recettes.fond_disponible() and recettes.description_disponible():
+                    self.ia_recuperer_fond()
+                else:
+                    self.ia_effacer()
             else:
                 self.statusBar().showMessage(tr("Personnes sélectionnées. Complète la sélection si besoin (Sélection "
                                                 "d'objet, Maj + clic), puis IA > Effacer."), 8000)

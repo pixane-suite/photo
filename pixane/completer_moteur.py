@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessage
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from . import recettes
-from .installation_moteur import (DOSSIER_APP, GO, LICENCE_FLUX, Element, Installation, catalogue, go)
+from .installation_moteur import (DOSSIER_APP, GO, LICENCE_FLUX, TAILLE_FOND, Element, Installation, catalogue,
+                                 go)
 from .langue import tr
 from .recettes import _options
 
@@ -35,6 +36,15 @@ def _modele_vu(infos: dict, cle: str) -> bool:
         return any("depth_anything_3" in f.lower() for f in o("LoadDA3Model", "model_name"))
     if cle == "description":
         return any("qwen3.5" in f.lower() for f in o("CLIPLoader", "clip_name"))
+    if cle == "fond":
+        return any("qwen-image-edit-2511" in x.lower() or "qwen_image_edit_2511" in x.lower()
+                   for x in o("UnetLoaderGGUF", "unet_name") + o("UNETLoader", "unet_name"))
+    if cle == "fond_texte":
+        return recettes.FOND_TEXTE in o("CLIPLoader", "clip_name")
+    if cle == "fond_vae":
+        return recettes.FOND_VAE in o("VAELoader", "vae_name")
+    if cle == "fond_lora":
+        return recettes.FOND_LORA in o("LoraLoaderModelOnly", "lora_name")
     if cle == "visages":
         return "GFPGANv1.4.pth" in o("UpscaleModelLoader", "model_name")
     if cle == "t5":
@@ -62,12 +72,14 @@ NOEUD_EXTENSION = {"inpaint": "INPAINT_InpaintWithModel", "crop": "InpaintCropIm
                    "usdu": "UltimateSDUpscale", "usdu_script": "UltimateSDUpscale", "gguf": "UnetLoaderGGUF"}
 # modèle -> nœud de ComfyUI lui-même dont il a besoin (sans lui, ComfyUI est trop ancien : inutile de télécharger)
 NOEUD_COEUR = {"birefnet": "RemoveBackground", "sam": "SAM3_Detect", "kontext": "ReferenceLatent",
-               "profondeur": "DA3Inference", "description": "TextGenerate"}
+               "profondeur": "DA3Inference", "description": "TextGenerate", "fond": "TextEncodeQwenImageEditPlus",
+               "fond_texte": "TextEncodeQwenImageEditPlus", "fond_vae": "TextEncodeQwenImageEditPlus",
+               "fond_lora": "TextEncodeQwenImageEditPlus"}
 
 
 def manquants(infos: dict, dossiers: dict[str, list[str]], dossier_comfyui: Path, schnell: bool = False,
               kontext: bool = False, profondeur: bool = False,
-              description: bool = False, visages: bool = False) -> tuple[list[Element], list[str]]:
+              description: bool = False, visages: bool = False, fond: bool = False) -> tuple[list[Element], list[str]]:
     """-> (éléments à télécharger, avec leur chemin complet ; remarques à montrer : ComfyUI trop ancien pour une
     fonction, extension présente mais pas encore chargée).
     infos : /object_info ; dossiers : /experiment/models ({type: [dossiers]}) ; dossier_comfyui : celui de main.py."""
@@ -75,7 +87,7 @@ def manquants(infos: dict, dossiers: dict[str, list[str]], dossier_comfyui: Path
     base_modeles = Path(dossiers["checkpoints"][0]).parent if dossiers.get("checkpoints") else \
         Path(dossier_comfyui) / "models"
     liste, trop_ancien, pas_chargees = [], [], []
-    for e in catalogue(True, schnell, kontext, profondeur, description, visages):
+    for e in catalogue(True, schnell, kontext, profondeur, description, visages, fond):
         if e.genre in ("outil", "7z"):
             continue
         if e.genre == "zip":
@@ -153,7 +165,10 @@ class FenetreCompleter(QDialog):
         self.c_profondeur = QCheckBox(tr("Ajouter Depth Anything 3 (137 Mo) pour « Flou selon la profondeur » "
                                          "(facultatif)"))
         self.c_visages = QCheckBox(tr("Ajouter GFPGAN (349 Mo) pour « Restaurer les visages flous » (facultatif)"))
-        from .installation_moteur import TAILLE_DESCRIPTION, go
+        self.c_fond = QCheckBox(tr("Ajouter Qwen-Image-Edit ({taille}) pour « Récupérer le fond » : enlever un objet ou "
+                                   "une personne et retrouver ce qu'il cachait (facultatif ; 32 Go de mémoire vive "
+                                   "conseillés)", taille=go(TAILLE_FOND)))
+        from .installation_moteur import TAILLE_DESCRIPTION
         self.c_description = QCheckBox(tr("Ajouter Qwen3.5 2B ({taille}) pour la description automatique d'Agrandir "
                                           "l'image (facultatif)", taille=go(TAILLE_DESCRIPTION)))
         self.c_traducteur = QCheckBox(tr("Ajouter le traducteur des consignes, français → anglais ({taille})",
@@ -165,6 +180,8 @@ class FenetreCompleter(QDialog):
                       self.c_profondeur: _modele_vu(moteur_infos, "profondeur"),
                       self.c_visages: _modele_vu(moteur_infos, "visages"),
                       self.c_description: _modele_vu(moteur_infos, "description"),
+                      self.c_fond: all(_modele_vu(moteur_infos, k) for k in ("fond", "fond_texte", "fond_vae",
+                                                                              "fond_lora")),
                       self.c_traducteur: traduction.installe()}
         self.c_profondeur.setChecked(True)               # petit modèle : proposé (coché)
         self.c_visages.setChecked(True)
@@ -172,7 +189,7 @@ class FenetreCompleter(QDialog):
         if cocher:                                       # fenêtre « Nouvelles options » : seulement celles choisies
             for cle, c in (("schnell", self.c_schnell), ("kontext", self.c_kontext),
                            ("profondeur", self.c_profondeur), ("visages", self.c_visages),
-                           ("description", self.c_description)):
+                           ("description", self.c_description), ("fond", self.c_fond)):
                 c.setChecked(cle in cocher)
             self.c_traducteur.setChecked(False)
         for c, (texte, deja) in zip(self._deja, [
@@ -184,6 +201,7 @@ class FenetreCompleter(QDialog):
                 (tr("GFPGAN (« Restaurer les visages flous ») : déjà installé"), self._deja[self.c_visages]),
                 (tr("Qwen3.5 2B (description automatique d'Agrandir) : déjà installé"),
                  self._deja[self.c_description]),
+                (tr("Qwen-Image-Edit (« Récupérer le fond ») : déjà installé"), self._deja[self.c_fond]),
                 (tr("Traducteur des consignes : déjà installé"), self._deja[self.c_traducteur])]):
             if deja:
                 c.setText(texte)
@@ -242,7 +260,8 @@ class FenetreCompleter(QDialog):
         from . import traduction
         elements, notes = manquants(self.infos, self.dossiers, self.install["dir"], self.c_schnell.isChecked(),
                                     self.c_kontext.isChecked(), self.c_profondeur.isChecked(),
-                                    self.c_description.isChecked(), self.c_visages.isChecked())
+                                    self.c_description.isChecked(), self.c_visages.isChecked(),
+                                    self.c_fond.isChecked())
         if self.c_traducteur.isChecked() and not traduction.installe():
             elements += traduction.elements()
         return elements, notes
@@ -292,7 +311,7 @@ class FenetreCompleter(QDialog):
                                                                                       fait=go(fait),
                                                                                       total=go(total)))))
         self.travail.fini.connect(self._fini)
-        for w in (self.b_lancer, self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_description,
+        for w in (self.b_lancer, self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_description,
                   self.c_traducteur,
                   self.c_licence, self.dossier_trad):
             w.setEnabled(False)
@@ -316,7 +335,7 @@ class FenetreCompleter(QDialog):
             self.accept()
         else:
             self.statut.setText(message)
-            for w in (self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_description,
+            for w in (self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_description,
                       self.c_traducteur, self.c_licence):
                 w.setEnabled(not self._deja.get(w, False))
             self.dossier_trad.setEnabled(self.c_traducteur.isChecked())

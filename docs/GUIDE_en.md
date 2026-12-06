@@ -739,12 +739,27 @@ To change a word on a cover while keeping the same style.
    then the new text is placed **in the same place and at the same height**, in its colour, as an **editable Text
    layer**.
 
+### Recover the background (Shift+F, AI menu)
+Removes an object or a person and **brings back what was behind it**: the bench, the wall, the pavement, the
+grass… are continued naturally, with their lines and their light. For large areas (a person, a bin, a car), it is
+more realistic than **Erase**.
+- Paint or select the object (a little wide is better), then **AI > Recover the background**.
+- The AI first looks at what is outlined and **names** it (Qwen3.5), then **Qwen-Image-Edit** rebuilds the
+  surroundings (2 proposals).
+- Pixane Photo then puts the result back **exactly in place** (the AI sometimes shifts the image by a few pixels),
+  removes the **shadow** the object left on the ground, lays the photo's **grain** back and changes **nothing
+  outside** the area.
+- Approximate duration: 1 to 2 minutes per proposal (8 GB graphics card).
+- Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
+  the background" box); 32 GB of RAM recommended.
+
 ### Remove people (AI menu)
 The AI (**SAM 3.1**) finds **each person** in the photo. A window shows them: **ticked** people (in red) will be
 erased; **click a person** in the image (or their box) to tick or untick them. At first everyone is ticked except
 the **main subject** (the person clearly larger than the others).
 - **Erase the ticked people**: they are selected (with a small margin for shadows and hair), then **Erase**
-  rebuilds the background behind them (the usual result window).
+  rebuilds the background behind them (the usual result window); **Recover the background** is used instead when
+  it is installed.
 - **Only select**: to complete the selection, for example a person the AI missed (**Object selection** tool,
   Shift + click), before running **AI > Erase**.
 
@@ -1649,6 +1664,7 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 | Shift / Alt (when starting a rectangle or a lasso) | Add / Remove |
 | Alt (held, selection brush) | Remove for one stroke |
 | Shift+E, Shift+R, Shift+A, Shift+U | Erase, Fill, Expand, Upscale |
+| Shift+F | Recover the background |
 | Ctrl+Z, Ctrl+Y | Undo, Redo |
 | Ctrl+A, Ctrl+D, Ctrl+Shift+I | Select all, Deselect, Invert |
 | Ctrl+X, Ctrl+C, Ctrl+V, Del | Cut, Copy, Paste (new layer), Delete selection |
