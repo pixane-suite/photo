@@ -56,6 +56,11 @@ A.B.C : A = 0 tant que Pixane n'est pas fini (1.0.0 = première version finie) ;
 
 ## Idées notées en passant
 
+- **Demandes de Christophe du 06/12/2026 (notées depuis la session Pixane Video, à faire après l'effacement vidéo)** :
+  1. pouvoir **modifier une forme après sa création** (ses points, sa taille, sa couleur…) ;
+  2. **récupérer un fond d'image** (retrouver ce qu'il y avait derrière, pas seulement effacer) : idée de Christophe,
+     utiliser **Nano Banana 2** (modèle d'image de Google, en ligne et payant, clé d'accès Google de l'utilisateur, photo
+     envoyée chez Google) ; à étudier avant (conditions, coût, confidentialité, possibilité en option à côté du moteur local).
 - **Agrandir : défauts restants** (14/11/2026) : légers tourbillons dans les fonds unis, trace faible au raccord. **Fait le 14/11** (à essayer par Christophe) : proposition « Fond prolongé » sans IA pour les fonds unis ou dégradés, et tourbillons de Flux lissés.
 - **Calque de pinceau modifiable** (demandé le 11/11/2026, accord de Christophe le 14/11) : **fait le 14/11** (à essayer par Christophe) : case « Calque modifiable » dans la barre du pinceau de couleur ; le calque garde le tracé des coups ; couleur, taille, opacité, dureté, rotation, forme redessinent tous les traits ; reste modifiable après déplacer, Ctrl+T, pivoter, taille, recadrer, Agrandir, Upscale ; gardé dans les .pixane.
 - Nettoyer les images d'essai dans les dossiers de sortie de ComfyUI (proposé, pas encore fait).
