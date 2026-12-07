@@ -170,7 +170,7 @@ def _pousser_tirer(v: np.ndarray, p: np.ndarray) -> np.ndarray:
 
 
 def ecart_prolonge(org: np.ndarray, res: np.ndarray, objet: np.ndarray, anneau_px: int = 24,
-                   flou: float = 6.0, plafond: float = 30.0) -> np.ndarray:
+                   flou: float = 6.0, plafond: float = 25.0) -> np.ndarray:
     """Écart org - res mesuré dans un anneau autour de l'objet, prolongé dans l'objet (nul loin dehors)."""
     o8 = objet.astype(np.uint8)
     anneau = (cv2.dilate(o8, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * anneau_px + 1,) * 2)) > 0) & ~objet
@@ -179,10 +179,12 @@ def ecart_prolonge(org: np.ndarray, res: np.ndarray, objet: np.ndarray, anneau_p
     # écart mesuré sur des images adoucies (un décalage d'un px dans l'herbe ne compte pas), plafonné, et moins
     # écouté là où il varie beaucoup d'un px à l'autre (matière mal alignée, bord d'un objet)
     d = cv2.GaussianBlur(org, (0, 0), 3) - cv2.GaussianBlur(res, (0, 0), 3)
+    # un reste de l'objet au bord de la zone (écart très fort) ne compte pas : il teinterait le fond refait
+    fort = 1 / (1 + (np.sqrt((d * d).sum(2)) / plafond) ** 4)
     d = np.clip(d, -plafond, plafond)
     m = cv2.GaussianBlur(d, (0, 0), flou)
     var = (cv2.GaussianBlur(d * d, (0, 0), flou) - m * m).sum(2).clip(0)
-    p = anneau.astype(np.float32) / (1 + var / 150)
+    p = anneau.astype(np.float32) * fort / (1 + var / 150)
     pf = cv2.GaussianBlur(p, (0, 0), flou)
     d = cv2.GaussianBlur(d * p[..., None], (0, 0), flou) / np.maximum(pf, 1e-3)[..., None]
     d[~anneau] = 0
