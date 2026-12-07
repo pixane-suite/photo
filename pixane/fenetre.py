@@ -3893,8 +3893,67 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
                 and self._analyser_avant_effacer()):
             plus = self._fond_propre()
+            traces = self._traces_texte()
+            if traces is not None:
+                plus["controler"] = traces
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
+
+    def _traces_texte(self):
+        """Effacer sur du texte (la sélection est surtout faite de mots repérés par PP-OCRv4) : après Flux, Qwen-Image-
+        Edit repeint les traces floues laissées à la place des lettres ; mot par mot, si Qwen a redessiné les lettres,
+        le résultat d'Effacer est gardé (voir fond_auto.finir_texte). None si ce n'est pas du texte ou si Qwen-Image-
+        Edit n'est pas installé."""
+        import io
+        from PIL import Image
+        from . import fond, fond_auto
+        if not (recettes.fond_disponible() and fond_auto.modele_texte_present()):
+            return None
+        doc = self.doc
+        zone = masque(doc.selection) > 127
+        base = doc.base_ia(masque(doc.selection))
+        rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+        H, W = rgb.shape[:2]
+        if zone.shape != (H, W) or not zone.any():
+            return None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            liste = [b for b in fond_auto.mots(rgb) if (b & zone).sum() > 0.3 * b.sum()]
+        except Exception:
+            liste = []
+        finally:
+            QApplication.restoreOverrideCursor()
+        dans_mots = np.zeros((H, W), bool)
+        for b in liste:
+            dans_mots |= b
+        if not liste or (zone & dans_mots).sum() < 0.5 * zone.sum():
+            return None
+        tw, th = fond.taille_envoi(W, H)
+        net = tw < 0.85 * W
+
+        def controler(img: QImage, annuler, progres, libelle: str = ""):
+            if not libelle.startswith("Flux"):           # « LaMa seul » reste tel quel (autre choix)
+                return img, True
+            eff = np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+            if eff.shape[:2] != (H, W):
+                return img, True
+            try:
+                t = io.BytesIO()
+                Image.fromarray(eff).resize((tw, th), Image.LANCZOS).save(t, "PNG", compress_level=1)
+                nom = self.moteur.envoyer_image(t.getvalue())
+                p, sorties = recettes.recuperer_fond(nom, "", (W, H), nb=1, net=net,
+                                                     consigne=recettes.CONSIGNE_TRACES)
+                res = self.moteur.executer(p, sorties, annuler,
+                                           lambda i: progres(dict(i, etape=tr("Traces du texte repeintes"))))
+                q = np.asarray(Image.open(io.BytesIO(res[0][1])).convert("RGB"))
+            except Annule:
+                raise
+            except (ErreurMoteur, OSError, IndexError):
+                return img, True                             # pas pu : le résultat d'Effacer tel quel
+            out = fond_auto.finir_texte(rgb, eff, q, zone, liste)
+            return qimage_rgb(np.ascontiguousarray(out)), True
+        controler.libelle = True
+        return controler
 
     def _fond_propre(self) -> dict:
         """Effacer sur un fond propre (uni, dégradé, grain : voir fond_uni) : une proposition « Fond uni » faite sans
@@ -4388,7 +4447,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         raise ErreurMoteur(tr("Résultat illisible."))
                     img = img.convertToFormat(FORMAT_IMAGE)
                     if controler is not None:
-                        img, bon = controler(img, annuler, progres)
+                        img, bon = (controler(img, annuler, progres, libelle) if getattr(controler, "libelle", False)
+                                    else controler(img, annuler, progres))
                         if not bon:
                             refuses.append((libelle, img))
                             continue

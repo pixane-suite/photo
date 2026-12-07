@@ -546,6 +546,10 @@ Removes what is painted in red and rebuilds the background.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
 - Typical time: about 2 minutes (8 GB graphics card).
+- **Text** (a selected title, name or sign): if **Recover the background** is installed, the AI then **repaints the
+  blurry traces** left where the letters were (Qwen-Image-Edit), so the dress, the curtain, the grid… are continued
+  sharply. Word by word, if the AI redrew the letters, the Erase result is kept. Count about 1 more minute per
+  option; "LaMa only" is still offered as it is.
 - **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
   first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
   letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
@@ -777,7 +781,7 @@ erased; **click a person** in the image (or their box) to tick or untick them. A
 the **main subject** (the person clearly larger than the others).
 - **Erase the ticked people**: they are selected (with a small margin for shadows and hair), then **Erase**
   rebuilds the background behind them (the usual result window); **Recover the background** is used instead when
-  it is installed.
+  it is installed. The people **kept** are not touched at all, even right next to an erased person.
 - **Only select**: to complete the selection, for example a person the AI missed (**Object selection** tool,
   Shift + click), before running **AI > Erase**.
 

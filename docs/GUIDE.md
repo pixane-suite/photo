@@ -565,6 +565,10 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
 - Durée indicative : environ 2 minutes (carte graphique 8 Go).
+- **Texte** (titre, nom, panneau sélectionné) : si **Récupérer le fond** est installé, l'IA **repeint ensuite les
+  traces** floues laissées à la place des lettres (Qwen-Image-Edit), pour que la robe, le rideau, la grille… soient
+  continués nets. Mot par mot, si l'IA redessinait les lettres, le résultat d'Effacer est gardé. Compte environ
+  1 minute de plus par proposition ; « LaMa seul » reste proposé tel quel.
 - **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
   premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
   trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
@@ -803,7 +807,8 @@ rouge) seront effacées ; **cliquez sur une personne** dans l'image (ou sur sa c
 Au départ, tout est coché sauf le **sujet principal** (la personne nettement plus grande que les autres).
 - **Effacer les personnes cochées** : elles sont sélectionnées (avec une petite marge pour les ombres et les
   cheveux), puis **Récupérer le fond** (ou **Effacer** s'il n'est pas installé) reconstruit le fond derrière elles
-  (fenêtre de choix du résultat habituelle).
+  (fenêtre de choix du résultat habituelle). Les personnes **gardées** ne sont pas touchées du tout, même collées
+  à une personne effacée.
 - **Seulement sélectionner** : pour compléter la sélection, par exemple une personne oubliée par l'IA (outil
   **Sélection d'objet**, Maj + clic), avant de lancer **IA > Effacer**.
 

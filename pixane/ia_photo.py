@@ -542,6 +542,9 @@ class ActionsPhotoIA:
         doc = self.doc
         sel = masque(doc.selection).copy()
         zone = fond.zone_elargie(sel)
+        proteger, self._fond_proteger = getattr(self, "_fond_proteger", None), None
+        if proteger is not None and proteger.shape == zone.shape:
+            zone &= ~proteger                               # personnes gardées (Supprimer les personnes) : intactes
         if not zone.any():
             return
         base = doc.base_ia(sel)
@@ -569,6 +572,8 @@ class ActionsPhotoIA:
         def apres(img: QImage) -> QImage:
             res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
             out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c)
+            if proteger is not None and proteger.shape == zone.shape:
+                out[proteger] = rgb[proteger]               # ni ombre ni fondu sur les personnes gardées
             change = np.any(out != rgb, axis=2)
             a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)    # zone transparente remplie, opaque
             return qimage_rgba(np.dstack([out, a]))
@@ -799,6 +804,12 @@ class ActionsPhotoIA:
             self._poser_selection(union(masques, coches, max(3.0, max(w, h) / 250)), titre)
             if d.resultat() == "effacer":     # fond retrouvé par Qwen-Image-Edit s'il est là (bien meilleur)
                 if recettes.fond_disponible() and recettes.description_disponible():
+                    import cv2
+                    gardees = np.zeros(masques[0].shape, np.uint8)
+                    for mm, c in zip(masques, coches):
+                        if not c:
+                            gardees |= mm.astype(np.uint8)
+                    self._fond_proteger = cv2.dilate(gardees, np.ones((5, 5), np.uint8)) > 0 if gardees.any() else None
                     self.ia_recuperer_fond()
                 else:
                     self.ia_effacer()

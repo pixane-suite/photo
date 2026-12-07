@@ -2402,5 +2402,6 @@
  "Enlever aussi le texte (repérage du texte indisponible)": "Also remove the text (text detection unavailable)",
  "Enlever aussi le texte ({n} texte(s) trouvé(s) : titres, noms, panneaux…)": "Also remove the text ({n} text(s) found: titles, names, signs…)",
  "Enlever ce qui gêne (passants, poubelles, voitures, panneaux…)": "Remove distracting elements (passers-by, bins, cars, signs…)",
- "Récupérer le fond sans sélection : repérer le texte (version ONNX de RapidOCR)": "Recover the background without a selection: find the text (ONNX version by RapidOCR)"
+ "Récupérer le fond sans sélection : repérer le texte (version ONNX de RapidOCR)": "Recover the background without a selection: find the text (ONNX version by RapidOCR)",
+ "Traces du texte repeintes": "Repainting the traces of the text"
 }
