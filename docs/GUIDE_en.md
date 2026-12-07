@@ -750,8 +750,26 @@ more realistic than **Erase**.
   removes the **shadow** the object left on the ground, lays the photo's **grain** back and changes **nothing
   outside** the area.
 - Approximate duration: 1 to 2 minutes per proposal (8 GB graphics card).
+
+**Without a selection: one click.** If nothing is selected, the AI looks for **distracting elements** in the whole
+image by itself. A small window offers two boxes:
+- **Remove distracting elements** (passers-by, bins, parked cars, signs, cranes…): ticked. The **main subject**
+  (the large person in the photo) and the people the AI considers important are **kept**; an area is only rebuilt
+  if the AI really recognises an object or a person there (the sea, a façade, a texture are not redrawn for
+  nothing).
+- **Also remove the text**: titles, names, signs written on the image (album covers, posters, screenshots). Ticked
+  when text is found. The letters are cut out exactly, erased, then the AI repaints the traces so that no blurry
+  smudges remain. Unticked, the text is **protected** (nothing touches it).
+- Approximate duration: 2 to 3 minutes for a photo, about 5 minutes with text to remove.
+- When the text **is** the design (decorated letters on a white background, a logo), the result without a
+  selection may stay imperfect: select the text and use **Erase** instead. Small, isolated and widely spaced
+  letters may also not be found.
+- Text detection (PP-OCRv4, 4.7 MB, Apache-2.0 licence) is downloaded automatically the first time (it is shared
+  with Pixane Video).
+
 - Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
-  the background" box); 32 GB of RAM recommended.
+  the background" box); 32 GB of RAM recommended. The mode without a selection also uses **SAM 3.1** and **Flux
+  Fill** (already in the AI engine).
 
 ### Remove people (AI menu)
 The AI (**SAM 3.1**) finds **each person** in the photo. A window shows them: **ticked** people (in red) will be

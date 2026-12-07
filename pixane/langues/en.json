@@ -2396,5 +2396,11 @@
  "Qwen-Image-Edit Lightning 8 étapes": "Qwen-Image-Edit Lightning 8 steps",
  "« Récupérer le fond » : enlever un objet ou une personne et retrouver ce qu'il cachait": "\"Recover the background\": remove an object or a person and bring back what was behind it",
  "environ 26 Go (32 Go de mémoire vive conseillés)": "about 26 GB (32 GB of RAM recommended)",
- "Récupérer le fond (facultatif ; version GGUF d'unsloth, Lightning de lightx2v)": "Recover the background (optional; GGUF version by unsloth, Lightning by lightx2v)"
+ "Récupérer le fond (facultatif ; version GGUF d'unsloth, Lightning de lightx2v)": "Recover the background (optional; GGUF version by unsloth, Lightning by lightx2v)",
+ "Aucune sélection : l'IA cherche elle-même ce qui gêne dans toute l'image. Le sujet principal est gardé. (Pour enlever une chose précise, sélectionne-la d'abord.)": "No selection: the AI looks for distracting elements in the whole image by itself. The main subject is kept. (To remove one specific thing, select it first.)",
+ "Enlever aussi le texte (aucun texte trouvé)": "Also remove the text (no text found)",
+ "Enlever aussi le texte (repérage du texte indisponible)": "Also remove the text (text detection unavailable)",
+ "Enlever aussi le texte ({n} texte(s) trouvé(s) : titres, noms, panneaux…)": "Also remove the text ({n} text(s) found: titles, names, signs…)",
+ "Enlever ce qui gêne (passants, poubelles, voitures, panneaux…)": "Remove distracting elements (passers-by, bins, cars, signs…)",
+ "Récupérer le fond sans sélection : repérer le texte (version ONNX de RapidOCR)": "Recover the background without a selection: find the text (ONNX version by RapidOCR)"
 }

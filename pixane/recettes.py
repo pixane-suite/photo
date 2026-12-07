@@ -55,6 +55,14 @@ _fond: dict = {"modele": None}
 NB_FOND = 2
 CONSIGNE_FOND = ("Remove {objet}. Show the background that was hidden behind, continuing the surroundings "
                  "naturally. Keep everything else exactly the same.")
+# Sans sélection (fond_auto.py) : tout ce qui gêne enlevé ; traces laissées par Effacer sur un texte repeintes
+CONSIGNE_TOUT = ("Remove all distracting elements from this picture: text, titles, names and logos written over the "
+                 "picture, passers-by and people in the background, trash cans, parked cars, signs, poles, wires and "
+                 "litter. Keep the main subject and everything else exactly the same, and show what was hidden behind "
+                 "what you removed.")
+CONSIGNE_TRACES = ("This picture has blurry smudges where some text was erased. Repaint these smudged areas so they "
+                   "look exactly like the rest of the picture (same textures, details, colours and light). Do not "
+                   "write any text or letters. Keep everything else exactly the same.")
 # Nommer ce qu'il faut enlever (entouré en rouge), pour la consigne de Qwen-Image-Edit : Qwen3.5 2B (« Décrire »)
 CONSIGNE_NOMMER = ("In this photo, some things are outlined with a thick red line. Name what is inside the red "
                    "outline, as a short English noun phrase with a few words of context so it can be found in the "
@@ -249,6 +257,25 @@ def personnes(image: str):
          "13": _n("MaskToImage", mask=["12", 0]),
          "14": _n("PreviewImage", images=["13", 0])}
     return p, {"14": tr("Personne")}
+
+
+def objets(image: str, mots: list[str], taille: tuple[int, int]):
+    """Un masque par objet trouvé, pour chaque mot (SAM 3.1) ; sorties libellées « <n° du mot> <n° de l'objet> ».
+    Un masque vide est mis en tête de chaque liste (le moteur plante sinon quand rien n'est trouvé) : à ignorer."""
+    p = {"10": _n("LoadImage", image=image),
+         "11": _n("CheckpointLoaderSimple", ckpt_name=_sam["fichier"] or SAM),
+         "12": _n("SolidMask", value=0.0, width=taille[0], height=taille[1])}
+    sorties = {}
+    for k, mot in enumerate(mots):
+        b = 20 + 10 * k
+        p[str(b)] = _n("CLIPTextEncode", text=f"{mot}:40", clip=["11", 1])
+        p[str(b + 1)] = _n("SAM3_Detect", model=["11", 0], image=["10", 0], conditioning=[str(b), 0],
+                           threshold=0.35 if mot == "person" else 0.5, refine_iterations=2, individual_masks=True)
+        p[str(b + 4)] = _n("BatchMasksNode", **{"masks.mask0": ["12", 0], "masks.mask1": [str(b + 1), 0]})
+        p[str(b + 2)] = _n("MaskToImage", mask=[str(b + 4), 0])
+        p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
+        sorties[str(b + 3)] = str(k)
+    return p, sorties
 
 
 def personnages(image: str):
@@ -723,13 +750,13 @@ def nommer_objet(image: str):
 
 
 def recuperer_fond(image: str, objet: str, taille: tuple[int, int], nb: int = NB_FOND, graine: int | None = None,
-                   net: bool = False):
+                   net: bool = False, consigne: str | None = None):
     """Qwen-Image-Edit-2511 enlève `objet` du morceau envoyé (environ 1 Mpx) et redessine ce qu'il cachait.
     taille : taille du morceau dans la photo (le résultat y est remis) ; net : morceau réduit à l'envoi, le résultat
     est réagrandi par RealESRGAN (plus net qu'un simple agrandissement). Une sortie par proposition."""
     modele = _fond["modele"] or FOND_MODELE
     chargeur = _n("UnetLoaderGGUF", unet_name=modele) if modele.endswith(".gguf") else         _n("UNETLoader", unet_name=modele, weight_dtype="default")
-    consigne = CONSIGNE_FOND.format(objet=objet.strip() or "the object outlined in the picture")
+    consigne = consigne or CONSIGNE_FOND.format(objet=objet.strip() or "the object outlined in the picture")
     p = {"10": _n("LoadImage", image=image),
          "20": chargeur,
          "21": _n("LoraLoaderModelOnly", model=["20", 0], lora_name=FOND_LORA, strength_model=1.0),

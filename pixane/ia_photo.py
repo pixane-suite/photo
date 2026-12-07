@@ -19,6 +19,15 @@ from .langue import tr
 from .moteur import ErreurMoteur
 
 
+def cv2_resize(a: np.ndarray, taille: tuple[int, int], proche: bool = False) -> np.ndarray:
+    """Redimensionne (largeur, hauteur) : réduction douce, agrandissement net, ou au plus proche (masques)."""
+    import cv2
+    if (a.shape[1], a.shape[0]) == tuple(taille):
+        return a
+    inter = cv2.INTER_NEAREST if proche else (cv2.INTER_AREA if taille[0] < a.shape[1] else cv2.INTER_LANCZOS4)
+    return cv2.resize(a, tuple(taille), interpolation=inter)
+
+
 def noms_ciels() -> dict:
     return {"bleu": tr("Ciel bleu avec quelques nuages"), "nuages": tr("Grands nuages"),
             "coucher": tr("Coucher de soleil"), "orage": tr("Ciel d'orage"), "nuit": tr("Nuit étoilée"),
@@ -523,6 +532,10 @@ class ActionsPhotoIA:
         from . import fond
         from .document import masque, qimage_rgba
         titre = tr("Récupérer le fond")
+        if self.doc and self.doc.selection_vide():          # sans sélection : tout ce qui gêne (fond_auto.py)
+            if self._verifier_verrou(titre) and self._fond_present(titre) and self._sam_present(titre):
+                self._fond_sans_selection(titre)
+            return
         if not (self.doc and self._verifier_verrou(titre) and self._verifier_selection()
                 and self._fond_present(titre)):
             return
@@ -562,6 +575,163 @@ class ActionsPhotoIA:
 
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond",
+                     placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+
+    def _choix_fond_auto(self, titre: str, nb_textes: int | None) -> tuple[bool, bool] | None:
+        """Petite fenêtre : enlever ce qui gêne, enlever aussi le texte. nb_textes None : texte pas cherché."""
+        from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox
+        d = QDialog(self)
+        d.setWindowTitle(titre)
+        lay = QVBoxLayout(d)
+        info = QLabel(tr("Aucune sélection : l'IA cherche elle-même ce qui gêne dans toute l'image. Le sujet "
+                         "principal est gardé. (Pour enlever une chose précise, sélectionne-la d'abord.)"))
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        gene = QCheckBox(tr("Enlever ce qui gêne (passants, poubelles, voitures, panneaux…)"))
+        gene.setChecked(True)
+        lay.addWidget(gene)
+        if nb_textes is None:
+            texte = QCheckBox(tr("Enlever aussi le texte (repérage du texte indisponible)"))
+            texte.setEnabled(False)
+        elif nb_textes == 0:
+            texte = QCheckBox(tr("Enlever aussi le texte (aucun texte trouvé)"))
+            texte.setEnabled(False)
+        else:
+            texte = QCheckBox(tr("Enlever aussi le texte ({n} texte(s) trouvé(s) : titres, noms, panneaux…)",
+                                 n=nb_textes))
+            texte.setChecked(True)
+        lay.addWidget(texte)
+        boutons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        boutons.accepted.connect(d.accept)
+        boutons.rejected.connect(d.reject)
+        lay.addWidget(boutons)
+
+        def verifier():
+            boutons.button(QDialogButtonBox.Ok).setEnabled(gene.isChecked() or texte.isChecked())
+        gene.toggled.connect(verifier)
+        texte.toggled.connect(verifier)
+        if not d.exec():
+            return None
+        return gene.isChecked(), texte.isChecked() and texte.isEnabled()
+
+    def _fond_sans_selection(self, titre: str):
+        """IA > Récupérer le fond sans sélection (fond_auto.py) : texte enlevé d'abord (Effacer puis Qwen repeint
+        les traces), puis tout ce qui gêne (Qwen sur toute l'image, zones confirmées par SAM, sujet protégé)."""
+        import io
+        from PySide6.QtWidgets import QApplication
+        from . import fond, fond_auto
+        from .document import qimage_rgba
+        doc = self.doc
+        base = doc.base_ia()
+        rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
+        rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+        H, W = rgb.shape[:2]
+        liste = None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            if not fond_auto.modele_texte_present():
+                fond_auto.telecharger_modele_texte()            # 4,7 Mo, une seule fois
+            liste = fond_auto.mots(rgb)
+        except Exception:                                     # pas d'internet, OpenCV… : sans le texte
+            liste = None
+        finally:
+            QApplication.restoreOverrideCursor()
+        choix = self._choix_fond_auto(titre, None if liste is None else len(liste))
+        if choix is None:
+            return
+        gene, texte = choix
+        liste = liste or []
+
+        def en_png(a: np.ndarray, alpha: np.ndarray | None = None) -> bytes:
+            t = io.BytesIO()
+            if alpha is None:
+                Image.fromarray(np.ascontiguousarray(a), "RGB").save(t, "PNG", compress_level=1)
+            else:
+                Image.fromarray(np.ascontiguousarray(np.dstack([a, alpha])), "RGBA").save(t, "PNG", compress_level=1)
+            return t.getvalue()
+
+        tw, th = fond.taille_envoi(W, H)
+        net = tw < 0.85 * W
+        png = en_png(cv2_resize(rgb, (tw, th)))
+        etat: dict = {}                                       # calculé une seule fois (pas à chaque « Autres »)
+
+        def executer(recette):
+            return self.moteur.executer(recette[0], recette[1], threading.Event())
+
+        def lire(donnees: bytes) -> np.ndarray:
+            return np.asarray(Image.open(io.BytesIO(donnees)).convert("RGB"))
+
+        def enlever_texte():
+            m = fond_auto.lettres(rgb, liste)
+            if not m.any():
+                return rgb, m, rgb
+            nom = self.moteur.envoyer_image(en_png(rgb, np.where(m, 0, 255).astype(np.uint8)))
+            res = executer(recettes.effacer(nom, nb=1))
+            flux = [d for lib, d in res if lib.startswith("Flux")] or [res[0][1]]
+            return fond_auto.melanger(rgb, lire(flux[0]), m), m, None
+
+        def preparer():
+            if "img" in etat:
+                return
+            img, m, eff = rgb, np.zeros((H, W), bool), None
+            if texte:
+                eff, m, _ = enlever_texte()
+                if gene and m.any():                          # traces repeintes une fois, puis ce qui gêne
+                    nom = self.moteur.envoyer_image(en_png(cv2_resize(eff, (tw, th))))
+                    res = executer(recettes.recuperer_fond(nom, "", (W, H), nb=1, net=net,
+                                                           consigne=recettes.CONSIGNE_TRACES))
+                    img = fond_auto.finir_texte(rgb, eff, lire(res[0][1]), m, liste)
+                else:
+                    img = eff
+            etat.update(img=img, eff=eff, lettres=m)
+            if gene:                                          # SAM : objets et personnes de l'image de départ
+                f = min(1.0, 1536 / max(H, W))
+                sw, sh = max(16, int(W * f)), max(16, int(H * f))
+                nom = self.moteur.envoyer_image(en_png(cv2_resize(img, (sw, sh))))
+                trouves = []
+                for lib, d in executer(recettes.objets(nom, fond_auto.OBJETS, (sw, sh))):
+                    parts = lib.split()
+                    if len(parts) < 2 or parts[1] == "1":       # masque vide mis en tête de chaque liste
+                        continue
+                    mm = np.asarray(Image.open(io.BytesIO(d)).convert("L")) > 127
+                    if mm.mean() > 0.0002:
+                        trouves.append((fond_auto.OBJETS[int(parts[0])], cv2_resize(mm.astype(np.uint8), (W, H),
+                                                                                    proche=True) > 0))
+                etat["trouves"] = trouves
+                proteger = np.zeros((H, W), bool)
+                if not texte:
+                    for b in liste:
+                        proteger |= b
+                etat["proteger"] = proteger
+
+        def fabriquer(nom):
+            preparer()
+            if gene:
+                if texte and etat["lettres"].any():
+                    nom = self.moteur.envoyer_image(en_png(cv2_resize(etat["img"], (tw, th))))
+                return recettes.recuperer_fond(nom, "", (W, H), net=net, consigne=recettes.CONSIGNE_TOUT)
+            # texte seul : plusieurs propositions de traces repeintes
+            nom = self.moteur.envoyer_image(en_png(cv2_resize(etat["eff"], (tw, th))))
+            return recettes.recuperer_fond(nom, "", (W, H), net=net, consigne=recettes.CONSIGNE_TRACES)
+
+        def apres(image: QImage) -> QImage:
+            res = np.ascontiguousarray(tableau(image.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+            if res.shape[:2] != (H, W):
+                res = cv2_resize(res, (W, H))
+            if gene:
+                img = etat["img"]
+                zz, _garde = fond_auto.zones(img, res, etat["trouves"], etat["proteger"])
+                out = fond.recoller(img, res, zz, (0, 0, W, H)) if zz.any() else img
+            elif etat["lettres"].any():
+                out = fond_auto.finir_texte(rgb, etat["eff"], res, etat["lettres"], liste)
+            else:
+                out = rgb
+            change = np.any(out != rgb, axis=2)
+            a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)
+            return qimage_rgba(np.dstack([out, a]))
+
+        nouveau = self.a_ia_nouveau_calque.isChecked()
+        self._lancer(titre, False, fabriquer, png=png, apres=apres, duree="fond_auto",
                      placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
 
     # ---------------------------------------------------------- Flux Kontext : coloriser, lumière

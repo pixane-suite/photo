@@ -134,6 +134,7 @@ class Moteur:
         self.noeuds_manquants: list[str] = []
         self._memoire: float | None = None
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
+        self._gros: set[str] = set()      # gros modèles (Flux, Qwen…) chargés par les dernières recettes
 
     # ------------------------------------------------------------------ réseau
     def _requete(self, chemin: str, donnees: bytes | None = None, type_contenu: str = "application/json",
@@ -158,6 +159,7 @@ class Moteur:
     # ------------------------------------------------------------ démarrage
     def demarrer(self, signaler=lambda texte: None) -> None:
         """Bloquant (à appeler dans un fil secondaire)."""
+        self._gros = set()
         for port in (PORT_EXTERNE, PORT_INTERNE):
             url = f"http://127.0.0.1:{port}"
             if self._repond(url):
@@ -247,6 +249,30 @@ class Moteur:
         rep = json.loads(self._requete("/upload/image", corps, type_contenu, delai=120))
         return f"{rep['subfolder']}/{rep['name']}" if rep.get("subfolder") else rep["name"]
 
+    def liberer(self) -> None:
+        """Décharge tous les modèles (mémoire vive et carte graphique)."""
+        try:
+            self._requete("/free", json.dumps({"unload_models": True, "free_memory": True}).encode())
+        except (OSError, ValueError):
+            pass
+        self._gros = set()
+
+    @staticmethod
+    def gros_modeles(prompt: dict) -> set[str]:
+        """Les gros modèles d'une recette : modèles de dessin (unet) et lecteurs de texte (clip), de 4 à 16 Go."""
+        cles = ("unet_name", "clip_name", "clip_name1", "clip_name2")
+        return {str(n["inputs"][k]) for n in prompt.values() if isinstance(n, dict)
+                for k in cles if isinstance(n.get("inputs", {}).get(k), str)}
+
+    def _avant(self, prompt: dict) -> None:
+        """ComfyUI garde en mémoire tous les modèles déjà servis : Flux puis Qwen dépassent 32 Go de mémoire vive.
+        Quand une recette a besoin d'autres gros modèles que ceux chargés, tout est déchargé avant (quelques
+        secondes de chargement de plus, mais plus de PC saturé)."""
+        gros = self.gros_modeles(prompt)
+        if gros and self._gros and not gros <= self._gros:
+            self.liberer()
+        self._gros |= gros
+
     def executer(self, prompt: dict, sorties: dict[str, str], annuler: threading.Event,
                  progres=lambda info: None, nb_morceaux: int = 1) -> list[tuple[str, bytes]]:
         """Lance une recette et renvoie [(libellé, png), ...] dans l'ordre de `sorties`.
@@ -254,6 +280,7 @@ class Moteur:
         `progres` reçoit un dict {secondes, etape, fraction (0..1 ou None), restant (s ou None)}.
         """
         with self._verrou:
+            self._avant(prompt)
             suivi = Suivi(prompt, nb_morceaux)
             ws = self._ouvrir_ws()
             try:

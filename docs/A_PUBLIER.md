@@ -12,8 +12,12 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 - Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).
 - **Récupérer le fond** (Maj+F, menu IA) : enlève un objet ou une personne et retrouve ce qu'il cachait (Qwen-Image-Edit-2511, module facultatif de 26 Go, Apache-2.0) ; remis exactement en place, ombre au sol enlevée, grain de la photo reposé. « Supprimer les personnes » s'en sert quand il est installé.
+- **Récupérer le fond sans sélection** : un clic, et l'IA enlève elle-même ce qui gêne (passants, poubelles, voitures, panneaux…) en gardant le sujet ; case « Enlever aussi le texte » (titres et noms des pochettes, affiches) : lettres découpées exactement, effacées puis traces repeintes. Repérage du texte PP-OCRv4 (4,7 Mo, Apache-2.0) téléchargé à la première utilisation.
 
 ## Corrections
+
+- Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.
+- Récupérer le fond : un reste de l'objet au bord de la zone ne teinte plus le fond refait.
 
 ## À mettre à jour le jour de la publication
 

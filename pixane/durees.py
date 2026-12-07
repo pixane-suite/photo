@@ -13,7 +13,7 @@ import os
 from .langue import tr
 
 # durée par proposition sur une RTX 3060 Ti 8 Go (secondes)
-REFERENCE = {"creer": 30, "kontext": 150, "fond": 80}
+REFERENCE = {"creer": 30, "kontext": 150, "fond": 80, "fond_auto": 80}
 _POIDS = 0.4                     # part de la nouvelle mesure dans la moyenne
 
 
