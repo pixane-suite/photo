@@ -179,6 +179,15 @@ def surveiller():
                 for c in d.findChildren(Curseur):
                     c.s.setValue(40)
                 noter("fluidité : curseurs à 40 %")
+            if nom == "DialogueVisage":                  # rien de coché au départ : deux cases (sourire, cernes /
+                from PySide6.QtWidgets import QCheckBox     # pour le maquillage, les deux premières)
+                cases = d.findChildren(QCheckBox)
+                if cases and not any(c.isChecked() for c in cases):
+                    choix = [0, 4] if outil == "visage" and len(cases) > 4 else [0, 1]
+                    for i in choix:
+                        if i < len(cases):
+                            cases[i].setChecked(True)
+                    noter("cases cochées :", [cases[i].text() for i in choix if i < len(cases)])
             # réglages avec aperçu (portrait, flou…) : le temps de calculer l'aperçu
             QTimer.singleShot(8000 if nom not in ("ChoixPersonnes",) else 1000, d.accept)
             e["dernier"] = time.time()

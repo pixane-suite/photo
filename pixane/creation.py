@@ -691,7 +691,7 @@ def double_exposition(taille: QSize, seconde: QImage, silhouette: np.ndarray | N
 
 # ====================================================================== retouche du visage, maquillage (IA)
 VISAGE = [
-    ("sourire", "Sourire naturel", "make the person smile naturally"),
+    ("sourire", "Sourire naturel", "give the person a gentle, natural smile (subtle, not a wide grin), same face shape"),
     ("yeux", "Yeux bien ouverts", "make the person's eyes naturally open"),
     ("regard", "Regard vers l'objectif", "make the person look straight at the camera"),
     ("peau", "Peau plus lisse", "smooth the skin slightly and remove small blemishes, keep natural skin texture"),
