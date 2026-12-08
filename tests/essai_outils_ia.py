@@ -174,6 +174,11 @@ def surveiller():
             if isinstance(d, ChoixPersonnes) and outil == "personnes" and not any(d.coches()):
                 d._tout(True)                            # seul le sujet principal : on l'efface quand même (l'essai)
                 noter("personnes : tout coché")
+            if outil == "fluidite_visages":          # curseurs à 0 au départ : 40 % chacun, pour voir la déformation
+                from pixane.dialogues_reglage import Curseur
+                for c in d.findChildren(Curseur):
+                    c.s.setValue(40)
+                noter("fluidité : curseurs à 40 %")
             # réglages avec aperçu (portrait, flou…) : le temps de calculer l'aperçu
             QTimer.singleShot(8000 if nom not in ("ChoixPersonnes",) else 1000, d.accept)
             e["dernier"] = time.time()
