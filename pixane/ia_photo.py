@@ -457,7 +457,66 @@ class ActionsPhotoIA:
         douce = np.asarray(Image.fromarray(np.where(ciel, 255, 0).astype(np.uint8)).filter(
             ImageFilter.GaussianBlur(r)), np.float32) / 255
         fin = affiner_ciel(ciel, rgb) if rgb is not None and rgb.shape[:2] == (h, w) else douce
-        return douce, np.maximum(douce, fin)
+        fin = np.maximum(douce, fin)
+        texte = ActionsPhotoIA._texte_sur_ciel(rgb, ciel) if rgb is not None and rgb.shape[:2] == (h, w) else None
+        if texte is not None:
+            # un titre posé sur le ciel (pochette) n'en fait pas partie : il était pris entier, ou à moitié
+            # (« M » de PROMISES), et disparaissait avec Remplacer le ciel (essais du 08/12/2026)
+            texte, trous = texte
+            # l'intérieur des lettres (O, A, R…) couleur du ciel : du ciel (un rond de l'ancien ciel restait dans le O)
+            douce, fin = np.maximum(douce, trous), np.maximum(fin, trous)
+            douce, fin = douce * (1 - texte), fin * (1 - texte)
+        return douce, fin
+
+    @staticmethod
+    def _texte_sur_ciel(rgb: np.ndarray, ciel: np.ndarray):
+        """(lettres, intérieur) des titres qui touchent le ciel, ou None. lettres : 0..1, bord adouci compris, au plus
+        près (un halo d'ancien ciel autour d'elles se verrait avec Remplacer le ciel). intérieur : 0..1, ce qui est
+        dans le cadre des mots, hors des lettres, et de la couleur du ciel voisin (le creux d'un O)."""
+        try:
+            import cv2
+            from . import fond_auto
+            if not fond_auto.modele_texte_present():
+                return None
+            rgb = np.ascontiguousarray(rgb[..., :3])
+            liste = [b for b in fond_auto.mots(rgb) if (b & ciel).any()]
+            if not liste:
+                return None
+            lt = fond_auto.lettres(rgb, liste)
+            H, W = lt.shape
+            e = max(2, round(0.003 * max(H, W)))
+            noyau = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * e + 1,) * 2)
+            zone = cv2.dilate(lt.astype(np.uint8), noyau) > 0
+            c = rgb.astype(np.float32)
+            lettres = np.zeros((H, W), np.float32)
+            trous = np.zeros((H, W), np.float32)
+            for b in liste:
+                # mot par mot : la couleur du ciel juste autour, celle des lettres ; chaque pixel du mot placé entre les
+                # deux (bord adouci compris). Ce qui a la couleur du ciel, creux des lettres compris, en est.
+                x, y, l, h = cv2.boundingRect(b.astype(np.uint8))
+                m = 3 * e
+                x0, y0, x1, y1 = max(0, x - m), max(0, y - m), min(W, x + l + m), min(H, y + h + m)
+                z = zone[y0:y1, x0:x1]
+                autour = ciel[y0:y1, x0:x1] & ~z
+                if z.sum() < 20 or autour.sum() < 20:
+                    lettres[y0:y1, x0:x1] = np.maximum(lettres[y0:y1, x0:x1], z)
+                    continue
+                cc = c[y0:y1, x0:x1]
+                fond = np.median(cc[autour], axis=0)
+                d = np.linalg.norm(cc - fond, axis=2)
+                lettre = np.median(cc[z & (d >= np.percentile(d[z], 70))], axis=0)   # la couleur la plus éloignée du ciel
+                D = float(np.linalg.norm(lettre - fond))
+                if D < 20:                                   # lettres de la couleur du ciel : on ne sait pas les séparer
+                    lettres[y0:y1, x0:x1] = np.maximum(lettres[y0:y1, x0:x1], z)
+                    continue
+                t = ((cc - fond) @ (lettre - fond)) / (D * D)
+                a = np.clip((t - 0.25) / 0.5, 0, 1) * z
+                lettres[y0:y1, x0:x1] = np.maximum(lettres[y0:y1, x0:x1], a)
+                creux = z & (d < max(12.0, 0.25 * D)) & ~ciel[y0:y1, x0:x1]
+                trous[y0:y1, x0:x1] = np.maximum(trous[y0:y1, x0:x1], creux * (1 - a))
+            return lettres, cv2.GaussianBlur(trous, (0, 0), 0.8)
+        except Exception:                                # le repérage ne doit jamais empêcher la sélection
+            return None
 
     def _poser_selection(self, m: np.ndarray, titre: str):
         from .document import _masque_vers_selection

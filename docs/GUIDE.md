@@ -886,6 +886,7 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
   sélection, seulement dedans. Flux Kontext, deux propositions, environ 2 minutes chacune. L'IA ne fournit que la
   **couleur** : la lumière et les détails restent ceux de la photo (aucun visage ni détail changé), et la couleur
   est posée sur toute l'image.
+- **Sélectionner le ciel**, **Remplacer le ciel** : un titre posé sur le ciel (pochette) n'en fait pas partie : il reste net et entier, et le creux de ses lettres (O, A…) prend le nouveau ciel.
 - **IA > Changer la lumière…** : lumière dorée de fin de journée, lumière douce de studio, lumière marquée venant
   de la gauche ou de la droite, contre-jour, nuit éclairée par des lampadaires, néons colorés, temps couvert ; une
   vignette d'exemple pour chacune (double-clic : choisir et lancer). Avec une sélection, seulement dedans. Flux

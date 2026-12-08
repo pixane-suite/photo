@@ -852,6 +852,7 @@ AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
 - **AI > Colorize**: adds natural colours to a black & white photo (without restoring it); with a selection, only
   inside it. Flux Kontext, two proposals, about 2 minutes each. The AI only provides the **colour**: the light and
   the details stay those of the photo (no face or detail changed), and the colour is applied to the whole image.
+- **Select the sky**, **Replace the sky**: a title placed on the sky (cover) is not part of it: it stays sharp and whole, and the inside of its letters (O, A…) gets the new sky.
 - **AI > Change the lighting…**: golden late-day light, soft studio light, strong light from the left or the right,
   backlight, night lit by street lamps, coloured neon lights, overcast; an example thumbnail for each (double-click:
   choose and start). With a selection, only inside it. Flux Kontext redraws the photo with that
