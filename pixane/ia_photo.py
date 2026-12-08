@@ -543,6 +543,9 @@ class ActionsPhotoIA:
         sel = masque(doc.selection).copy()
         zone = fond.zone_elargie(sel)
         proteger, self._fond_proteger = getattr(self, "_fond_proteger", None), None
+        bouche, self._fond_boucher = getattr(self, "_fond_boucher", None), None
+        consigne, self._fond_consigne = getattr(self, "_fond_consigne", None), None
+        ombres_de, self._fond_ombres_de = getattr(self, "_fond_ombres_de", None), None
         if proteger is not None and proteger.shape == zone.shape:
             zone &= ~proteger                               # personnes gardées (Supprimer les personnes) : intactes
         if not zone.any():
@@ -558,10 +561,17 @@ class ActionsPhotoIA:
             Image.fromarray(np.ascontiguousarray(a), "RGB").save(t, "PNG", compress_level=1)
             return t.getvalue()
 
-        png = en_png(fond.morceau(rgb, zone, c))
+        envoi = rgb
+        if bouche is not None and bouche.shape == zone.shape and bouche.any():   # texte coché : lettres bouchées
+            from . import fond_choix
+            envoi = fond_choix.boucher(rgb, bouche & zone)
+        png = en_png(fond.morceau(envoi, zone, c))
         png_entoure = en_png(fond.entoure(rgb, zone, c))
         objet = {}                                         # nommé une seule fois (pas à chaque « Autres »)
-        consigne, self._fond_consigne = getattr(self, "_fond_consigne", None), None
+        if ombres_de is not None and ombres_de.shape == zone.shape:
+            ombres_de = fond.zone_elargie(np.where(ombres_de, 255, 0).astype(np.uint8)) & zone
+        else:
+            ombres_de = None
         if consigne:                                       # éléments cochés (sans sélection) : consigne toute faite
             objet["nom"] = ""
 
@@ -574,7 +584,7 @@ class ActionsPhotoIA:
 
         def apres(img: QImage) -> QImage:
             res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
-            out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c)
+            out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
             if proteger is not None and proteger.shape == zone.shape:
                 out[proteger] = rgb[proteger]               # ni ombre ni fondu sur les personnes gardées
             change = np.any(out != rgb, axis=2)
@@ -684,6 +694,13 @@ class ActionsPhotoIA:
             if not c:
                 gardes |= mm.astype(np.uint8)
         self._fond_proteger = cv2.dilate(gardes, np.ones((5, 5), np.uint8)) > 0 if gardes.any() else None
+        objets = np.zeros(masques[0].shape, bool)              # ombre au sol : personnes et objets, pas le texte
+        for mm, m, c in zip(masques, mots, coches):
+            if c and m != fond_choix.TEXTE:
+                objets |= mm
+        self._fond_ombres_de = objets
+        texte = [k for k, m, c in zip(masques, mots, coches) if c and m == fond_choix.TEXTE]
+        self._fond_boucher = union(texte, [True] * len(texte), max(3.0, max(w, h) / 250)) > 127 if texte else None
         self._fond_consigne = fond_choix.consigne([m for m, c in zip(mots, coches) if c],
                                                   [k for k, c in zip(masques, coches) if c])
         self.ia_recuperer_fond()

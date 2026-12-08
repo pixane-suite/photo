@@ -98,6 +98,7 @@ def lettres(rgb: np.ndarray, liste: list[np.ndarray], proteger: np.ndarray | Non
             out |= m
             continue
         b = (trouve > 0.15).astype(np.uint8)
+        b |= _couleurs_voisines(rgb[y0:y1, x0:x1], b, w * h)
         # le contour clair d'une grande lettre sombre a souvent de petites coupures : refermées avant de chercher
         # les trous (sinon l'intérieur « fuit » vers le fond et reste : « BEAT » de Culture Beat, 07/12/2026 ; 2 % de la
         # hauteur, et des trous jusqu'à 30 % du mot : deux lettres qui se touchent forment un seul trou)
@@ -119,6 +120,38 @@ def lettres(rgb: np.ndarray, liste: list[np.ndarray], proteger: np.ndarray | Non
         out[y0:y1, x0:x1] |= b > 0
     if proteger is not None and proteger.shape == out.shape:
         out &= ~proteger
+    return out
+
+
+def _couleurs_voisines(boite: np.ndarray, b: np.ndarray, aire_mot: int, k: int = 5) -> np.ndarray:
+    """Le reste des lettres, d'une autre couleur que ce que la Sélection de texte a pris : lettres noires à ombre
+    blanche sur fond rouge (« CULTURE CLUB ») dont seule l'ombre est prise ; un « C » est ouvert, son noir n'est pas
+    un trou à remplir. Couleurs de la boîte regroupées (k-moyennes en Lab) ; un morceau d'une couleur peu présente au
+    bord de la boîte (pas le fond), qui touche les lettres trouvées sans toucher le bord (pas un bout du décor
+    au-dessus ou au-dessous du mot) est ajouté. Une couleur du fond (le
+    noir d'un mur, sous des lettres noires) n'est jamais prise : le remplissage des trous s'en charge."""
+    h, w = b.shape
+    if h < 8 or w < 8 or not b.any():
+        return np.zeros_like(b)
+    f = min(1.0, (60000 / (h * w)) ** 0.5)
+    petit = cv2.resize(boite, (max(4, int(w * f)), max(4, int(h * f))), interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(petit, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
+    _, etiq, _ = cv2.kmeans(lab, k, None, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0), 2,
+                            cv2.KMEANS_PP_CENTERS)
+    etiq = cv2.resize(etiq.reshape(petit.shape[:2]).astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+    bord = np.concatenate([etiq[:3].ravel(), etiq[-3:].ravel(), etiq[:, :3].ravel(), etiq[:, -3:].ravel()])
+    touche = cv2.dilate(b, np.ones((7, 7), np.uint8)) > 0
+    out = np.zeros_like(b)
+    for c in range(k):
+        if (bord == c).mean() > 0.3:                     # couleur du fond
+            continue
+        nb, lab_c, st, _ = cv2.connectedComponentsWithStats((etiq == c).astype(np.uint8), connectivity=8)
+        for i in range(1, nb):
+            l, t, ww, hh, aire = st[i]
+            if aire < 0.3 * aire_mot and l > 0 and t > 0 and l + ww < w and t + hh < h:   # pas un bout du décor
+                zone = lab_c == i
+                if (zone & touche).any():
+                    out[zone] = 1
     return out
 
 

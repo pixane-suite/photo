@@ -20,7 +20,8 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.
 - Supprimer les personnes : les personnes gardées ne sont plus touchées (ni ombre ni fondu), même collées à une personne effacée.
 - Effacer sur du texte : plus de voile rose ni de liseré à la place des lettres ; sélection un peu élargie pour prendre le bord adouci des lettres.
-- Lettres sombres à contour clair (grands titres) : l'intérieur des lettres est pris en entier, même quand le contour est coupé par endroits.
+- Lettres sombres à contour clair ou à ombre claire (grands titres) : les lettres sont prises en entier, même quand le contour est coupé par endroits ou que la lettre est ouverte (C).
+- Récupérer le fond : l'ombre au sol n'est plus cherchée autour du texte (un fond coloré derrière un titre était effacé).
 - Récupérer le fond : un reste de l'objet au bord de la zone ne teinte plus le fond refait.
 
 ## À mettre à jour le jour de la publication

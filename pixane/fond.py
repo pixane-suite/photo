@@ -194,9 +194,11 @@ def ecart_prolonge(org: np.ndarray, res: np.ndarray, objet: np.ndarray, anneau_p
 
 
 def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int = 12,
-             avec_ombres: bool = True) -> np.ndarray:
+             avec_ombres: bool = True, ombres_de: np.ndarray | None = None) -> np.ndarray:
     """rgb : photo (h, w, 3) uint8 ; res : résultat de Qwen pour le morceau c (à la taille du morceau) ; zone : bool
-    (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu."""
+    (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu.
+    ombres_de : seulement l'ombre de cette partie de la zone (les personnes et objets, pas le texte : un texte n'a
+    pas d'ombre au sol, et le disque rouge derrière un titre, éclairci par Qwen, était pris pour son ombre)."""
     x, y, w, h = c
     if res.shape[:2] != (h, w):
         res = cv2.resize(res, (w, h), interpolation=cv2.INTER_LANCZOS4)
@@ -206,8 +208,10 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     res = res.astype(np.float32)
     org = org8.astype(np.float32)
     mm = objet.astype(np.float32)
+    if ombres_de is not None:
+        avec_ombres = bool(ombres_de[y:y + h, x:x + w].any())
     if avec_ombres:
-        mm = np.maximum(mm, ombres(org, res, objet))
+        mm = np.maximum(mm, ombres(org, res, objet if ombres_de is None else ombres_de[y:y + h, x:x + w] & objet))
     # couleurs et lumière : l'écart mesuré tout autour de la zone (lissé de quelques px, pour ne pas reporter la
     # matière) est prolongé dedans, à toutes les échelles (voir ecart_prolonge) : pas de marche de lumière au bord
     res = res + ecart_prolonge(org, res, mm > 0.5)

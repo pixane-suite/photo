@@ -3,7 +3,7 @@
    (texte, personne, objets ; erreurs de SAM écartées), consigne de Qwen, finition d'Effacer sur du texte.
 2. Avec le vrai moteur (si une photo est donnée) : la vraie fenêtre, aucune sélection, fenêtre de choix acceptée
    (tout coché : garder seulement le fond), propositions capturées, la première posée.
-Usage : essai_fond_auto.py dossier_sortie [photo]"""
+Usage : essai_fond_auto.py dossier_sortie [photo [texte]]   (texte : seulement le texte coché)"""
 import os
 import sys
 import time
@@ -146,9 +146,14 @@ milieu = np.zeros((H, W), bool); milieu[100:500, 400:500] = True
 gauche = np.zeros((H, W), bool); gauche[100:500, 20:120] = True
 c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
 c2 = fond_choix.consigne(["car", "person", "car"], [milieu, gauche, milieu])
-verifier(c1.startswith("Remove the person in the middle of the picture. Remove all the text written over the picture.")
-         and c2.startswith("Remove the person on the left of the picture. Remove all the cars."),
-         "consigne de Qwen : une phrase par chose cochée, personne placée")
+verifier(c1.startswith("Remove the person in the middle of the picture. Some areas are blurry smudges")
+         and c2.startswith("Remove the person on the left of the picture. Remove the car in the middle of the picture. Show")
+         and "Show" not in fond_choix.consigne(["text"], [milieu]) and "smudges" not in c2,
+         "consigne de Qwen : une phrase par personne ou objet, placé ; taches à repeindre pour le texte")
+bz = np.zeros((H, W), bool); bz[150:210, 100:700] = True
+bo = fond_choix.boucher(titre, bz)
+verifier(np.array_equal(bo[~bz], titre[~bz]) and np.abs(bo[bz].astype(int) - img[bz].astype(int)).mean() < 30,
+         "texte coché bouché avec les couleurs voisines avant l'envoi (le reste intact)")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
@@ -193,6 +198,12 @@ if len(sys.argv) >= 3:
                 app.processEvents()
                 d.grab().save(str(sortie / "fenetre_choix.png"))
                 print("éléments proposés :", [d.liste.item(i).text() for i in range(d.liste.count())], flush=True)
+                if len(sys.argv) >= 4 and sys.argv[3] == "texte":   # seulement le texte coché
+                    from PySide6.QtCore import Qt
+                    for i in range(d.liste.count()):
+                        it = d.liste.item(i)
+                        it.setCheckState(Qt.Checked if it.text().startswith(fond_choix.nom_affiche("text"))
+                                         else Qt.Unchecked)
                 QTimer.singleShot(300, d.accept)
             if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
                     and not etat["choix"]:

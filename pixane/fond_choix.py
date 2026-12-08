@@ -68,25 +68,45 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
 
 
 def _place(m: np.ndarray) -> str:
-    """Où est l'élément : « on the left of », « in the middle of », « on the right of »."""
-    xs = np.nonzero(m.any(axis=0))[0]
-    c = (xs.min() + xs.max()) / 2 / m.shape[1] if len(xs) else 0.5
-    return "on the left of" if c < 0.35 else "on the right of" if c > 0.65 else "in the middle of"
+    """Où est l'élément dans l'image : « at the top left of », « on the right of », « in the middle of »…"""
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return "in the middle of"
+    cx, cy = (xs.min() + xs.max()) / 2 / m.shape[1], (ys.min() + ys.max()) / 2 / m.shape[0]
+    v = "top" if cy < 0.33 else "bottom" if cy > 0.66 else ""
+    h = "left" if cx < 0.33 else "right" if cx > 0.66 else ""
+    if v:
+        return f"at the {v} {h} of".replace("  ", " ")
+    return f"on the {h} of" if h else "in the middle of"
 
 
 def consigne(mots: list[str], masques: list[np.ndarray]) -> str:
-    """Consigne de Qwen-Image-Edit pour ce qui est coché. Une phrase par chose, chaque personne placée dans l'image :
-    « enlève la personne, l'échafaudage et le texte » en une phrase, Qwen gardait le texte ; tout en une phrase sans
-    place, il gardait la personne (essais Culture Beat du 08/12/2026)."""
+    """Consigne de Qwen-Image-Edit pour ce qui est coché : une phrase par personne ou objet, placé dans l'image (tout
+    en une phrase, Qwen gardait la personne). Le texte, lui, est bouché avant l'envoi (voir boucher) : Qwen repeint
+    seulement les taches. Lui demander d'enlever le texte ne marchait pas toujours : il gardait le titre d'une pochette
+    (pris pour un logo) ou effaçait aussi le disque rouge derrière (essais du 08/12/2026)."""
     phrases = []
     for mot, m in zip(mots, masques):
         if mot == "person":
             phrases.append(f"Remove the person {_place(m)} the picture.")
-    autres = [m for m in mots if m not in ("person", TEXTE)]
-    for mot in dict.fromkeys(autres):
-        n = autres.count(mot)
-        phrases.append(f"Remove the {mot}." if n == 1 else f"Remove all the {mot}s.")
+    for mot, m in zip(mots, masques):
+        if mot not in ("person", TEXTE):
+            phrases.append(f"Remove the {mot} {_place(m)} the picture.")
+    phrases = list(dict.fromkeys(phrases))
     if TEXTE in mots:
-        phrases.append("Remove all the text written over the picture.")
-    return " ".join(phrases + ["Show only the empty background where they were: the surroundings continue "
-                               "naturally. Keep everything else exactly the same."])
+        phrases.append("Some areas are blurry smudges where text was erased: repaint them so they look exactly like "
+                       "the rest of the picture (same textures, details, colours and light), without any letters.")
+    if any(m != TEXTE for m in mots):
+        phrases.append("Show the empty background where the removed things were: the surroundings continue "
+                       "naturally.")
+    return " ".join(phrases + ["Keep everything else exactly the same."])
+
+
+def boucher(rgb: np.ndarray, zone: np.ndarray) -> np.ndarray:
+    """Lettres bouchées avec les couleurs qui les entourent (membrane, fond._pousser_tirer), avant l'envoi à Qwen :
+    il ne peut plus garder un texte qu'il ne voit plus ; il repeint seulement la matière."""
+    from . import fond
+    if not zone.any():
+        return rgb
+    v = fond._pousser_tirer(rgb.astype(np.float32), (~zone).astype(np.float32))
+    return np.where(zone[..., None], np.clip(v + 0.5, 0, 255), rgb).astype(np.uint8)
