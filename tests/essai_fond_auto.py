@@ -164,9 +164,12 @@ verifier([m for m, _ in els] == ["subject"] and [m for m, _ in els2] == ["car"]
 verifier(not fond_choix.coche_au_depart("table") and fond_choix.coche_au_depart("car")
          and len(fond_choix.OBJETS) == len(set(fond_choix.OBJETS)) >= 60,
          f"dictionnaire de {len(fond_choix.OBJETS)} mots ; meubles non cochés au départ")
-ombre = np.zeros((H, W), bool); ombre[560:600, 430:800] = True
+ombre = np.zeros((H, W), bool); ombre[560:600, 430:770] = True
+colline = np.zeros((H, W), bool); colline[550:600, 779:W] = True        # ombre d'une colline : un coin de la voiture
 poss, omb = [], []
-els = fond_choix.elements(img, [("truck", voiture), ("boat", voiture), ("shadow", ombre)], [], None, poss, omb)
+els = fond_choix.elements(img, [("truck", voiture), ("boat", voiture), ("shadow", ombre), ("shadow", colline)],
+                          [], None, poss, omb)
+verifier(not els[0][1][colline & ~voiture & ~ombre].any(), "ombre qui touche juste un coin de l'objet : pas la sienne")
 verifier(len(els) == 1 and els[0][1][ombre].all() and poss == [["truck", "boat"]]
          and omb[0] is not None and omb[0][ombre & ~voiture].all() and not omb[0][voiture].any()
          and "shadows were erased" in fond_choix.consigne(["car"], [voiture], True)

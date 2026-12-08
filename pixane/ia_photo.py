@@ -731,6 +731,8 @@ class ActionsPhotoIA:
         for mm, c in zip(masques, coches):                     # un morceau d'un objet coché (le phare d'une voiture
             if not c and (mm & enleves).sum() <= 0.5 * mm.sum():   # pris pour une lampe, défaut 7) : pas protégé
                 gardes |= mm.astype(np.uint8)
+        gardes[enleves] = 0                                    # ce qui est coché l'emporte (la route prise pour un
+                                                               # « tapis » protégeait l'ombre de la voiture)
         for mm, m, c in zip(masques, mots, coches):          # texte coché posé sur une personne gardée : enlevé
             if c and m == fond_choix.TEXTE:                     # quand même (« VOL. 01 » sur un passant, défaut 3)
                 gardes[mm] = 0

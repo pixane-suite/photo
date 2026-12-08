@@ -212,9 +212,13 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     for o in attaches:
         if o.sum() > 0.3 * H * W:
             continue
-        bord = cv2.dilate(o.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        e = max(3, int(0.004 * max(H, W))) | 1
+        tour = (cv2.dilate(o.astype(np.uint8), np.ones((e, e), np.uint8)) > 0) & ~o
         for i, (mot, m) in enumerate(objets):
-            if (bord & m).any() and o.sum() <= 3 * m.sum() and (o & ~m).sum() > 0.3 * o.sum():
+            # l'ombre doit border l'objet sur une bonne part de son tour : l'ombre d'une colline qui touche juste un
+            # coin de la voiture n'est pas la sienne
+            if ((tour & m).sum() > 0.1 * tour.sum() and o.sum() <= 3 * m.sum()
+                    and (o & ~m).sum() > 0.3 * o.sum()):
                 objets[i] = (mot, m | o)
                 ajouts[i] = (o & ~m) if ajouts[i] is None else ajouts[i] | (o & ~m)
                 break
