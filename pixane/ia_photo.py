@@ -160,11 +160,33 @@ def _appliquer_traits(quantite: np.ndarray, traits: list) -> np.ndarray:
     return np.maximum(quantite * (1 - net), flou)
 
 
-def flou_profondeur(rgba: np.ndarray, prof: np.ndarray, p: dict, sujet: np.ndarray | None = None) -> np.ndarray:
+def lettres_nettes(rgb: np.ndarray) -> np.ndarray | None:
+    """Les lettres des textes posés sur l'image (0..1, bord compris), à garder telles quelles, ou None."""
+    try:
+        import cv2
+        from . import fond_auto
+        if not fond_auto.modele_texte_present():
+            return None
+        rgb = np.ascontiguousarray(rgb[..., :3])
+        liste = fond_auto.mots(rgb)
+        if not liste:
+            return None
+        lt = fond_auto.lettres(rgb, liste)
+        if not lt.any() or lt.mean() > 0.35:
+            return None
+        e = max(2, round(0.002 * max(lt.shape)))
+        m = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * e + 1,) * 2))
+        return cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, e / 2))
+    except Exception:                                   # le repérage ne doit jamais empêcher l'outil
+        return None
+
+
+def flou_profondeur(rgba: np.ndarray, prof: np.ndarray, p: dict, sujet: np.ndarray | None = None,
+                    garder: np.ndarray | None = None) -> np.ndarray:
     """rgba (h, w, 4) ; prof (h, w) 0..1 (proche = 1). p : x, y (point net), flou (rayon max, px), zone (0..100 :
     profondeur gardée nette autour du point), arriere (seulement ce qui est plus loin que le point), sujet (garder
     net tout le sujet : masque `sujet` 0..1, 1 = sujet, donné par le détourage), traits (pinceau « garder net » /
-    « rendre flou », voir _appliquer_traits)."""
+    « rendre flou », voir _appliquer_traits). garder : 0..1, toujours net (les titres posés sur l'image)."""
     h, w = rgba.shape[:2]
     prof = _a_la_taille(prof, w, h)
     x = int(min(w - 1, max(0, p.get("x", w // 2))))
@@ -180,6 +202,8 @@ def flou_profondeur(rgba: np.ndarray, prof: np.ndarray, p: dict, sujet: np.ndarr
         # la carte de profondeur se trompe parfois sur une partie du sujet (veste grise devant un mur gris) :
         # le détourage la rattrape
         quantite = quantite * (1 - _a_la_taille(sujet, w, h))
+    if garder is not None:
+        quantite = quantite * (1 - _a_la_taille(garder, w, h))
     rmax = float(p.get("flou", 20))
     if rmax <= 0.3 or not quantite.any():
         return rgba.copy()
@@ -1195,7 +1219,10 @@ class ActionsPhotoIA:
 
             def calcul(a, p):
                 self.reglages.setValue("profondeur_flou", p.get("flou", 20))
-                return flou_profondeur(a, prof, p, sujet)
+                return flou_profondeur(a, prof, p, sujet, texte)
+            # titres et textes posés sur la photo (pochette) : gardés nets, ils ne sont pas dans le décor (essais du
+            # 08/12/2026 : « HAVANA » devenait illisible)
+            texte = lettres_nettes(rgba[..., :3])
             self._dialogue_pixels(titre, panneau, neutres, calcul)
         self._carte_ia(tr("Calcul de la profondeur"), lambda nom: recettes.profondeur(nom, sujet=avec_sujet), suite,
                        toutes=True)

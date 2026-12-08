@@ -900,7 +900,7 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
   nette** la profondeur gardée nette autour du point. **Garder net tout le sujet** (cochée au départ) : le
   détourage rattrape ce que la carte met à tort au loin, par exemple une veste grise devant un mur gris. **Ne pas
   flouter ce qui est plus proche que le point net** : utile seulement quand vous cliquez sur quelque chose au loin
-  (sinon rien n'est devant, la case ne change rien). **Si l'IA se trompe** : choisissez *Pinceau : garder net* ou *Pinceau : rendre flou* et peignez sur la carte
+  (sinon rien n'est devant, la case ne change rien). Les **titres posés sur la photo** (pochette) restent nets. **Si l'IA se trompe** : choisissez *Pinceau : garder net* ou *Pinceau : rendre flou* et peignez sur la carte
   (vert = net, rouge = flou ; *Taille du pinceau* ; *Effacer les coups de pinceau*). Aperçu en direct sur la photo ; s'applique au calque choisi (dans la sélection s'il y en a une). Modèle
   **Depth Anything 3 Small** (137 Mo, Apache-2.0), facultatif : case *Flou selon la profondeur* à l'installation de
   Pixane Photo, ou dans **IA > Installer le moteur IA…**.

@@ -27,6 +27,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
   - Sélectionner / Remplacer le ciel : un titre posé sur le ciel n'est plus pris (entier ou à moitié) ; le creux de ses lettres prend le nouveau ciel.
   - Supprimer les personnes : une consigne par personne envoyée à l'IA (un groupe de 4 restait en place et le décor changeait derrière lui).
   - Retouche portrait : peau plus naturelle au réglage de départ (pores et grain gardés, plus d'effet cireux).
+  - Flou selon la profondeur : les titres posés sur la photo restent nets (ils étaient floutés avec le décor).
   - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
   - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.
