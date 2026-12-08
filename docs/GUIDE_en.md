@@ -1465,8 +1465,9 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
 ### Faces, background, clothes, framing, document, puppet
 - **AI > Restore blurry faces (AI)…**: the AI finds each face, straightens it and makes it sharp again with
   **GFPGAN** (old photo, blurry or too small photo), then puts it back with blended edges. *Strength* slider: 100% =
-  the redone face, less = blended with the photo (more natural; GFPGAN may slightly change the eye colour). GFPGAN
-  v1.4 model (349 MB, Apache-2.0), *Restore blurry faces* box when installing the AI engine.
+  the redone face, less = blended with the photo (more natural; GFPGAN may slightly change the eye colour). Only
+  faces **seen from the front** (both eyes visible) are redone: a profile is left as it is (GFPGAN invented a beard
+  and eyes there). GFPGAN v1.4 model (349 MB, Apache-2.0), *Restore blurry faces* box when installing the AI engine.
 - **AI > Face liquify (AI)…**: *Bigger eyes*, *Slimmer face*, *Slimmer nose*, *Smile*, *Wider mouth* sliders (left of
   the middle: the opposite), with a live preview, for all faces in the photo.
 - **AI > Change clothes (AI)…**: T-shirt, shirt, suit and tie, leather jacket, sweater, evening dress, sportswear or

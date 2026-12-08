@@ -767,6 +767,14 @@ class RetouchePlusMixin:
 
         def avec_reperes(rgb, reps):
             import cv2
+            # GFPGAN ne sait refaire que les visages de face, posés comme ses photos d'apprentissage : un profil (un
+            # seul œil vu) donnait une barbe pailletée et des yeux inventés (essais du 08/12/2026). Laissé tel quel.
+            reps = [v for v in reps if len(v["yeux"]) == 2]
+            if not reps:
+                QMessageBox.information(self, titre, tr(
+                    "Aucun visage de face dans cette image : la restauration ne sait refaire que les visages vus de "
+                    "face (les deux yeux visibles). Un visage de profil est laissé tel quel."))
+                return
             matrices = [matrice_alignement(v) for v in reps]
             pngs = []
             for M in matrices:
