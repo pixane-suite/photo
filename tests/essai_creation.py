@@ -119,7 +119,7 @@ verifier((pl.width(), pl.height()) == (creation.mm(150), creation.mm(100)) and n
 
 # ---------------------------------------------------------------- consignes visage
 c = creation.consigne_visage(["sourire", "peau"], creation.VISAGE)
-verifier(c.startswith("Make the person smile") and "Keep the same person" in c, "consigne visage : " + c[:60])
+verifier(c.startswith("Give the person a gentle, natural smile") and "Keep the same person" in c, "consigne visage : " + c[:60])
 c = creation.consigne_visage(["levres"], creation.MAQUILLAGE, "plum")
 verifier("plum lipstick" in c, "consigne maquillage avec couleur : " + c[:40])
 verifier(creation.consigne_visage([], creation.VISAGE) == "", "rien coché : pas de consigne")
