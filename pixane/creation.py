@@ -1129,6 +1129,13 @@ def garder_teint(original: np.ndarray, resultat: np.ndarray) -> np.ndarray:
     plus_vif = np.linalg.norm(r[..., 1:], axis=2) - np.linalg.norm(o[..., 1:], axis=2)
     fard = (np.clip((nouveau - 15) / 10, 0, 1) * np.clip((plus_vif - 5) / 8, 0, 1)).astype(np.float32)
     fard = cv2.GaussianBlur(fard, (0, 0), 1.2)
+    if np.percentile(np.linalg.norm(o[..., 1:], axis=2), 80) < 4:          # (un titre en couleur permis)
+        # photo en noir et blanc : le résultat aussi (l'IA colorisait la peau et les cheveux) ; le maquillage reste
+        # visible par sa valeur (lèvres plus foncées)
+        r[..., 1:] = o[..., 1:]
+        gris = cv2.cvtColor(resultat, cv2.COLOR_RGB2GRAY)                  # le rouge à lèvres en gris : plus foncé
+        lg = cv2.cvtColor(cv2.cvtColor(gris, cv2.COLOR_GRAY2RGB).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)[..., 0]
+        r[..., 0] = r[..., 0] * (1 - fard) + lg * fard
     poids = (1 - fard).astype(np.float32)
     s = max(4.0, max(original.shape[:2]) / 80)
 

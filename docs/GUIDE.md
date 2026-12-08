@@ -1525,7 +1525,7 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
   *Peau plus lisse*, *Sans cernes*, *Plus jeune*, *Plus âgé*, *Dents plus blanches*. **IA > Maquillage (IA)…** :
   *Maquillage naturel*, *Rouge à lèvres*, *Fard à paupières* (avec une couleur), *Eye-liner et mascara*, *Blush*,
   *Maquillage de soirée*. La personne, la pose, le fond et le **teint de la peau** restent les mêmes (seules les
-  couleurs du maquillage sont posées) ; avec une sélection, seule cette zone
+  couleurs du maquillage sont posées ; une photo en noir et blanc le reste) ; avec une sélection, seule cette zone
   change. Même moteur que *Modifier avec une consigne* (Flux Kontext, environ 1 minute par proposition).
 
 ### Visages, fond, vêtements, cadrage, document, marionnette
