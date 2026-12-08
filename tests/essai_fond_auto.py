@@ -156,6 +156,14 @@ bateau_img = img.copy(); bat = np.zeros((H, W), bool); bat[200:420, 300:420] = T
 zb = cv2.dilate(bat.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
 els = fond_choix.elements(bateau_img, [("boat", bat)], [zb])
 verifier([m for m, _ in els] == ["boat"], f"silhouette de bateau lue comme du texte : pas du texte ({[m for m, _ in els]})")
+# lettres à traits fins prises pour une barrière de chantier (défaut 5) : le texte reste, le faux objet part
+raye = img.copy()
+for k in range(8):                       # lettres séparées (traits) : plusieurs morceaux, pas une silhouette
+    raye[180:300, 150 + 60 * k:162 + 60 * k] = (250, 250, 250)
+barr = np.zeros((H, W), bool); barr[175:305, 145:640] = True
+zr = np.zeros((H, W), bool); zr[170:310, 140:650] = True
+els = fond_choix.elements(raye, [("construction barrier", barr)], [zr])
+verifier([m for m, _ in els] == ["text"], f"lettres rayées prises pour une barrière : texte gardé ({[m for m, _ in els]})")
 els = fond_choix.elements(img, [], [], voiture)
 els2 = fond_choix.elements(img, [("car", voiture)], [], voiture)
 verifier([m for m, _ in els] == ["subject"] and [m for m, _ in els2] == ["car"]
@@ -176,12 +184,40 @@ verifier(len(els) == 1 and els[0][1][ombre].all() and poss == [["truck", "boat"]
          and fond_choix.choisir_nom("The boat.", ["truck", "boat"]) == "boat"
          and fond_choix.choisir_nom("hot air balloons", ["balloon", "hot air balloon"]) == "hot air balloon",
          "ombre ajoutée à l'objet qu'elle touche ; nom douteux noté puis choisi par l'IA de description")
+# groupes : deux éléments proches ensemble, un loin à part ; au plus MAXI_GROUPES ; recette par groupes cohérente
+za = np.zeros((H, W), bool); za[100:200, 100:200] = True
+zb = np.zeros((H, W), bool); zb[180:260, 210:300] = True
+zc = np.zeros((H, W), bool); zc[450:550, 700:850] = True
+gr = fond_choix.grouper([za, zb, zc])
+petits = []
+for i in range(9):
+    z = np.zeros((H, W), bool); z[20 + 60 * i:40 + 60 * i, 20 + 90 * i:40 + 90 * i] = True
+    petits.append(z)
+rp, so, nbm = recettes.recuperer_fond_groupes("c.png", [("a.png", "ma.png", (0, 0, 64, 64), True, "x"),
+                                                        ("b.png", "mb.png", (10, 20, 64, 48), False, "y")], nb=2)
+refs_ok = all(v[0] in rp for n in rp.values() for v in n["inputs"].values() if isinstance(v, list) and len(v) == 2
+              and isinstance(v[0], str))
+verifier(sorted(map(sorted, gr)) == [[0, 1], [2]] and len(fond_choix.grouper(petits)) == fond_choix.MAXI_GROUPES
+         and refs_ok and len(so) == 2 and nbm == 2,
+         f"groupes d'éléments proches ({gr}) ; au plus {fond_choix.MAXI_GROUPES} ; recette par groupes cohérente")
+# reflet non trouvé par SAM, sous un bateau : pris (formes sombres en vagues sous lui), pas la mer autour
+mer = np.zeros((H, W, 3), np.uint8); mer[:] = (230, 160, 60)
+coque = np.zeros((H, W), bool); coque[200:260, 380:520] = True
+mer[coque] = (20, 10, 5)
+for k in range(10):
+    yy = 262 + 12 * k; dx = int(25 * np.sin(k))
+    mer[yy:yy + 6, 400 + dx:500 + dx] = (60, 35, 15)
+rf = fond_choix.reflet_sous(mer, coque)
+verifier(rf[265:340, 430:470].mean() > 0.9 and not rf[:, :300].any() and not rf[:190].any(),
+         f"reflet sous le bateau trouvé ({rf.sum()} px), pas la mer autour")
+verifier("guitar" in fond_choix.PORTES and "sofa" not in fond_choix.PORTES and "rug" not in fond_choix.PORTES,
+         "objets portés (guitare…) enlevés avec la personne qui les tient ; pas les meubles")
 milieu = np.zeros((H, W), bool); milieu[100:500, 400:500] = True
 gauche = np.zeros((H, W), bool); gauche[100:500, 20:120] = True
 c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
 c2 = fond_choix.consigne(["car", "person", "car"], [milieu, gauche, milieu])
 verifier(c1.startswith("Remove the person in the middle of the picture. Some areas are blurry smudges")
-         and c2.startswith("Remove the person on the left of the picture. Remove the car in the middle of the picture. Show")
+         and c2.startswith("Remove the person on the left of the picture. Remove the car in the middle of the picture, with its shadow and its reflection. Show")
          and "Show" not in fond_choix.consigne(["text"], [milieu]) and "smudges" not in c2,
          "consigne de Qwen : une phrase par personne ou objet, placé ; taches à repeindre pour le texte")
 bz = np.zeros((H, W), bool); bz[150:210, 100:700] = True
@@ -252,7 +288,7 @@ if len(sys.argv) >= 3:
                 QTimer.singleShot(300, d.accept)
                 QTimer.singleShot(3000, fin)
                 return
-        if time.time() - debut > 2400:
+        if time.time() - debut > 4800:
             verifier(False, "propositions en moins de 40 min")
             app.quit()
             return

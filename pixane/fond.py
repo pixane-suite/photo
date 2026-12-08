@@ -114,6 +114,36 @@ def ombres(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 1
     return cv2.dilate(garde, np.ones((9, 9), np.uint8)).astype(np.float32)
 
 
+def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 8.0) -> np.ndarray:
+    """Ombre douce juste autour de l'objet, que Qwen a enlevée avec lui : là où il a éclairci la photo plus que tout
+    autour (son changement de lumière général est retiré), près de l'objet (un cinquième de sa taille), relié à lui,
+    sans toucher le bord du morceau (sinon : une coupure droite dans la mer, défaut 8). Sans elle, l'ombre d'une
+    personne allongée revenait en cerne sombre autour du sol refait (défaut 6). -> float32 0/1."""
+    if not objet.any():
+        return np.zeros(objet.shape, np.float32)
+    L = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
+    d = cv2.GaussianBlur(L(res) - L(org), (0, 0), 3)
+    ys, xs = np.nonzero(objet)
+    taille = max(xs.max() - xs.min(), ys.max() - ys.min(), 1)
+    loin = max(6, int(0.2 * taille))
+    dist = cv2.distanceTransform((~objet).astype(np.uint8), cv2.DIST_L2, 5)
+    anneau = (dist > loin) & (dist <= 2 * loin)
+    if anneau.sum() < 50:
+        return np.zeros(objet.shape, np.float32)
+    d = d - np.median(d[anneau])
+    cand = ((d > seuil) & (dist <= loin)) | objet
+    _nb, etiq = cv2.connectedComponents(cand.astype(np.uint8), connectivity=8)
+    garde = np.isin(etiq, np.setdiff1d(np.unique(etiq[objet]), [0])) & ~objet
+    bord = np.zeros_like(garde)
+    bord[[0, -1], :] = True
+    bord[:, [0, -1]] = True
+    nb, et2 = cv2.connectedComponents(garde.astype(np.uint8), connectivity=8)
+    touche = np.setdiff1d(np.unique(et2[bord & garde]), [0])
+    garde &= ~np.isin(et2, touche)
+    garde = cv2.morphologyEx(garde.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    return cv2.dilate(garde, np.ones((5, 5), np.uint8)).astype(np.float32)
+
+
 def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, sig: float = 1.0,
           bloc: int = 16) -> np.ndarray:
     """Le grain fin de la photo (au-dessus d'un flou de `sig`) pris par blocs autour de la zone, dans des parties
@@ -149,6 +179,48 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
             poids[yy:yy + bloc, xx:xx + bloc] += fen ** 2
     nouveau = nouveau / np.sqrt(np.maximum(poids, 1e-6))
     return np.where(zone[..., None], res - hp(res) + nouveau, res)
+
+
+def _taches_claires(img: np.ndarray, ou: np.ndarray, contraste: float = 10.0):
+    """Petites taches claires (flocons, poussières) : masque, nombre pour 10 000 px de `ou`, taille médiane."""
+    L = cv2.cvtColor(np.clip(img, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
+    th = cv2.morphologyEx(L, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
+    m = ((th > contraste) & ou).astype(np.uint8)
+    n, etiq, st, _ = cv2.connectedComponentsWithStats(m)
+    a = st[1:, cv2.CC_STAT_AREA]
+    bons = np.nonzero((a >= 2) & (a <= 150))[0] + 1
+    return np.isin(etiq, bons), len(bons) / max(int(ou.sum()), 1) * 1e4, float(np.median(a[bons - 1])) if len(bons) else 0.0
+
+
+def grain_adapte(org: np.ndarray, res: np.ndarray, zone: np.ndarray) -> np.ndarray:
+    """Grain de la photo reposé dans la zone. Quand Qwen a dessiné de plus grosses taches claires que celles de la
+    photo autour (la neige fine refaite en gros tirets, défaut 2), le grain est reposé à plus grande échelle dans les
+    parties unies (ciel, mur) : ses tirets y sont remplacés par la neige de la photo. Sinon (et sur les contours),
+    seulement le grain le plus fin, pour garder ses détails (les fentes d'un plancher, défaut 6)."""
+    g1 = grain(org, res, zone, sig=1.0)
+    anneau = (cv2.dilate(zone.astype(np.uint8), np.ones((61, 61), np.uint8)) > 0) &         ~(cv2.dilate(zone.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0)
+    if zone.sum() < 2000 or anneau.sum() < 2000:
+        return g1
+    _t, nb, taille = _taches_claires(res, zone)
+    _t, nb_o, taille_o = _taches_claires(org, anneau)
+    # … ou quand la texture de Qwen est plus grossière que le grain de la photo : des « vers » de 4 à 6 px dans un
+    # grain fin d'un pixel (défaut 5). Mesure : part du détail moyen (entre flous 1 et 3) face au détail fin
+    gris = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    def grossier(i, ou):
+        g = gris(i)
+        b1, b3 = cv2.GaussianBlur(g, (0, 0), 1), cv2.GaussianBlur(g, (0, 0), 3)
+        return float(np.abs(b1 - b3)[ou].mean()) / max(float(np.abs(g - b1)[ou].mean()), 0.5)
+    taches = nb >= 15 and nb_o >= 15 and taille >= 1.4 * max(taille_o, 1.0)
+    if not taches and grossier(res, zone) < 1.6 * grossier(org, anneau):
+        return g1
+    L = cv2.GaussianBlur(cv2.cvtColor(np.clip(res, 0, 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32),
+                         (0, 0), 4)
+    pente = np.hypot(cv2.Sobel(L, cv2.CV_32F, 1, 0), cv2.Sobel(L, cv2.CV_32F, 0, 1))
+    w = np.clip(1 - (pente - 2) / 6, 0, 1)[..., None]
+    if not taches:                                      # vers de Qwen : grain repris plus large, jusque sur leurs
+        w = np.clip(1 - (pente - 5) / 8, 0, 1)[..., None]   # bords (leur pente compte peu)
+        return w * grain(org, res, zone, sig=5.0, bloc=32) + (1 - w) * g1
+    return w * grain(org, res, zone, sig=3.0) + (1 - w) * g1
 
 
 def _pousser_tirer(v: np.ndarray, p: np.ndarray) -> np.ndarray:
@@ -193,31 +265,136 @@ def ecart_prolonge(org: np.ndarray, res: np.ndarray, objet: np.ndarray, anneau_p
     return _pousser_tirer(d.astype(np.float32), p)
 
 
+def raccord_local(org: np.ndarray, res: np.ndarray, objet: np.ndarray) -> np.ndarray:
+    """Recalage local du résultat sur la photo, par flux optique (DIS) mesuré tout autour de la zone et prolongé
+    dedans : Qwen décale un peu les lignes (vagues de la mer, planches) et le bord de la zone faisait une coupure
+    (défaut 8). Décalage limité à 2 % de la taille du morceau."""
+    H, W = objet.shape
+    if H < 32 or W < 32 or not objet.any():
+        return res
+    large = max(15, int(0.03 * max(H, W))) | 1
+    anneau = (cv2.dilate(objet.astype(np.uint8), np.ones((large, large), np.uint8)) > 0) & ~objet
+    if anneau.sum() < 200:
+        return res
+    gris = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2GRAY)
+    try:
+        dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+        f = dis.calc(gris(org), gris(res), None)
+    except cv2.error:
+        return res
+    maxi = 0.02 * max(H, W)
+    f = np.clip(f, -maxi, maxi)
+    gx, gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+    # confiance : le décalage n'est écouté que là où il rapproche vraiment le résultat de la photo, et où la photo a
+    # du relief (dans une partie unie ou un cadre blanc, le flux est du bruit : planches tordues, défaut 6)
+    go, gr = gris(org).astype(np.float32), gris(res).astype(np.float32)
+    avant = cv2.GaussianBlur(np.abs(gr - go), (0, 0), 4)
+    apres = cv2.GaussianBlur(np.abs(cv2.remap(gr, gx + f[..., 0], gy + f[..., 1], cv2.INTER_LINEAR,
+                                              borderMode=cv2.BORDER_REFLECT) - go), (0, 0), 4)
+    gain = np.clip((avant - apres) / (avant + 2), 0, 1)
+    relief = np.clip(cv2.GaussianBlur(np.hypot(cv2.Sobel(go, cv2.CV_32F, 1, 0), cv2.Sobel(go, cv2.CV_32F, 0, 1)),
+                                      (0, 0), 4) / 20, 0, 1)
+    p = (anneau * gain * relief).astype(np.float32)
+    if p.sum() < 50:
+        return res
+    fl = _pousser_tirer((f * p[..., None]).astype(np.float32), p)
+    return cv2.remap(res.astype(np.float32), gx + fl[..., 0], gy + fl[..., 1], cv2.INTER_LINEAR,
+                     borderMode=cv2.BORDER_REFLECT)
+
+
+def nettete_accordee(org: np.ndarray, res: np.ndarray, zone: np.ndarray, sig: float = 1.5) -> np.ndarray:
+    """Le fond refait aussi net que la photo autour : Qwen rend un fond plus doux, surtout sur une petite image
+    (500 px, défaut 6, « manque de netteté »). Le piqué de la photo est mesuré tout autour de la zone et prolongé
+    dedans (chaque endroit est comparé à ce qui l'entoure de près : la route à la route, pas aux buissons, défaut 7) ;
+    le détail fin est renforcé là où le fond refait est nettement plus doux, au plus 2 fois."""
+    if not zone.any():
+        return res
+    gris = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    detail = lambda g: cv2.GaussianBlur(np.abs(g - cv2.GaussianBlur(g, (0, 0), sig)), (0, 0), 6)
+    e = max(9, int(0.03 * max(zone.shape))) | 1
+    anneau = (cv2.dilate(zone.astype(np.uint8), np.ones((e, e), np.uint8)) > 0) & ~zone
+    if anneau.sum() < 200:
+        return res
+    p = anneau.astype(np.float32)
+    vise = _pousser_tirer((detail(gris(org)) * p)[..., None].astype(np.float32), p)[..., 0]
+    d_res = detail(gris(res))
+    k = np.clip(vise / np.maximum(d_res, 0.3), 1.0, 2.0)
+    k = np.where(k < 1 / 0.75, 1.0, k) - 1          # seulement là où c'est nettement plus doux
+    k = cv2.GaussianBlur(k.astype(np.float32), (0, 0), 8)[..., None] * zone[..., None]
+    if not k.any():
+        return res
+    return res + k * (res - cv2.GaussianBlur(res, (0, 0), sig))
+
+
+def bordure_unie(rgb: np.ndarray, maxi: float = 0.05) -> np.ndarray:
+    """Cadre uni autour de la photo (pochette au liseré blanc) : rangées et colonnes du bord, d'une seule couleur, au
+    plus `maxi` de la taille. Remis tel quel après le recollage (il se salissait de traits gris, défaut 6)."""
+    H, W = rgb.shape[:2]
+    out = np.zeros((H, W), bool)
+    f = rgb.astype(np.float32)
+
+    def unie(ligne, ref):
+        return ligne.std(axis=0).max() < 4 and np.abs(ligne.mean(axis=0) - ref).max() < 8
+
+    for cote in range(4):
+        n = int(maxi * (H if cote < 2 else W))
+        lignes = [f[i] if cote == 0 else f[H - 1 - i] if cote == 1 else f[:, i] if cote == 2 else f[:, W - 1 - i]
+                  for i in range(n)]
+        if not lignes:
+            continue
+        ref = lignes[0].mean(axis=0)
+        k = 0
+        while k < n and unie(lignes[k], ref):
+            k += 1
+        if k:
+            if cote == 0:
+                out[:k] = True
+            elif cote == 1:
+                out[H - k:] = True
+            elif cote == 2:
+                out[:, :k] = True
+            else:
+                out[:, W - k:] = True
+    return out
+
+
 def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int = 12,
-             avec_ombres: bool = True, ombres_de: np.ndarray | None = None) -> np.ndarray:
+             avec_ombres: bool = True, ombres_de: np.ndarray | None = None, proches: bool = False) -> np.ndarray:
     """rgb : photo (h, w, 3) uint8 ; res : résultat de Qwen pour le morceau c (à la taille du morceau) ; zone : bool
     (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu.
     ombres_de : seulement l'ombre de cette partie de la zone (les personnes et objets, pas le texte : un texte n'a
     pas d'ombre au sol, et le disque rouge derrière un titre, éclairci par Qwen, était pris pour son ombre)."""
     x, y, w, h = c
+    # bord fondu à la taille de la photo : 12 px sur 2 560 px laissaient une coupure nette là où Qwen avait
+    # décalé les vagues (défaut 8)
+    fondu = max(fondu, int(0.012 * max(rgb.shape[:2])))
     if res.shape[:2] != (h, w):
         res = cv2.resize(res, (w, h), interpolation=cv2.INTER_LANCZOS4)
     org8 = rgb[y:y + h, x:x + w]
     objet = zone[y:y + h, x:x + w]
     res, _cc = caler(org8, res, objet)
-    res = res.astype(np.float32)
+    res = raccord_local(org8, res, objet).astype(np.float32)
     org = org8.astype(np.float32)
     mm = objet.astype(np.float32)
     if ombres_de is not None:
         avec_ombres = bool(ombres_de[y:y + h, x:x + w].any())
-    if avec_ombres:
+    if proches:                                # par groupe : seulement l'ombre douce collée à l'objet
+        mm = np.maximum(mm, ombres_proches(org, res, objet))
+    elif avec_ombres:
         mm = np.maximum(mm, ombres(org, res, objet if ombres_de is None else ombres_de[y:y + h, x:x + w] & objet))
     # couleurs et lumière : l'écart mesuré tout autour de la zone (lissé de quelques px, pour ne pas reporter la
     # matière) est prolongé dedans, à toutes les échelles (voir ecart_prolonge) : pas de marche de lumière au bord
     res = res + ecart_prolonge(org, res, mm > 0.5)
     large = cv2.dilate((mm > 0.5).astype(np.uint8), np.ones((fondu, fondu), np.uint8)) > 0
-    res = grain(org, res, large)
-    a = cv2.GaussianBlur(cv2.dilate(mm, np.ones((fondu, fondu), np.uint8)), (0, 0), fondu / 2)[..., None]
+    res = grain_adapte(org, res, large)               # le vrai grain d'abord (jugé sur le rendu de Qwen), puis le
+    res = nettete_accordee(org, res, mm > 0.5)        # piqué là où il en manque encore
+    # fondu tout entier hors de la zone : plein dès son bord (avant, 3 % de la photo restaient un peu dedans, et le
+    # bord blanc d'une voiture enlevée dessinait un fin trait clair, défaut 7) ; il s'étend sur 2 fois `fondu` dehors,
+    # dans le masque refait par Qwen (élargi d'autant)
+    a = cv2.GaussianBlur(cv2.dilate(mm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * fondu + 1, 2 * fondu + 1))),
+                         (0, 0), fondu / 3)[..., None]
     out = rgb.copy()
     out[y:y + h, x:x + w] = np.clip(org * (1 - a) + res * a + 0.5, 0, 255).astype(np.uint8)
+    cadre_photo = bordure_unie(rgb)
+    out[cadre_photo] = rgb[cadre_photo]
     return out

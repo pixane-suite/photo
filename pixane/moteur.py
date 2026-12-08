@@ -317,7 +317,12 @@ class Moteur:
                         ws.close()
                     except Exception:
                         pass
-            entree = self._json(f"/history/{pid}").get(pid)
+            entree = None
+            for _ in range(20):          # la fin arrive parfois par le websocket avant que l'historique soit écrit
+                entree = self._json(f"/history/{pid}").get(pid)
+                if entree is not None:
+                    break
+                time.sleep(0.5)
             if entree is None:
                 raise ErreurMoteur(tr("Le calcul s'est arrêté sans résultat."))
             statut = entree.get("status", {})
@@ -392,6 +397,10 @@ class Suivi:
     def __init__(self, prompt: dict, nb_morceaux: int = 1):
         self.classes = {k: v["class_type"] for k, v in prompt.items()}
         self.lourd = next((k for k, c in self.classes.items() if c in LOURDS), None)
+        # plusieurs calculs lourds (une passe par proposition, par groupe : Récupérer le fond) : la barre les compte
+        # tous, sinon elle restait à 97 % après le premier
+        self.lourds = [k for k, c in self.classes.items() if c in LOURDS]
+        self.faits: set = set()
         self.nb_morceaux = max(1, nb_morceaux)
         self.debut = time.time()
         self.etape = tr("En attente du moteur")
@@ -404,7 +413,14 @@ class Suivi:
         self.debut_calcul = None
 
     def noeud(self, n):
-        if self.lourd is not None and self.noeud_actuel == self.lourd and n != self.lourd:
+        if len(self.lourds) > 1:
+            if self.noeud_actuel in self.lourds and n != self.noeud_actuel:
+                self.faits.add(self.noeud_actuel)
+                self.fraction_lourd = len(self.faits) / len(self.lourds)
+                self.lourd_fini = len(self.faits) >= len(self.lourds)
+            if n in self.lourds:
+                self.lourd = n
+        elif self.lourd is not None and self.noeud_actuel == self.lourd and n != self.lourd:
             self.lourd_fini = True
         self.noeud_actuel = n
         self.etape = tr(ETAPES.get(self.classes.get(n, ""), "Calcul"))
@@ -419,6 +435,11 @@ class Suivi:
         if self.lourd is not None and self.noeud_actuel == self.lourd:
             if self.debut_calcul is None:
                 self.debut_calcul = time.time()
+            if len(self.lourds) > 1:
+                self.fraction_lourd = min(1.0, (len(self.faits) + valeur / maximum) / len(self.lourds))
+                self.etape = tr(ETAPES.get(self.classes.get(self.lourd, ""), "Calcul"))
+                self.detail = tr("passe {n} sur {total}", n=len(self.faits) + 1, total=len(self.lourds))
+                return
             if valeur < self._derniere_valeur:
                 self.morceau = min(self.morceau + 1, self.nb_morceaux - 1)
             self._derniere_valeur = valeur

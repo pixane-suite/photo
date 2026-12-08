@@ -11,14 +11,18 @@ sélection (Qwen-Image-Edit, consigne nommant ce qui est coché) ; ce qui n'est 
 from __future__ import annotations
 
 import cv2
+import os
+
 import numpy as np
 
 from .langue import tr
 
 # ce que SAM 3.1 cherche : (mot anglais pour SAM et pour la consigne de Qwen, seuil, genre). SAM rend souvent la chose
 # principale de l'image quel que soit le mot (« boat » ou « animal » sur une voiture, 08/12/2026) : l'ordre compte, le
-# premier mot qui trouve un objet lui donne son nom (les doublons sont écartés). Genres : « gene » = ce qui gêne,
-# coché au départ ; « decor » = meubles et objets d'une pièce, proposés NON cochés (une table, une lampe font partie
+# premier mot qui trouve un objet lui donne son nom (les doublons sont écartés). Genres : « gene » = ce qui gêne
+# (personnes, véhicules, animaux, chantier), coché au départ ; « objet » = le reste (poteaux, lampadaires, valises,
+# sapin…), proposé NON coché : SAM en invente quand on lui demande 120 mots (une montgolfière, un cadeau, une échelle
+# dans un salon, défaut 6), et un lampadaire fait souvent partie du décor ; « decor » = meubles et objets d'une pièce, proposés NON cochés (une table, une lampe font partie
 # du fond) ; « texte » = objets qui ne sont souvent qu'un titre (un titre pris pour un panneau) : écartés s'ils sont
 # surtout faits de texte ; « attache » = ombre et reflet, jamais proposés seuls : ajoutés à l'objet qu'ils touchent (l'ombre
 # d'une voiture restait sur la route, défaut 7). Animaux : seuil haut (les clous d'un mur capitonné pris pour des oiseaux, Culture Beat).
@@ -27,27 +31,27 @@ LISTE = [
     ("car", 0.6, "gene"), ("van", 0.6, "gene"), ("truck", 0.6, "gene"), ("bus", 0.6, "gene"),
     ("motorcycle", 0.6, "gene"), ("bicycle", 0.6, "gene"), ("scooter", 0.6, "gene"), ("tractor", 0.6, "gene"),
     ("boat", 0.6, "gene"), ("airplane", 0.6, "gene"), ("helicopter", 0.6, "gene"), ("drone", 0.6, "gene"),
-    ("train", 0.6, "gene"), ("tram", 0.6, "gene"), ("hot air balloon", 0.6, "gene"), ("trailer", 0.6, "gene"),
-    ("camper van", 0.6, "gene"), ("forklift", 0.6, "gene"), ("excavator", 0.6, "gene"), ("skateboard", 0.6, "gene"),
-    ("jet ski", 0.6, "gene"), ("kayak", 0.6, "gene"), ("surfboard", 0.6, "gene"), ("buoy", 0.6, "gene"),
-    ("lifebuoy", 0.6, "gene"),
+    ("train", 0.6, "gene"), ("tram", 0.6, "gene"), ("hot air balloon", 0.6, "objet"), ("trailer", 0.6, "gene"),
+    ("camper van", 0.6, "gene"), ("forklift", 0.6, "gene"), ("excavator", 0.6, "gene"), ("skateboard", 0.6, "objet"),
+    ("jet ski", 0.6, "gene"), ("kayak", 0.6, "gene"), ("surfboard", 0.6, "objet"), ("buoy", 0.6, "objet"),
+    ("lifebuoy", 0.6, "objet"),
     ("dog", 0.75, "gene"), ("cat", 0.75, "gene"), ("horse", 0.75, "gene"), ("cow", 0.75, "gene"),
     ("sheep", 0.75, "gene"), ("swan", 0.75, "gene"), ("duck", 0.75, "gene"), ("goose", 0.75, "gene"),
     ("deer", 0.75, "gene"), ("rabbit", 0.75, "gene"), ("squirrel", 0.75, "gene"), ("bird", 0.8, "gene"),
     ("trash can", 0.6, "gene"), ("traffic cone", 0.6, "gene"), ("construction barrier", 0.6, "gene"),
-    ("scaffolding", 0.6, "gene"), ("crane", 0.6, "gene"), ("ladder", 0.6, "gene"), ("pole", 0.6, "gene"),
-    ("street light", 0.6, "gene"), ("traffic light", 0.6, "gene"), ("power line", 0.6, "gene"),
-    ("umbrella", 0.6, "gene"), ("shopping cart", 0.6, "gene"), ("stroller", 0.6, "gene"),
-    ("wheelchair", 0.6, "gene"), ("suitcase", 0.6, "gene"), ("backpack", 0.6, "gene"), ("handbag", 0.6, "gene"),
-    ("kite", 0.6, "gene"), ("balloon", 0.6, "gene"), ("tent", 0.6, "gene"), ("christmas tree", 0.6, "gene"),
-    ("christmas decoration", 0.6, "gene"), ("gift box", 0.6, "gene"), ("fire hydrant", 0.6, "gene"),
-    ("mailbox", 0.6, "gene"), ("parking meter", 0.6, "gene"), ("bicycle rack", 0.6, "gene"),
-    ("garbage bag", 0.6, "gene"), ("cardboard box", 0.6, "gene"), ("barrel", 0.6, "gene"), ("pallet", 0.6, "gene"),
-    ("wheelbarrow", 0.6, "gene"), ("bucket", 0.6, "gene"), ("garden hose", 0.6, "gene"),
-    ("lawn mower", 0.6, "gene"), ("satellite dish", 0.6, "gene"), ("antenna", 0.6, "gene"),
-    ("air conditioner", 0.6, "gene"), ("security camera", 0.6, "gene"), ("deck chair", 0.6, "gene"),
-    ("beach towel", 0.6, "gene"), ("shopping bag", 0.6, "gene"), ("selfie stick", 0.6, "gene"),
-    ("tripod", 0.6, "gene"), ("microphone", 0.6, "gene"),
+    ("scaffolding", 0.6, "gene"), ("crane", 0.6, "gene"), ("ladder", 0.6, "objet"), ("pole", 0.6, "objet"),
+    ("street light", 0.6, "objet"), ("traffic light", 0.6, "objet"), ("power line", 0.6, "objet"),
+    ("umbrella", 0.6, "objet"), ("shopping cart", 0.6, "gene"), ("stroller", 0.6, "gene"),
+    ("wheelchair", 0.6, "objet"), ("suitcase", 0.6, "objet"), ("backpack", 0.6, "objet"), ("handbag", 0.6, "objet"),
+    ("kite", 0.6, "objet"), ("balloon", 0.6, "objet"), ("tent", 0.6, "objet"), ("christmas tree", 0.6, "objet"),
+    ("christmas decoration", 0.6, "objet"), ("gift box", 0.6, "objet"), ("fire hydrant", 0.6, "objet"),
+    ("mailbox", 0.6, "objet"), ("parking meter", 0.6, "objet"), ("bicycle rack", 0.6, "objet"),
+    ("garbage bag", 0.6, "gene"), ("cardboard box", 0.6, "objet"), ("barrel", 0.6, "objet"), ("pallet", 0.6, "objet"),
+    ("wheelbarrow", 0.6, "objet"), ("bucket", 0.6, "objet"), ("garden hose", 0.6, "objet"),
+    ("lawn mower", 0.6, "objet"), ("satellite dish", 0.6, "objet"), ("antenna", 0.6, "objet"),
+    ("air conditioner", 0.6, "objet"), ("security camera", 0.6, "objet"), ("deck chair", 0.6, "objet"),
+    ("beach towel", 0.6, "objet"), ("shopping bag", 0.6, "objet"), ("selfie stick", 0.6, "gene"),
+    ("tripod", 0.6, "gene"), ("microphone", 0.6, "objet"),
     ("sign", 0.6, "texte"), ("flag", 0.6, "texte"), ("logo", 0.6, "texte"), ("watermark", 0.6, "texte"),
     ("sticker", 0.6, "texte"), ("graffiti", 0.6, "texte"), ("poster", 0.6, "texte"),
     ("billboard", 0.6, "texte"), ("license plate", 0.6, "texte"),
@@ -141,9 +145,20 @@ def nom_affiche(mot: str) -> str:
             "flower pot": tr("Pot de fleurs")}.get(mot, mot)
 
 
+# ce qu'une personne tient ou porte : enlevé avec elle quand il la touche (sinon il flottait seul, défaut 6) ; les
+# meubles, la télévision, les plantes, le tapis restent
+# objets plats posés ou accrochés : gardés tels quels à côté de ce qu'on enlève (le coin d'une affiche redessiné en
+# canapé, défaut 6). Pas les coussins ni les bouteilles : protégés, ils découpaient la zone refaite
+PLATS = {"poster", "picture frame", "painting", "mirror", "clock", "television", "sign"}
+
+PORTES = {"guitar", "phone", "bottle", "glass", "cup", "book", "toy", "ball", "computer", "suitcase", "backpack",
+          "handbag", "umbrella", "selfie stick", "tripod", "microphone", "shopping bag", "skateboard", "surfboard"}
+
+
 def coche_au_depart(mot: str) -> bool:
-    """Coché quand la fenêtre s'ouvre : tout sauf les objets du décor d'une pièce."""
-    return GENRE.get(mot) != "decor"
+    """Coché quand la fenêtre s'ouvre : le texte, le sujet principal et ce qui gêne vraiment (personnes, véhicules,
+    animaux, chantier), plus un filigrane ; le reste est proposé non coché."""
+    return mot in (TEXTE, SUJET, "watermark") or GENRE.get(mot) == "gene"
 
 
 def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[np.ndarray],
@@ -176,11 +191,27 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         sujet |= m
     sujet = cv2.dilate(sujet.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     textes: list[np.ndarray] = []
+    noyaux: list[np.ndarray] = []           # les mêmes avant élargissement
     texte = np.zeros((H, W), bool)
     for b in mots:
         lt = fond_auto.lettres(rgb, [b], sujet)
+        if (b & sujet).any():               # mot posé sur une personne (« VOL. 01 » sur un passant, défaut 3) : les
+            lt |= fond_auto.lettres(rgb, [b]) & b     # lettres prises aussi sur elle, dans le cadre du mot seulement
+        noyau = lt                              # les lettres seules (la lueur d'une silhouette au soleil couchant
+        lt = lt | halo(rgb, lt)                 # couvrait tout le bateau, défaut 8)
+        if lt.any():                            # bord : le bouchage prenait ses couleurs dans le liseré sombre du
+            ys = np.nonzero(lt.any(axis=1))[0]  # logo et redessinait un cadre (défaut 6) ; petits trous fermés
+            n = max(3, int(0.08 * (ys.max() - ys.min() + 1)))
+            kk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
+            lt = cv2.dilate(cv2.morphologyEx(lt.astype(np.uint8), cv2.MORPH_CLOSE, kk), kk) > 0
         if lt.mean() > 0.0002:
-            textes.append(lt)
+            double = next((i for i, t in enumerate(textes) if (t & lt).sum() > 0.5 * min(t.sum(), lt.sum())), None)
+            if double is not None:              # même mot repéré deux fois (« Paper Walls », défaut 2) : réunis
+                textes[double] = textes[double] | lt
+                noyaux[double] = noyaux[double] | noyau
+            else:
+                textes.append(lt)
+                noyaux.append(noyau)
             texte |= lt
     rang = {m: i for i, m in enumerate(OBJETS)}
     gardes: list[np.ndarray] = []
@@ -222,19 +253,50 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
                 objets[i] = (mot, m | o)
                 ajouts[i] = (o & ~m) if ajouts[i] is None else ajouts[i] | (o & ~m)
                 break
-    # texte lu sur un véhicule, un animal, un bateau… (sa silhouette) : pas du texte
-    concrets = np.zeros((H, W), bool)
-    for mot, m in objets:
-        if mot != "person" and GENRE.get(mot, "gene") == "gene":
-            concrets |= m
-    textes = [lt for lt in textes if (lt & concrets).sum() <= 0.5 * lt.sum()]
+    # reflet ou ombre que SAM n'a pas vu, sous un véhicule, un bateau, un animal (pas une personne : un canapé ou
+    # des meubles sous elle seraient pris)
+    for i, (mot, m) in enumerate(objets):
+        if mot != "person" and GENRE.get(mot, "gene") == "gene" and ajouts[i] is None:
+            r = reflet_sous(rgb, m)
+            if r.any() and r.sum() <= 3 * m.sum():   # dans la zone, mais pas bouché : une grande tache lisse
+                objets[i] = (mot, m | r)             # dans la mer était recopiée telle quelle par Qwen (défaut 8) ;
+                                                     # la consigne lui demande d'enlever l'ombre et le reflet
+    # texte lu sur un véhicule, un animal, un bateau… (sa silhouette) : pas du texte ; mais un « objet » fait surtout
+    # de lettres (lettres rayées prises pour une barrière de chantier, défaut 5) est un faux objet : c'est lui qui part
+    lettres_seules = np.zeros((H, W), bool)
+    for nl in noyaux:
+        lettres_seules |= nl
+    if lettres_seules.any():
+        e = max(3, int(0.01 * max(H, W))) | 1
+        autour_l = cv2.dilate(lettres_seules.astype(np.uint8), np.ones((e, e), np.uint8)) > 0
+        # … des traits de lettres avec du fond entre eux ; une silhouette pleine lue comme des lettres (bateau à
+        # contre-jour) reste l'objet
+        def morceaux(m):                            # lettres séparées dans l'objet (une silhouette : 1 ou 2)
+            n, _l, st, _c = cv2.connectedComponentsWithStats((m & lettres_seules).astype(np.uint8))
+            return int((st[1:, cv2.CC_STAT_AREA] >= max(20, 0.005 * m.sum())).sum())
+        faux = [i for i, (mot, m) in enumerate(objets)
+                if mot != "person" and (m & autour_l).sum() > 0.35 * m.sum()
+                and (m & lettres_seules).sum() > 0.2 * m.sum() and morceaux(m) >= 4]
+        if os.environ.get("PIXANE_TRACE_FOND"):
+            print("objets sur les lettres :", [(mot, round(float((m & autour_l).sum() / max(1, m.sum())), 2),
+                                                round(float((m & lettres_seules).sum() / max(1, m.sum())), 2),
+                                                morceaux(m)) for mot, m in objets], flush=True)
+        for i in reversed(faux):
+            del objets[i], noms[i], ajouts[i], gardes[i]
+    # le texte n'est écarté que si ses « lettres » remplissent l'objet (la silhouette elle-même) ; un texte écrit sur
+    # un objet ou par-dessus reste du texte
+    concrets = [m for mot, m in objets if mot != "person" and GENRE.get(mot, "gene") == "gene"]
+    textes = [lt for lt, nl in zip(textes, noyaux)
+              if not any((nl & m).sum() > 0.5 * nl.sum() and (nl & m).sum() > 0.5 * m.sum() for m in concrets)]
     out: list[tuple[str, np.ndarray]] = [(TEXTE, lt) for lt in textes]
     poss: list[list[str]] = [[TEXTE] for _ in textes]
     if sujet_principal is not None and sujet_principal.shape == (H, W):
         sp = sujet_principal
         a = sp.sum()
         deja = any((sp & g).sum() > 0.6 * a for g in gardes + textes)
-        if (0.005 * H * W <= a <= 0.6 * H * W and not deja and (sp & zone_texte).sum() <= 0.5 * a):
+        nb, lab, st, _ = cv2.connectedComponentsWithStats(sp.astype(np.uint8))
+        groupe = nb > 1 and st[1:, cv2.CC_STAT_AREA].max() >= 0.8 * a     # pas une dentelle de morceaux (défaut 6)
+        if (0.005 * H * W <= a <= 0.6 * H * W and groupe and not deja and (sp & zone_texte).sum() <= 0.5 * a):
             out.append((SUJET, sp))
             poss.append([SUJET])
     if possibles is not None:
@@ -242,6 +304,120 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     if ombres is not None:
         ombres[:] = [None] * len(poss) + ajouts
     return out + objets
+
+
+def halo(rgb: np.ndarray, lt: np.ndarray) -> np.ndarray:
+    """Lueur autour des lettres (néon, ombre portée colorée) : les pixels proches des lettres qui tirent vers leur
+    couleur plutôt que vers celle du fond tout autour. Sans elle, une lueur rouge restait autour du titre effacé
+    (défaut 3 du 08/12/2026)."""
+    if not lt.any():
+        return lt
+    ys = np.nonzero(lt.any(axis=1))[0]
+    r = max(2, int(0.15 * (ys.max() - ys.min() + 1)))
+    k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
+    l8 = lt.astype(np.uint8)
+    pres = (cv2.dilate(l8, k(r)) > 0) & ~lt
+    loin = (cv2.dilate(l8, k(3 * r)) > 0) & ~(cv2.dilate(l8, k(2 * r)) > 0)
+    if not pres.any() or loin.sum() < 20:
+        return np.zeros_like(lt)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    cl, cf = np.median(lab[lt], axis=0), np.median(lab[loin], axis=0)
+    v = cl - cf
+    n2 = float((v * v).sum())
+    if n2 < 15 ** 2:                        # lettres de la couleur du fond : pas de lueur à chercher
+        return np.zeros_like(lt)
+    t = ((lab - cf) @ v) / n2
+    lueur = pres & (t > 0.12)
+    nb, lab_cc = cv2.connectedComponents(lueur.astype(np.uint8) | l8)
+    touche = np.unique(lab_cc[lt])          # seulement la lueur reliée aux lettres
+    return np.isin(lab_cc, touche[touche > 0]) & lueur
+
+
+def reflet_sous(rgb: np.ndarray, m: np.ndarray, ecart: float = 25.0) -> np.ndarray:
+    """Reflet (ou ombre) sous un objet que la recherche n'a pas trouvé : sous lui, des formes sombres et étroites
+    (plus sombres que leur entourage immédiat), reliées à lui de proche en proche, remplies ligne par ligne entre
+    les vagues. Sans lui, le reflet du bateau restait dans l'eau (défaut 8)."""
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return np.zeros_like(m)
+    H, W = m.shape
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    bx0, bx1 = max(0, int(x0 - 0.4 * w)), min(W, int(x1 + 0.4 * w) + 1)
+    by0, by1 = max(0, int(y1 - 0.1 * h)), min(H, int(y1 + 1.5 * h) + 1)
+    if by1 - by0 < 5:
+        return np.zeros_like(m)
+    L = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32), (0, 0), 2)
+    r = max(5, int(0.12 * w)) | 1
+    fond_l = cv2.morphologyEx(L, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)))
+    sombre = np.zeros_like(m)
+    sombre[by0:by1, bx0:bx1] = (fond_l - L)[by0:by1, bx0:bx1] > ecart
+    sombre &= ~m
+    k = max(3, int(0.02 * max(w, h))) | 1
+    sombre = cv2.morphologyEx(sombre.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, k), np.uint8)) > 0
+    n, et = cv2.connectedComponents((sombre | m).astype(np.uint8))
+    lies = np.setdiff1d(np.unique(et[m]), [0])
+    out = np.isin(et, lies) & sombre
+    # composantes proches mais pas collées (reflet en vagues) : celles qui touchent l'ensemble agrandi, de proche en proche
+    for _ in range(50):
+        grand = cv2.dilate((out | m).astype(np.uint8), np.ones((k * 5, k * 5), np.uint8)) > 0
+        n2, et2 = cv2.connectedComponents(sombre.astype(np.uint8))
+        ajout = np.isin(et2, np.setdiff1d(np.unique(et2[grand & sombre]), [0])) & sombre
+        if (ajout & ~out).sum() == 0:
+            break
+        out |= ajout
+    if out.sum() <= 0.03 * m.sum():
+        return np.zeros_like(m)
+    # enveloppe des morceaux trouvés : la partie large et sombre au milieu du reflet comprise
+    env = out.copy()
+    for yy in np.nonzero(out.any(axis=1))[0]:            # ligne par ligne, entre le premier et le dernier morceau
+        xx = np.nonzero(out[yy])[0]
+        env[yy, xx.min():xx.max() + 1] = True
+    env = cv2.morphologyEx(env.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3 * k, 1), np.uint8)) > 0
+    return env & ~m
+
+
+MAXI_GROUPES = 6      # au-delà, les groupes les plus proches sont réunis (chaque groupe : environ 1 min 20 par proposition)
+
+
+def grouper(zones: list[np.ndarray], maxi: int = MAXI_GROUPES) -> list[list[int]]:
+    """Éléments à refaire ensemble : ceux dont les cadres (agrandis d'un quart) se touchent. Chaque groupe part dans
+    son propre morceau, à meilleure définition qu'un seul morceau pour toute l'image (gros flocons de neige refaits à la
+    taille du morceau, personne oubliée parmi six : défauts 2 et 6 du 08/12/2026)."""
+    boites = []
+    for z in zones:
+        ys, xs = np.nonzero(z)
+        if not len(xs):
+            boites.append(None)
+            continue
+        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        mx, my = 0.25 * (x1 - x0 + 1), 0.25 * (y1 - y0 + 1)
+        boites.append([x0 - mx, y0 - my, x1 + mx, y1 + my])
+    groupes = [[i] for i, b in enumerate(boites) if b is not None]
+    bg = [list(boites[g[0]]) for g in groupes]
+
+    def unir(i, j):
+        groupes[i] += groupes.pop(j)
+        b = bg.pop(j)
+        bg[i] = [min(bg[i][0], b[0]), min(bg[i][1], b[1]), max(bg[i][2], b[2]), max(bg[i][3], b[3])]
+
+    change = True
+    while change:
+        change = False
+        for i in range(len(groupes)):
+            for j in range(i + 1, len(groupes)):
+                a, b = bg[i], bg[j]
+                if a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]:
+                    unir(i, j)
+                    change = True
+                    break
+            if change:
+                break
+    while len(groupes) > maxi:                 # les deux groupes dont la réunion est la plus petite
+        aire = lambda a, b: ((max(a[2], b[2]) - min(a[0], b[0])) * (max(a[3], b[3]) - min(a[1], b[1])))
+        i, j = min(((i, j) for i in range(len(bg)) for j in range(i + 1, len(bg))), key=lambda t: aire(bg[t[0]], bg[t[1]]))
+        unir(i, j)
+    return groupes
 
 
 def choisir_nom(reponse: str, mots: list[str]) -> str:
@@ -273,14 +449,21 @@ def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -
     seulement les taches. Lui demander d'enlever le texte ne marchait pas toujours : il gardait le titre d'une pochette
     (pris pour un logo) ou effaçait aussi le disque rouge derrière (essais du 08/12/2026)."""
     phrases = []
+    gens = [m for mot, m in zip(mots, masques) if mot == "person"]
+    if len(gens) >= 2:              # une phrase par personne : avec cinq phrases, Qwen n'en enlevait qu'une (défaut 6)
+        places = list(dict.fromkeys(_place(m).replace(" of", "").replace("at the ", "").replace("in the ", "")
+                                    .replace("on the ", "") for m in gens))
+        phrases.append(f"Remove all {len(gens)} people from the picture (" + ", ".join(places) + "), "
+                       "every one of them, completely.")
     for mot, m in zip(mots, masques):
-        if mot == "person":
+        if mot == "person" and len(gens) == 1:
             phrases.append(f"Remove the person {_place(m)} the picture.")
     for mot, m in zip(mots, masques):
         if mot == SUJET:
             phrases.append(f"Remove the main subject {_place(m)} the picture.")
         elif mot not in ("person", TEXTE):
-            phrases.append(f"Remove the {mot} {_place(m)} the picture.")
+            avec = ", with its shadow and its reflection" if GENRE.get(mot, "gene") == "gene" else ""
+            phrases.append(f"Remove the {mot} {_place(m)} the picture{avec}.")
     phrases = list(dict.fromkeys(phrases))
     if TEXTE in mots or taches:
         phrases.append("Some areas are blurry smudges where text or shadows were erased: repaint them so they look exactly like "

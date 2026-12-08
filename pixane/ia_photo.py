@@ -529,7 +529,8 @@ class ActionsPhotoIA:
         """IA > Récupérer le fond : la sélection (un objet, une personne…) est enlevée et le fond qu'elle cachait est
         redessiné par Qwen-Image-Edit, avec son ombre ; le reste de la photo ne bouge pas (voir fond.py)."""
         import io
-        from . import fond
+        import cv2
+        from . import fond, fond_choix
         from .document import masque, qimage_rgba
         titre = tr("Récupérer le fond")
         if self.doc and self.doc.selection_vide():          # sans sélection : tout ce qui gêne (fond_auto.py)
@@ -546,6 +547,8 @@ class ActionsPhotoIA:
         bouche, self._fond_boucher = getattr(self, "_fond_boucher", None), None
         consigne, self._fond_consigne = getattr(self, "_fond_consigne", None), None
         ombres_de, self._fond_ombres_de = getattr(self, "_fond_ombres_de", None), None
+        elements, self._fond_elements = getattr(self, "_fond_elements", None), None
+        hors_comble, self._fond_hors_comble = getattr(self, "_fond_hors_comble", None), None
         if proteger is not None and proteger.shape == zone.shape:
             zone &= ~proteger                               # personnes gardées (Supprimer les personnes) : intactes
         if not zone.any():
@@ -574,8 +577,81 @@ class ActionsPhotoIA:
             ombres_de = None
         if consigne:                                       # éléments cochés (sans sélection) : consigne toute faite
             objet["nom"] = ""
+        if consigne and elements is None and bouche is not None and bouche.shape == zone.shape:
+            # Effacer sur du texte : un élément par morceau de texte
+            nb, lab = cv2.connectedComponents(cv2.dilate(bouche.astype(np.uint8), np.ones((25, 25), np.uint8)))
+            elements = [(fond_choix.TEXTE, (lab == i) & bouche, False) for i in range(1, nb)]
+        groupes = None
+        if consigne and elements:                         # un morceau par groupe d'éléments (meilleure définition)
+            H, W = zone.shape
+            zones = [fond.zone_elargie(np.where(m, 255, 0).astype(np.uint8)) & zone for _, m, _ in elements]
+            groupes = []
+            mini = max(256, min(768, int(0.4 * max(H, W))))
+            for g in fond_choix.grouper(zones):
+                zg = np.zeros_like(zone)
+                for i in g:
+                    zg |= zones[i]
+                if not zg.any():
+                    continue
+                # trous entre éléments proches comblés (morceaux de canapé, guitare entre deux personnes : défaut 6)
+                n = max(15, int(0.05 * max(H, W))) | 1
+                ferme = cv2.morphologyEx(zg.astype(np.uint8), cv2.MORPH_CLOSE,
+                                         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))) > 0
+                if hors_comble is not None and hors_comble.shape == zg.shape:
+                    ferme &= ~hors_comble | zg
+                zg = ferme
+                if proteger is not None and proteger.shape == zg.shape:
+                    zg &= ~proteger
+                objets_g = any(elements[i][0] != fond_choix.TEXTE for i in g)
+                cg = fond.cadre(zg, mini=mini)
+                x, y, w, h = cg
+                # masque refait par Qwen plus large que le bord fondu du recollage (environ 2 fois le fondu) : sinon
+                # le fondu attrapait la couture entre le refait et l'original (fin trait clair, défaut 7 en 4400 px)
+                k = max(41, 5 * max(12, int(0.012 * max(H, W))) + 1)
+                tour = cv2.dilate(zg.astype(np.uint8), np.ones((k, k), np.uint8))[y:y + h, x:x + w] * 255
+                tw, th = fond.taille_envoi(w, h)
+                agrandir = (tw, th) if tw > 1.5 * w else None     # petit morceau : agrandi par RealESRGAN
+                brut = np.ascontiguousarray(envoi[y:y + h, x:x + w]) if agrandir else fond.morceau(envoi, zg, cg)
+                groupes.append({"zone": zg, "c": cg, "objets": objets_g, "net": fond.net_utile(cg), "png": en_png(brut), "agrandir": agrandir,
+                                "masque": en_png(np.dstack([tour] * 3)),
+                                "consigne": fond_choix.consigne([elements[i][0] for i in g], [elements[i][1] for i in g],
+                                                                any(elements[i][2] for i in g))})
+            import os
+            trace = os.environ.get("PIXANE_TRACE_FOND")      # essais : ce qui part vers Qwen et ce qui revient
+            if trace and groupes:
+                from pathlib import Path
+                Path(trace).mkdir(parents=True, exist_ok=True)
+                Image.fromarray(envoi).save(Path(trace) / "envoi.png")
+                np.savez_compressed(Path(trace) / "masques.npz", zone=zone,
+                                    proteger=proteger if proteger is not None else np.zeros_like(zone),
+                                    **{f"el{i}": m for i, (_, m, _) in enumerate(elements or [])},
+                                    **{f"g{i}": g["zone"] for i, g in enumerate(groupes)})
+                for i, g in enumerate(groupes):
+                    (Path(trace) / f"groupe{i}.png").write_bytes(g["png"])
+                    (Path(trace) / f"masque{i}.png").write_bytes(g["masque"])
+                    (Path(trace) / f"consigne{i}.txt").write_text(str(g["c"]) + "\n" + g["consigne"],
+                                                                   encoding="utf-8")
+            if groupes:
+                xs = [g["c"][0] for g in groupes] + [g["c"][0] + g["c"][2] for g in groupes]
+                ys = [g["c"][1] for g in groupes] + [g["c"][1] + g["c"][3] for g in groupes]
+                c = (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))      # le canevas : tous les morceaux
+                png = en_png(np.ascontiguousarray(envoi[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]))
+            else:
+                groupes = None
+
+        noms_groupes: dict = {}
+        canevas_nom: dict = {}
 
         def fabriquer(nom):
+            canevas_nom["nom"] = nom
+            if groupes:
+                if not noms_groupes:                       # envoyés une fois (pas à chaque « Autres propositions »)
+                    for i, g in enumerate(groupes):
+                        noms_groupes[i] = (self.moteur.envoyer_image(g["png"]), self.moteur.envoyer_image(g["masque"]))
+                return recettes.recuperer_fond_groupes(
+                    nom, [(noms_groupes[i][0], noms_groupes[i][1], (g["c"][0] - c[0], g["c"][1] - c[1], g["c"][2],
+                                                                     g["c"][3]), g["net"], g["consigne"],
+                           g["agrandir"]) for i, g in enumerate(groupes)])
             if "nom" not in objet:
                 p, sorties = recettes.nommer_objet(self.moteur.envoyer_image(png_entoure))
                 res = self.moteur.executer(p, sorties, threading.Event())
@@ -584,15 +660,72 @@ class ActionsPhotoIA:
 
         def apres(img: QImage) -> QImage:
             res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
-            out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
+            import os
+            if os.environ.get("PIXANE_TRACE_FOND"):
+                from pathlib import Path
+                n = len(list(Path(os.environ["PIXANE_TRACE_FOND"]).glob("retour*.png")))
+                Image.fromarray(np.ascontiguousarray(res)).save(Path(os.environ["PIXANE_TRACE_FOND"]) / f"retour{n}.png")
+            if groupes:                                    # groupe par groupe : couleurs et lumière calées sur
+                out = rgb.copy()                           # le tour de chaque zone (une marque restait au bord)
+                if res.shape[:2] != (c[3], c[2]):
+                    res = cv2.resize(res, (c[2], c[3]), interpolation=cv2.INTER_LANCZOS4)
+                sans = np.zeros(zone.shape, bool)
+                for g in groupes:
+                    x, y, w, h = g["c"]
+                    morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
+                    out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
+            else:
+                out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
             if proteger is not None and proteger.shape == zone.shape:
                 out[proteger] = rgb[proteger]               # ni ombre ni fondu sur les personnes gardées
             change = np.any(out != rgb, axis=2)
             a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)    # zone transparente remplie, opaque
             return qimage_rgba(np.dstack([out, a]))
 
+        # contrôle : une partie bouchée (texte, ombre) que Qwen a recopiée telle quelle (tache floue au lieu du décor :
+        # défaut 2, la brume brune du défaut 3) est refaite une fois avec un autre tirage ; la meilleure est gardée
+        tache = None
+        if groupes and bouche is not None and bouche.shape == zone.shape:
+            b = cv2.erode((bouche & zone).astype(np.uint8), np.ones((15, 15), np.uint8))[c[1]:c[1] + c[3], c[0]:c[0] + c[2]] > 0
+            e = max(15, int(0.05 * max(zone.shape))) | 1
+            tour = ((cv2.dilate(zone.astype(np.uint8), np.ones((e, e), np.uint8)) > 0) & ~zone)[c[1]:c[1] + c[3],
+                                                                                                    c[0]:c[0] + c[2]]
+            if b.sum() > 2000 and tour.sum() > 2000:
+                tache = (b, tour)
+
+        def detail_tache(img: QImage) -> float:
+            b, tour = tache
+            r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+            if r.shape[:2] != b.shape:
+                r = cv2.resize(r, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_AREA)
+            org = rgb[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+            gris = lambda i: cv2.cvtColor(np.ascontiguousarray(i), cv2.COLOR_RGB2GRAY).astype(np.float32)
+            det = lambda g: np.abs(g - cv2.GaussianBlur(g, (0, 0), 2))
+            return float(det(gris(r))[b].mean()) / max(float(det(gris(org))[tour].mean()), 0.3)
+
+        def controler(img, annuler, progres):
+            if tache is None or "nom" not in canevas_nom:
+                return img, True
+            d = detail_tache(img)
+            if d >= 0.4 or annuler.is_set():
+                return img, True
+            try:
+                p, sorties, morceaux = recettes.recuperer_fond_groupes(
+                    canevas_nom["nom"], [(noms_groupes[i][0], noms_groupes[i][1],
+                                          (g["c"][0] - c[0], g["c"][1] - c[1], g["c"][2], g["c"][3]), g["net"],
+                                          g["consigne"], g["agrandir"]) for i, g in enumerate(groupes)], nb=1)
+                for _lib, donnees in self.moteur.executer(p, sorties, annuler, progres, morceaux):
+                    autre = QImage.fromData(donnees)
+                    if not autre.isNull():
+                        autre = autre.convertToFormat(FORMAT_IMAGE)
+                        if detail_tache(autre) > d:
+                            return autre, True
+            except Exception:                               # le moteur refuse : la première reste
+                pass
+            return img, True
+
         nouveau = self.a_ia_nouveau_calque.isChecked()
-        self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond",
+        self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,
                      placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
 
     def _fond_choisir(self, titre: str):
@@ -705,8 +838,9 @@ class ActionsPhotoIA:
         d = ChoixPersonnes(self.doc.base_ia(), masques, self, noms=noms,
                            coches=[fond_choix.coche_au_depart(m) for m in mots], titre=titre,
                            info=tr("{n} élément(s) trouvé(s). Ce qui est coché (en rouge) sera enlevé et l'IA "
-                                   "reconstruit le fond derrière. Les objets du décor (meubles, lampes…) ne sont "
-                                   "pas cochés au départ. « Garder seulement le fond » coche tout ; « Je "
+                                   "reconstruit le fond derrière. Au départ, seuls le texte, les personnes, les "
+                                   "véhicules, les animaux et le chantier sont cochés ; les autres objets trouvés "
+                                   "(poteaux, meubles…) sont proposés sans être cochés. « Garder seulement le fond » coche tout ; « Je "
                                    "choisis » décoche tout, puis clique dans l'image (ou dans la liste) sur ce qu'il "
                                    "faut enlever. Une chose oubliée : choisis « Seulement sélectionner », puis "
                                    "ajoute-la à la sélection avant de relancer Récupérer le fond.", n=len(masques)),
@@ -717,8 +851,22 @@ class ActionsPhotoIA:
         coches = d.coches()
         if not any(coches):
             return
+        # objet tenu ou porté par ce qu'on enlève (guitare, sac à dos ; pas un meuble) : enlevé avec, sinon il flottait
+        # seul (défaut 6)
+        enleves = np.zeros(masques[0].shape, bool)
+        for mm, c in zip(masques, coches):
+            if c:
+                enleves |= mm
+        e = max(5, int(0.02 * max(enleves.shape))) | 1
+        autour = cv2.dilate(enleves.astype(np.uint8), np.ones((e, e), np.uint8)) > 0
+        coches = [c or (m in fond_choix.PORTES and mm.sum() <= 0.03 * mm.size and (mm & autour).sum() > 0.15 * mm.sum())
+                  for m, mm, c in zip(mots, masques, coches)]
         w, h = self.doc.taille()
-        self._poser_selection(union(masques, coches, max(3.0, max(w, h) / 250)), titre)
+        # l'ombre ou le reflet d'un objet coché fait partie de ce qu'on enlève (sinon il était bouché à l'envoi mais
+        # l'original revenait au recollage : le bas du reflet du bateau, défaut 8)
+        avec_ombre = [k | o if (c and o is not None and o.shape == k.shape) else k
+                      for k, c, o in zip(masques, coches, ombres or [None] * len(masques))]
+        self._poser_selection(union(avec_ombre, coches, max(3.0, max(w, h) / 250)), titre)
         if d.resultat() != "effacer":
             self.statusBar().showMessage(tr("Éléments sélectionnés. Complète la sélection si besoin, puis IA > "
                                             "Récupérer le fond."), 8000)
@@ -728,15 +876,28 @@ class ActionsPhotoIA:
             if c:
                 enleves |= mm
         gardes = np.zeros(masques[0].shape, np.uint8)
-        for mm, c in zip(masques, coches):                     # un morceau d'un objet coché (le phare d'une voiture
+        hors_comble = np.zeros(masques[0].shape, bool)
+        for mm, m, c in zip(masques, mots, coches):          # un morceau d'un objet coché (le phare d'une voiture
             if not c and (mm & enleves).sum() <= 0.5 * mm.sum():   # pris pour une lampe, défaut 7) : pas protégé
-                gardes |= mm.astype(np.uint8)
+                # protégés : seulement ce qui gêne d'habitude mais qu'on garde (personne, véhicule…). Les autres
+                # objets, Qwen les garde de lui-même ; protégés, ils découpaient la zone refaite au ras des personnes
+                # (contours, restes, un fauteuil à moitié caché recollé en forme sombre : défaut 6)
+                if fond_choix.coche_au_depart(m):
+                    gardes |= mm.astype(np.uint8)
+                # petits objets presque entièrement hors de ce qu'on enlève : seulement pas de comblement sur eux
+                # (le coin d'une affiche posée à côté d'un musicien était redessiné en canapé, défaut 6) ; protégés
+                # partout, ils découpaient la zone (coussins cernés, bouteille qui flotte)
+                elif mm.sum() <= 0.05 * mm.size and (mm & autour).sum() <= 0.2 * mm.sum():
+                    hors_comble |= mm
+                    if m in fond_choix.PLATS:
+                        gardes |= mm.astype(np.uint8)
         gardes[enleves] = 0                                    # ce qui est coché l'emporte (la route prise pour un
                                                                # « tapis » protégeait l'ombre de la voiture)
         for mm, m, c in zip(masques, mots, coches):          # texte coché posé sur une personne gardée : enlevé
             if c and m == fond_choix.TEXTE:                     # quand même (« VOL. 01 » sur un passant, défaut 3)
                 gardes[mm] = 0
         self._fond_proteger = cv2.dilate(gardes, np.ones((5, 5), np.uint8)) > 0 if gardes.any() else None
+        self._fond_hors_comble = hors_comble & ~enleves if hors_comble.any() else None
         # pas de recherche d'ombre au recollage : les ombres et reflets sont trouvés par SAM, ajoutés aux objets et
         # bouchés. Celle du recollage prenait une mer sombre éclaircie par Qwen pour une ombre et la recollait jusqu'au
         # bord du morceau envoyé (coupure droite, défaut 8 du 08/12/2026)
@@ -749,6 +910,11 @@ class ActionsPhotoIA:
             self._fond_boucher = b if self._fond_boucher is None else self._fond_boucher | b
         self._fond_consigne = fond_choix.consigne([m for m, c in zip(mots, coches) if c],
                                                   [k for k, c in zip(masques, coches) if c], bool(taches))
+        self._fond_elements = [(m, k, o is not None and o.any())
+                               for m, k, c, o in zip(mots, avec_ombre, coches, ombres or [None] * len(mots)) if c]
+        import os
+        if os.environ.get("PIXANE_TRACE_FOND"):                # essais : ce qui a été coché
+            print("cochés :", [(m, int(k.sum())) for m, k, c in zip(mots, masques, coches) if c], flush=True)
         self.ia_recuperer_fond()
 
     # ---------------------------------------------------------- Flux Kontext : coloriser, lumière

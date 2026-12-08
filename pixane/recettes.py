@@ -750,6 +750,71 @@ def nommer_objet(image: str):
     return p, {"13": tr("Objet")}
 
 
+def recuperer_fond_groupes(canevas: str, groupes: list, nb: int = NB_FOND, graine: int | None = None):
+    """Récupérer le fond groupe par groupe (fond_choix.grouper) : chaque groupe est un morceau envoyé à Qwen-Image-Edit
+    avec sa propre consigne, à meilleure définition qu'un seul morceau pour toute l'image ; les résultats sont recollés
+    sur le canevas (la partie de la photo qui contient tous les morceaux), chacun à travers son masque (sa zone,
+    élargie), pour qu'un morceau ne recouvre pas la zone refaite d'un autre. Une sortie (le canevas) par proposition.
+    groupes : [(nom du morceau, nom du masque, (x, y, l, h) dans le canevas, net, consigne, agrandir)] ; agrandir
+    (l, h) ou None : le morceau est envoyé à sa vraie taille, trop petit, et agrandi ici par RealESRGAN avant Qwen
+    (un simple agrandissement 4 fois d'une image de 500 px donnait à Qwen une image floue : défaut 6)."""
+    modele = _fond["modele"] or FOND_MODELE
+    chargeur = (_n("UnetLoaderGGUF", unet_name=modele) if modele.endswith(".gguf")
+                else _n("UNETLoader", unet_name=modele, weight_dtype="default"))
+    p = {"1": _n("LoadImage", image=canevas),
+         "20": chargeur,
+         "21": _n("LoraLoaderModelOnly", model=["20", 0], lora_name=FOND_LORA, strength_model=1.0),
+         "22": _n("ModelSamplingAuraFlow", model=["21", 0], shift=3.1),
+         "23": _n("CFGNorm", model=["22", 0], strength=1.0),
+         "24": _n("CLIPLoader", clip_name=FOND_TEXTE, type="qwen_image", device="default"),
+         "25": _n("VAELoader", vae_name=FOND_VAE)}
+    if any(g[3] or (len(g) > 5 and g[5]) for g in groupes):
+        p["31"] = _n("UpscaleModelLoader", model_name="RealESRGAN_x4plus.pth")
+    graine = graine or _graine()
+    base = {}
+    for gi, (nom, masque, (x, y, w, h), net, consigne, *reste) in enumerate(groupes):
+        b = 100 + 20 * gi
+        agrandir = reste[0] if reste else None
+        if agrandir:
+            p[str(b + 10)] = _n("LoadImage", image=nom)
+            p[str(b + 11)] = _n("ImageUpscaleWithModel", upscale_model=["31", 0], image=[str(b + 10), 0])
+            p[str(b)] = _n("ImageScale", image=[str(b + 11), 0], upscale_method="lanczos", width=agrandir[0],
+                           height=agrandir[1], crop="disabled")
+        else:
+            p[str(b)] = _n("LoadImage", image=nom)
+        p[str(b + 1)] = _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt=consigne, vae=["25", 0],
+                           image1=[str(b), 0])
+        p[str(b + 2)] = _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt="", vae=["25", 0], image1=[str(b), 0])
+        p[str(b + 3)] = _n("FluxKontextMultiReferenceLatentMethod", conditioning=[str(b + 1), 0],
+                           reference_latents_method="index_timestep_zero")
+        p[str(b + 4)] = _n("FluxKontextMultiReferenceLatentMethod", conditioning=[str(b + 2), 0],
+                           reference_latents_method="index_timestep_zero")
+        p[str(b + 5)] = _n("VAEEncode", pixels=[str(b), 0], vae=["25", 0])
+        p[str(b + 6)] = _n("LoadImage", image=masque)
+        p[str(b + 7)] = _n("ImageToMask", image=[str(b + 6), 0], channel="red")
+        base[gi] = b
+    sorties = {}
+    for k in range(nb):
+        dessus = ["1", 0]
+        for gi, (nom, masque, (x, y, w, h), net, consigne, *_r) in enumerate(groupes):
+            b, c = base[gi], 1000 + 100 * k + 10 * gi
+            p[str(c)] = _n("KSampler", model=["23", 0], seed=graine + k + 7919 * gi, steps=8, cfg=1.0,
+                           sampler_name="euler", scheduler="simple", positive=[str(b + 3), 0],
+                           negative=[str(b + 4), 0], latent_image=[str(b + 5), 0], denoise=1.0)
+            p[str(c + 1)] = _n("VAEDecode", samples=[str(c), 0], vae=["25", 0])
+            res = [str(c + 1), 0]
+            if net:
+                p[str(c + 2)] = _n("ImageUpscaleWithModel", upscale_model=["31", 0], image=res)
+                res = [str(c + 2), 0]
+            p[str(c + 3)] = _n("ImageScale", image=res, upscale_method="lanczos", width=w, height=h, crop="disabled")
+            p[str(c + 4)] = _n("ImageCompositeMasked", destination=dessus, source=[str(c + 3), 0], x=x, y=y,
+                               resize_source=False, mask=[str(b + 7), 0])
+            dessus = [str(c + 4), 0]
+        p[str(1000 + 100 * k + 99)] = _n("PreviewImage", images=dessus)
+        sorties[str(1000 + 100 * k + 99)] = tr("Proposition")
+    return p, sorties, len(groupes)
+
+
 def quel_nom(image: str, mots: list[str]):
     """Ce qui est entouré en rouge : lequel de ces mots anglais le nomme le mieux (IA de description). Sert quand SAM
     a trouvé la même chose avec plusieurs mots (un voilier trouvé par « truck » et « boat »). Sortie texte."""

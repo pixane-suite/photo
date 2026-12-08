@@ -789,8 +789,10 @@ voiture), c'est plus réaliste qu'**Effacer**.
 être enlevé : le **texte** écrit sur l'image (titres, noms, panneaux), les **personnes**, le **sujet principal** (même s'il n'a
 pas de nom : une voiture de salon, un voilier) et plus de 110 sortes d'**objets** (véhicules, bateaux, avions,
 animaux, poubelles, panneaux, poteaux, lampadaires, câbles, grues, parapluies, valises, drapeaux, logos, meubles…).
-Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (en rouge) sera enlevé. Les objets du
-**décor d'une pièce** (chaises, tables, lampes, plantes, télévision…) ne sont **pas cochés** au départ :
+Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (en rouge) sera enlevé. Au départ, seuls
+le **texte**, les **personnes**, les **véhicules**, les **animaux** et le **chantier** sont cochés ; les autres objets
+trouvés (poteaux, lampadaires, meubles, valises…) sont proposés **sans être cochés** : la recherche en voit parfois
+qui n'existent pas, et un lampadaire fait souvent partie du décor :
 - **Garder seulement le fond** coche tout, personne principale comprise : pour une pochette, une affiche ou une
   photo de studio dont on ne veut que le décor ;
 - **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par
@@ -803,6 +805,11 @@ Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (e
   personnes, véhicules, animaux, objets de la rue, meubles…), plus le texte et le sujet principal. Comptez **2 à 3
   minutes** avant que la fenêtre de choix s'ouvre (la fenêtre d'attente le rappelle), puis 1 à 2 minutes par
   proposition. C'est le prix pour ne rien oublier ; avec une sélection, ce repérage est sauté.
+- **Ce qu'une personne tient** (guitare, sac, téléphone, bouteille…) et qui la touche est enlevé avec elle, pour ne
+  pas rester à flotter seul. Les meubles, le tapis, la télévision restent.
+- **Élément par élément** : les éléments éloignés les uns des autres sont refaits chacun dans leur propre morceau
+  d'image, plus détaillé, puis remis à leur place. Le fond refait est donc plus net, surtout sur une petite image ou
+  quand il y a beaucoup de choses à enlever ; le calcul est un peu plus long (une passe par groupe d'éléments).
 - Quand le texte **est** le dessin (lettres décorées sur fond blanc, logo), sélectionnez plutôt le texte et
   utilisez **Effacer**. De petites lettres isolées et très espacées peuvent ne pas être trouvées.
 - Le repérage du texte (PP-OCRv4, 4,7 Mo, licence Apache-2.0) est téléchargé automatiquement à la première

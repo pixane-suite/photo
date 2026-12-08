@@ -74,6 +74,19 @@ loin[200:700, 400:800] = False
 verifier(np.array_equal(out[loin], photo[loin]), "hors de la zone : la photo n'a pas bougé d'un pixel")
 dedans = out[330:570, 530:670].astype(np.float32)
 verifier(abs(dedans.mean() - 120) < 4 and 6 < dedans.std() < 20, f"zone refaite, grain reposé (écart {dedans.std():.1f})")
+# cadre blanc uni autour de la photo (pochette) : repéré et remis tel quel au recollage
+enc = photo.copy()
+enc[:8] = 250; enc[-8:] = 250
+bu = fond.bordure_unie(enc)
+verifier(bu[:8].all() and bu[-8:].all() and not bu[8:-8].any() and not fond.bordure_unie(photo).any(),
+         "cadre uni de la photo repéré (et rien sur une photo sans cadre)")
+# ombre douce collée à l'objet, que Qwen a enlevée : prise ; le changement de lumière général ne compte pas
+o2 = np.full((300, 300, 3), 120, np.uint8)
+obj = np.zeros((300, 300), bool); obj[100:200, 100:200] = True
+o2[95:205, 95:205] = 80
+r2 = np.full((300, 300, 3), 135, np.uint8)                     # Qwen : tout un peu plus clair, ombre partie
+op = fond.ombres_proches(o2.astype(np.float32), r2.astype(np.float32), obj)
+verifier(op[96, 150] > 0 and op[20, 20] == 0, "ombre douce collée à l'objet prise, pas le reste")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:
