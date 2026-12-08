@@ -14,7 +14,7 @@ from PIL import Image, ImageFilter
 from .langue import tr
 
 NEUTRES = {"peau": 0, "grain": 60, "yeux": 0, "dents": 0}
-DEPART = {"peau": 50, "grain": 60, "yeux": 35, "dents": 35}
+DEPART = {"peau": 50, "grain": 80, "yeux": 35, "dents": 35}
 
 
 def _flou(a: np.ndarray, r: float) -> np.ndarray:
@@ -113,9 +113,11 @@ def retoucher(rgba: np.ndarray, z: dict, p: dict) -> np.ndarray:
         r = max(2, int(round(taille / 45)))
         lisse = filtre_guide(rgb, r, (6 + 20 * f) ** 2)
         lisse = filtre_guide(lisse, max(2, r // 2), (4 + 12 * f) ** 2)
-        grain = rgb - _flou(rgb, max(0.6, taille / 300))          # pores, grain fin
+        # pores et grain de la peau gardés (rayon plus large qu'avant : peau cireuse au réglage de départ, essais
+        # du 08/12/2026)
+        grain = rgb - _flou(rgb, max(0.6, taille / 120))
         lisse = lisse + grain * (p.get("grain", 60) / 100)
-        res = res + (lisse - res) * peau * min(1.0, f * 1.4)
+        res = res + (lisse - res) * peau * min(1.0, f)
     f = p.get("yeux", 0) / 100
     if f > 0 and yeux.max() > 0:
         net = res + (res - _flou(res, max(0.8, taille / 160))) * 1.2 * f   # plus de netteté, d'éclat

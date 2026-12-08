@@ -812,7 +812,8 @@ The AI (**SAM 3.1**) finds the face, neck, eyes, eyebrows, lips and teeth (a few
 window opens, with a **live preview** on the photo:
 - **Smooth skin**: softens spots, redness and fine lines; outlines (nose, eyes), eyelashes and strands of hair stay
   sharp.
-- **Keep skin texture**: puts the fine grain back, to avoid a "plastic" look.
+- **Keep skin texture**: puts the grain and pores back, to avoid a "plastic" look (80 % at the start: the skin
+  stays natural).
 - **Brighten eyes**: more sparkle and sharpness in the eyes.
 - **Whiten teeth**: less yellow, a little brighter.
 Applies to the chosen layer (inside the selection if there is one); every face found is retouched.

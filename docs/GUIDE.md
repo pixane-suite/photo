@@ -839,7 +839,8 @@ L'IA (**SAM 3.1**) trouve le visage, le cou, les yeux, les sourcils, les lèvres
 puis une fenêtre de réglage s'ouvre, avec **aperçu en direct** sur la photo :
 - **Lisser la peau** : atténue boutons, rougeurs et petites rides ; les contours (nez, yeux), les cils et les mèches
   de cheveux restent nets.
-- **Garder le grain de la peau** : remet le grain fin, pour éviter l'effet « plastique ».
+- **Garder le grain de la peau** : remet le grain et les pores, pour éviter l'effet « plastique » (80 % au départ :
+  la peau reste naturelle).
 - **Éclaircir les yeux** : plus d'éclat et de netteté dans les yeux.
 - **Blanchir les dents** : moins jaunes, un peu plus claires.
 S'applique au calque choisi (dans la sélection s'il y en a une) ; tous les visages trouvés sont retouchés.
