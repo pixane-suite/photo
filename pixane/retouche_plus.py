@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBo
                                QRadioButton, QSpinBox, QVBoxLayout, QWidget)
 
 from .langue import tr
+from .loupe import rendre_zoomable
 
 # ====================================================================== visages : repères
 GABARIT = np.float32([[192.98, 239.95], [318.90, 240.19], [257.17, 371.28]])   # yeux, bouche (FFHQ 512)
@@ -391,6 +392,7 @@ class DialogueDocument(QDialog):
         self.vue = QLabel()
         self.vue.setAlignment(Qt.AlignCenter)
         self.vue.setMinimumSize(520, 520)
+        rendre_zoomable(self.vue)
         lay.addWidget(self.vue, 1)
         f = QFormLayout()
         self.mode = QComboBox()

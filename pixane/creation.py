@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColo
                                QWidget)
 
 from .langue import tr
+from .loupe import rendre_zoomable
 
 DPI = 300
 
@@ -88,6 +89,7 @@ class DialogueVectoriser(QDialog):
         self.apercu = QLabel()
         self.apercu.setAlignment(Qt.AlignCenter)
         self.apercu.setMinimumSize(420, 300)
+        rendre_zoomable(self.apercu)
         lay.addWidget(self.apercu, 1)
         f = QFormLayout()
         self.couleurs = QComboBox()
@@ -377,6 +379,7 @@ class DialogueIdentite(QDialog):
         self.vue.mouseReleaseEvent = lambda _e: setattr(self, "_tenu", None)
         ligne.addWidget(self.vue)
         self.resultat_vue = QLabel()
+        rendre_zoomable(self.resultat_vue)
         self.resultat_vue.setFixedSize(200, 260)
         self.resultat_vue.setAlignment(Qt.AlignCenter)
         ligne.addWidget(self.resultat_vue)
@@ -594,6 +597,7 @@ class DialogueCollage(QDialog):
         self.apercu = QLabel()
         self.apercu.setAlignment(Qt.AlignCenter)
         self.apercu.setMinimumHeight(200)
+        rendre_zoomable(self.apercu)
         lay.addWidget(self.apercu, 1)
         boutons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         boutons.accepted.connect(self.accept)

@@ -1,4 +1,5 @@
-"""IA > Effacer sur du texte : après Flux, Qwen-Image-Edit repeint les traces floues (fenetre._traces_texte).
+"""IA > Effacer sur du texte : lettres bouchées avec les couleurs voisines, puis Qwen-Image-Edit repeint les taches
+(fenetre.ia_effacer -> Récupérer le fond, fond_choix.boucher).
 Vraie fenêtre et vrai moteur : le texte de l'image donnée est sélectionné (repérage + lettres de fond_auto), puis
 Effacer ; propositions capturées, la première posée ; les lettres doivent avoir disparu, le reste intact.
 Usage : essai_effacer_texte.py dossier_sortie image [sélection.npy] (sinon : les lettres trouvées par fond_auto)"""
@@ -67,7 +68,7 @@ def surveiller():
         if isinstance(d, (QMessageBox, QDialog)) and not isinstance(d, ChoixResultat) and d.isVisible():
             print("fenêtre fermée :", d.windowTitle(), flush=True)
             QTimer.singleShot(200, d.accept)
-        if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_EFFACER + 1 \
+        if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
                 and not etat["choix"]:
             etat["choix"] = True
             print(f"{len(d.images)} propositions en {time.time() - etat['lance']:.0f} s", flush=True)

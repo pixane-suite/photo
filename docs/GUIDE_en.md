@@ -517,6 +517,9 @@ only that one**, even if other layers are visible: so choose the photo's layer b
 - **Zoom in to see the details**: **mouse wheel** (zooms under the mouse), **drag** to move around,
   **double-click** to switch between the whole image and actual size (100 %) and back. **Fit** and **100 %** buttons
   at the bottom; keys **+** / **-**, **0** (fit) and **1** (100 %). The zoom level is shown at the bottom left.
+- The **other image previews** can be zoomed too (items to remove in Recover the background, watermark, printing,
+  straighten, canvas, document, collage…): **wheel** to zoom under the mouse, **drag** to move, **double-click** to
+  go back to the whole image. A simple click keeps its effect (ticking an item).
 - The zoom and the spot you are looking at **stay the same** when you switch thumbnails or hold "see the original":
   you compare exactly the same detail (even after an Upscale, where the original is smaller).
 - **Hold to see the original**: while the button is held down, the photo from before is shown.
@@ -546,10 +549,11 @@ Removes what is painted in red and rebuilds the background.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
 - Typical time: about 2 minutes (8 GB graphics card).
-- **Text** (a selected title, name or sign): if **Recover the background** is installed, the AI then **repaints the
-  blurry traces** left where the letters were (Qwen-Image-Edit), so the dress, the curtain, the grid… are continued
-  sharply. Word by word, if the AI redrew the letters, the Erase result is kept. Count about 1 more minute per
-  option; "LaMa only" is still offered as it is.
+- **Text over a picture** (a selected title, name or sign, for example with Text selection): if **Recover the
+  background** is installed, Pixane Photo first **fills the letters** with the colours around them, then the AI
+  (Qwen-Image-Edit) **repaints these patches** so the dress, the curtain, the scenery… are continued: no letters and
+  no ghost remain. 2 options, about 2 minutes each. On a clean background (plain, gradient), the method below is
+  used, with its "Plain background (no AI)" option.
 - **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
   first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
   letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the

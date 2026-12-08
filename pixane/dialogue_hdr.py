@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpin
 
 from . import profondeur as prof
 from .langue import tr
+from .loupe import rendre_zoomable
 
 
 def _curseur(mini: float, maxi: float, pas: float, valeur: float, suffixe: str = ""):
@@ -49,6 +50,7 @@ class DialogueVirage(QDialog):
         aide.setWordWrap(True)
         lay.addWidget(aide)
         self._apercu = QLabel()
+        rendre_zoomable(self._apercu)
         self._apercu.setAlignment(Qt.AlignCenter)
         self._apercu.setMinimumSize(360, 260)
         lay.addWidget(self._apercu)

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, Q
 
 from .document import FORMAT_IMAGE, qimage_rgba, tableau
 from .langue import tr
+from .loupe import rendre_zoomable
 
 ROUGE = np.array([230, 40, 40], np.float32)
 VERT = np.array([40, 200, 90], np.float32)
@@ -51,24 +52,33 @@ def union(masques: list[np.ndarray], coches: list[bool], marge: float) -> np.nda
 
 
 class _Apercu(QLabel):
-    clic = Signal(float, float)       # position dans l'image, 0..1
+    """Aperçu zoomable (loupe : roulette, glisser, double-clic) ; image plus détaillée que l'aperçu (DETAIL) pour bien
+    voir les bords au zoom. Un clic (pas un glisser) donne le point de l'image, de 0 à 1."""
+    clic = Signal(float, float)
 
-    def mousePressEvent(self, e):
-        pm = self.pixmap()
-        if pm is None or pm.isNull():
-            return
-        x0 = (self.width() - pm.width()) / 2
-        y0 = (self.height() - pm.height()) / 2
-        p = e.position()
-        u, v = (p.x() - x0) / pm.width(), (p.y() - y0) / pm.height()
-        if 0 <= u <= 1 and 0 <= v <= 1:
-            self.clic.emit(u, v)
+    def __init__(self, taille: QSize):
+        super().__init__()
+        self._taille = taille
+        self.loupe = rendre_zoomable(self)
+
+    def sizeHint(self):
+        return self._taille
+
+    def minimumSizeHint(self):
+        return self._taille
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            uv = self.loupe.vers_image(e.position())
+            if uv is not None:
+                self.clic.emit(*uv)
 
 
 class ChoixPersonnes(QDialog):
     """resultat() après exec() : « effacer » ou « selectionner » ; coches() : une case par masque."""
     LARGEUR = 760
     HAUTEUR = 500
+    DETAIL = 3              # image 3 fois plus fine que l'aperçu (zoom jusqu'à 300 % sans flou)
 
     def __init__(self, image: QImage, masques: list[np.ndarray], parent=None, noms: list[str] | None = None,
                  coches: list[bool] | None = None, titre: str | None = None, info: str | None = None,
@@ -82,6 +92,8 @@ class ChoixPersonnes(QDialog):
         rgba = tableau(image.convertToFormat(FORMAT_IMAGE))
         h, w = rgba.shape[:2]
         k = min(1.0, self.LARGEUR / w, self.HAUTEUR / h)
+        taille = QSize(max(1, round(w * k)), max(1, round(h * k)))
+        k = min(1.0, self.DETAIL * k)                    # image plus fine que l'aperçu : détails au zoom
         pw, ph = max(1, round(w * k)), max(1, round(h * k))
         self._petite = tableau(image.convertToFormat(FORMAT_IMAGE).scaled(
             pw, ph, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)).astype(np.float32)
@@ -96,10 +108,9 @@ class ChoixPersonnes(QDialog):
         info.setWordWrap(True)
         lay.addWidget(info)
         milieu = QHBoxLayout()
-        self.apercu = _Apercu()
+        self.apercu = _Apercu(taille)
         self.apercu.setAlignment(Qt.AlignCenter)
-        self.apercu.setMinimumSize(pw, ph)
-        self.apercu.setCursor(Qt.PointingHandCursor)
+        self.apercu.setMinimumSize(taille)
         self.apercu.clic.connect(self._clic)
         milieu.addWidget(self.apercu, 1)
         droite = QVBoxLayout()

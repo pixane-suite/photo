@@ -2418,5 +2418,6 @@
  "Vélo": "Bicycle",
  "{n} élément(s) trouvé(s). Ce qui est coché (en rouge) sera enlevé et l'IA reconstruit le fond derrière. « Garder seulement le fond » coche tout ; « Je choisis » décoche tout, puis clique dans l'image (ou dans la liste) sur ce qu'il faut enlever. Une chose oubliée : choisis « Seulement sélectionner », puis ajoute-la à la sélection avant de relancer Récupérer le fond.": "{n} item(s) found. What is ticked (in red) will be removed and the AI rebuilds the background behind it. “Keep only the background” ticks everything; “I'll choose” unticks everything, then click in the picture (or in the list) on what should be removed. Something missing: choose “Only select”, then add it to the selection before running Recover the background again.",
  "Éléments sélectionnés. Complète la sélection si besoin, puis IA > Récupérer le fond.": "Items selected. Add to the selection if needed, then AI > Recover the background.",
- "Échafaudage": "Scaffolding"
+ "Échafaudage": "Scaffolding",
+ "Roulette : zoom ; glisser : déplacer ; double-clic : image entière": "Wheel: zoom; drag: move; double-click: whole image"
 }

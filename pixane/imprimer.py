@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpin
                                QLabel, QSpinBox, QVBoxLayout)
 
 from .langue import langue, tr
+from .loupe import rendre_zoomable
 
 
 def _nb(x: float) -> str:
@@ -132,6 +133,7 @@ class DialogueImprimer(QDialog):
         gauche.addWidget(boutons)
         lay.addLayout(gauche)
         self.apercu = QLabel()
+        rendre_zoomable(self.apercu)
         self.apercu.setFixedSize(self.APERCU, self.APERCU)
         self.apercu.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.apercu)

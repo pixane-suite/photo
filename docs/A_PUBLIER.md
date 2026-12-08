@@ -13,7 +13,8 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).
 - **Récupérer le fond** (Maj+F, menu IA) : enlève un objet ou une personne et retrouve ce qu'il cachait (Qwen-Image-Edit-2511, module facultatif de 26 Go, Apache-2.0) ; remis exactement en place, ombre au sol enlevée, grain de la photo reposé. « Supprimer les personnes » s'en sert quand il est installé.
 - **Récupérer le fond sans sélection** : l'IA repère le texte (titres, noms), les personnes et les objets ; une fenêtre les montre et l'on coche ce qu'il faut enlever (« Garder seulement le fond » : tout, personne principale comprise ; « Je choisis » : un clic sur chaque chose à enlever, pour un paysage) ; ce qui n'est pas coché est protégé. Repérage du texte PP-OCRv4 (4,7 Mo, Apache-2.0) téléchargé à la première utilisation.
-- **Effacer sur du texte** : si Récupérer le fond est installé, Qwen-Image-Edit repeint ensuite les traces floues laissées à la place des lettres (vérification mot par mot).
+- **Effacer sur du texte** posé sur une image : si Récupérer le fond est installé, les lettres sont bouchées avec les couleurs voisines puis Qwen-Image-Edit repeint les taches (plus de lettres ni de fantôme).
+- **Aperçus zoomables** : les aperçus d'image des fenêtres (choix des éléments, filigrane, impression, redresser, document…) se zooment à la molette, se déplacent en glissant, double-clic pour l'image entière.
 
 ## Corrections
 

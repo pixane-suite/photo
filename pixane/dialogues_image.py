@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from .mises_a_jour import version_affichee
 from .document import taille_redressee
 from .langue import tr
+from .loupe import rendre_zoomable
 
 RACINE = Path(__file__).resolve().parents[1]
 DEPOT = "https://github.com/pixane-suite/photo"
@@ -71,6 +72,7 @@ class TailleImage(QDialog):
         # aperçu : le centre de l'image à 100 % de la nouvelle taille (netteté, détails), à gauche la taille
         # actuelle, à droite la nouvelle
         self.apercu = QLabel()
+        rendre_zoomable(self.apercu)
         self.apercu.setAlignment(Qt.AlignCenter)
         self.apercu.setMinimumSize(2 * self.COTE + 12, self.COTE)
         self.apercu.setVisible(image is not None)
@@ -206,6 +208,7 @@ class EchelleContenu(QDialog):
         ligne.addWidget(self.force_txt)
         lay.addLayout(ligne)
         self.apercu = QLabel()
+        rendre_zoomable(self.apercu)
         self.apercu.setAlignment(Qt.AlignCenter)
         self.apercu.setMinimumSize(self.COTE, self.COTE)
         lay.addWidget(self.apercu)
@@ -274,6 +277,7 @@ class Redresser(QDialog):
         info.setObjectName("discret")
         lay.addWidget(info)
         self.apercu = QLabel()
+        rendre_zoomable(self.apercu)
         self.apercu.setAlignment(Qt.AlignCenter)
         self.apercu.setMinimumSize(580, 400)
         lay.addWidget(self.apercu)

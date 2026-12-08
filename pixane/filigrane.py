@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
                                QToolButton, QVBoxLayout)
 
 from .langue import tr
+from .loupe import rendre_zoomable
 
 POSITIONS = ["haut_gauche", "haut", "haut_droite", "gauche", "centre", "droite", "bas_gauche", "bas", "bas_droite"]
 DEFAUT = {"genre": "texte", "texte": "©", "police": "Segoe UI", "gras": True, "couleur": "#ffffff", "image": "",
@@ -227,6 +228,7 @@ class DialogueFiligrane(QDialog):
         gauche.addLayout(boutons)
         lay.addLayout(gauche, 1)
         self.apercu = QLabel()
+        rendre_zoomable(self.apercu)
         self.apercu.setMinimumSize(470, 350)
         self.apercu.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.apercu)

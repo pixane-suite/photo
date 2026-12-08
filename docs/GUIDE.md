@@ -537,6 +537,9 @@ avant de lancer.
 - **Zoomer pour voir les détails** : **molette** (le zoom se fait sous la souris), **glisser** pour se déplacer,
   **double-clic** pour passer de l'image entière à la taille réelle (100 %) et revenir. Boutons **Ajuster** et
   **100 %** en bas ; touches **+** / **-**, **0** (ajuster) et **1** (100 %). Le zoom est affiché en bas à gauche.
+- Les **autres aperçus d'image** se zooment aussi (choix des éléments de Récupérer le fond, filigrane, impression,
+  redresser, zone de travail, document, collage…) : **molette** pour zoomer sous la souris, **glisser** pour se
+  déplacer, **double-clic** pour revenir à l'image entière. Un simple clic garde son effet (cocher un élément).
 - Le zoom et l'endroit regardé **restent les mêmes** quand on passe d'une vignette à l'autre ou qu'on maintient
   « voir l'original » : on compare exactement le même détail (même après un Upscale, où l'original est plus petit).
 - **Maintenir pour voir l'original** : tant que le bouton est enfoncé, la photo d'avant s'affiche.
@@ -565,10 +568,11 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
 - Durée indicative : environ 2 minutes (carte graphique 8 Go).
-- **Texte** (titre, nom, panneau sélectionné) : si **Récupérer le fond** est installé, l'IA **repeint ensuite les
-  traces** floues laissées à la place des lettres (Qwen-Image-Edit), pour que la robe, le rideau, la grille… soient
-  continués nets. Mot par mot, si l'IA redessinait les lettres, le résultat d'Effacer est gardé. Compte environ
-  1 minute de plus par proposition ; « LaMa seul » reste proposé tel quel.
+- **Texte posé sur une image** (titre, nom, panneau sélectionné, par exemple avec la Sélection de texte) : si
+  **Récupérer le fond** est installé, Pixane Photo **bouche d'abord les lettres** avec les couleurs qui les entourent,
+  puis l'IA (Qwen-Image-Edit) **repeint ces taches** pour que la robe, le rideau, le décor… soient continués : il ne
+  reste ni lettres ni fantôme. 2 propositions, environ 2 minutes chacune. Sur un fond propre (uni, dégradé), c'est
+  la méthode ci-dessous qui sert, avec sa proposition « Fond uni (sans IA) ».
 - **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
   premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
   trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.

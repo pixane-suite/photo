@@ -3894,6 +3894,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 and self._analyser_avant_effacer()):
             plus = self._fond_propre()
             traces = self._traces_texte()
+            if traces is not None and not plus and recettes.description_disponible():
+                # du texte, et Qwen-Image-Edit est là : lettres bouchées avec les couleurs voisines, puis Qwen
+                # repeint les taches (comme Récupérer le fond sans sélection). LaMa puis Flux laissaient une tache
+                # en forme de lettres (voile rose), et des propositions presque identiques (08/12/2026). Sur un fond
+                # propre (uni, dégradé), le chemin d'avant reste : sa proposition « Fond uni (sans IA) » est parfaite.
+                from . import fond_choix
+                self._fond_boucher = traces.elargir > 0
+                self._fond_consigne = fond_choix.consigne([fond_choix.TEXTE], [traces.elargir > 0])
+                self._fond_ombres_de = np.zeros(traces.elargir.shape, bool)       # un texte n'a pas d'ombre
+                self.ia_recuperer_fond()
+                return
             if traces is not None:
                 plus["controler"] = traces
                 plus["elargir"] = (traces.elargir if plus.get("elargir") is None
