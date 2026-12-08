@@ -274,9 +274,13 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         def morceaux(m):                            # lettres séparées dans l'objet (une silhouette : 1 ou 2)
             n, _l, st, _c = cv2.connectedComponentsWithStats((m & lettres_seules).astype(np.uint8))
             return int((st[1:, cv2.CC_STAT_AREA] >= max(20, 0.005 * m.sum())).sum())
+        # (ou bien beaucoup de lettres séparées, même avec un morceau de décor : « BRUNO » et le haut d'un rideau pris
+        # pour un tram ; refait, le bord du cadre de la photo ondulait, essais du 08/12/2026)
         faux = [i for i, (mot, m) in enumerate(objets)
-                if mot != "person" and (m & autour_l).sum() > 0.35 * m.sum()
-                and (m & lettres_seules).sum() > 0.2 * m.sum() and morceaux(m) >= 4]
+                if mot != "person" and ((m & autour_l).sum() > 0.35 * m.sum()
+                                        and (m & lettres_seules).sum() > 0.2 * m.sum() and morceaux(m) >= 4
+                                        or (m & autour_l).sum() > 0.2 * m.sum()
+                                        and (m & lettres_seules).sum() > 0.12 * m.sum() and morceaux(m) >= 5)]
         if os.environ.get("PIXANE_TRACE_FOND"):
             print("objets sur les lettres :", [(mot, round(float((m & autour_l).sum() / max(1, m.sum())), 2),
                                                 round(float((m & lettres_seules).sum() / max(1, m.sum())), 2),
