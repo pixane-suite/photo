@@ -86,6 +86,28 @@ def visage_redresse(rgb: np.ndarray, M: np.ndarray) -> np.ndarray:
     return cv2.warpAffine(rgb, M, (COTE, COTE), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101)
 
 
+def fidelite_visage(rgb: np.ndarray, M: np.ndarray, restaure: np.ndarray) -> float:
+    """Écart moyen (0..255) entre le visage refait, ramené à la taille qu'il a dans la photo, et la photo. Faible :
+    GFPGAN a gardé le visage. Fort : il en a inventé un (fond flou, arrière d'une tête, visage trop petit ou de
+    côté : yeux et bouche dessinés là où la photo n'en montre pas)."""
+    import cv2
+    echelle = float(np.sqrt(abs(np.linalg.det(M[:, :2]))))            # carré 512 -> pixels de la photo
+    cote = int(max(8, min(COTE, round(COTE / max(echelle, 1e-6)))))
+    orig = cv2.resize(visage_redresse(rgb, M).astype(np.float32), (cote, cote), interpolation=cv2.INTER_AREA)
+    refait = cv2.resize(restaure.astype(np.float32), (cote, cote), interpolation=cv2.INTER_AREA)
+    s = max(0.8, cote / 40)
+    orig, refait = cv2.GaussianBlur(orig, (0, 0), s), cv2.GaussianBlur(refait, (0, 0), s)
+    ov = np.zeros((cote, cote), np.uint8)                             # le visage au milieu du carré
+    cv2.ellipse(ov, (cote // 2, int(cote * 0.55)), (int(cote * 0.28), int(cote * 0.36)), 0, 0, 360, 1, -1)
+    # la forme seulement (gris, moyenne enlevée) : une couleur un peu changée n'est pas une invention
+    m = ov > 0
+    go, gr = orig.mean(axis=2)[m], refait.mean(axis=2)[m]
+    return float(np.abs((go - go.mean()) - (gr - gr.mean())).mean())
+
+
+FIDELITE_MAXI = 16.0     # au-delà (+ 6 de fondu), le visage refait est inventé : laissé tel quel
+
+
 def recoller_visages(rgb: np.ndarray, visages: list[dict], matrices, restaures) -> tuple[np.ndarray, np.ndarray]:
     """Image (h, w, 3) float avec les visages restaurés remis en place, et leur poids 0..1 (bords fondus)."""
     import cv2
@@ -96,7 +118,14 @@ def recoller_visages(rgb: np.ndarray, visages: list[dict], matrices, restaures) 
     b = COTE // 10
     carre[b:-b, b:-b] = 1
     carre = cv2.GaussianBlur(carre, (0, 0), b / 2)
+    import os
     for v, M, r in zip(visages, matrices, restaures):
+        ecart = fidelite_visage(rgb, M, r)
+        if os.environ.get("PIXANE_TRACE_FOND"):
+            print("visage", v["cadre"], "écart", round(ecart, 1), flush=True)
+        garde = float(np.clip((FIDELITE_MAXI + 6 - ecart) / 6, 0, 1))   # fondu sur 6
+        if garde <= 0:
+            continue
         dos = cv2.warpAffine(r.astype(np.float32), M, (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
                              borderMode=cv2.BORDER_REPLICATE)
         pc = cv2.warpAffine(carre, M, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
@@ -104,7 +133,7 @@ def recoller_visages(rgb: np.ndarray, visages: list[dict], matrices, restaures) 
         noyau = max(3, int(fw * 0.12) | 1)
         zone = cv2.dilate((v["masque"] > 127).astype(np.uint8), np.ones((noyau, noyau), np.uint8)).astype(np.float32)
         zone = cv2.GaussianBlur(zone, (0, 0), max(1.0, fw * 0.05))
-        p = np.minimum(pc, zone)
+        p = np.minimum(pc, zone) * garde
         out = out * (1 - p[..., None]) + dos * p[..., None]
         poids_total = np.maximum(poids_total, p)
     return out, poids_total
@@ -800,6 +829,11 @@ class RetouchePlusMixin:
                     QMessageBox.warning(self, titre, tr("Le calcul s'est arrêté sans résultat."))
                     return
                 net, poids = recoller_visages(rgb, reps, matrices, restaures)
+                if poids.max() < 0.02:
+                    QMessageBox.information(self, titre, tr(
+                        "Aucun visage n'a pu être refait fidèlement (trop petit, trop flou ou vu de côté) : l'IA en "
+                        "aurait inventé un. La photo n'est pas changée."))
+                    return
                 self._dernier_visages = (net, poids)
 
                 def appliquer(a, p):

@@ -1623,6 +1623,7 @@
  "Ajouter la couleur de peinture au nuancier": "Add the paint colour to the swatches",
  "Angulaire": "Angle",
  "Aucun visage trouvé dans cette image.": "No face found in this image.",
+ "Aucun visage n'a pu être refait fidèlement (trop petit, trop flou ou vu de côté) : l'IA en aurait inventé un. La photo n'est pas changée.": "No face could be redone faithfully (too small, too blurry or seen from the side): the AI would have invented one. The photo is not changed.",
  "Aucun visage de face dans cette image : la restauration ne sait refaire que les visages vus de face (les deux yeux visibles). Un visage de profil est laissé tel quel.": "No face seen from the front in this image: the restoration can only redo faces seen from the front (both eyes visible). A face in profile is left as it is.",
  "Aucune action. ● Enregistrer, puis fais tes réglages : ils pourront être rejoués d'un clic sur d'autres photos.": "No action yet. ● Record, then make your adjustments: they can be replayed in one click on other photos.",
  "Aucune couleur trouvée dans ce fichier.": "No colour found in this file.",

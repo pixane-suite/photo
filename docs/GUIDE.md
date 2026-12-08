@@ -1532,7 +1532,8 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
   **GFPGAN** (vieille photo, photo floue ou trop petite), puis le remet en place, bords fondus. Curseur *Force* :
   100 % = le visage refait, moins = mélangé avec la photo (plus naturel ; GFPGAN peut changer un peu la couleur des
   yeux). Seuls les visages **vus de face** (les deux yeux visibles) sont refaits : un profil est laissé tel quel
-  (GFPGAN y inventait une barbe et des yeux). Modèle GFPGAN v1.4 (349 Mo, Apache-2.0), case *Restaurer les visages flous* à l'installation du moteur IA.
+  (GFPGAN y inventait une barbe et des yeux). Un visage que l'IA ne refait pas fidèlement (trop petit, trop flou, ou
+  une tache floue prise pour un visage) est aussi laissé tel quel : elle y aurait inventé des yeux et une bouche. Modèle GFPGAN v1.4 (349 Mo, Apache-2.0), case *Restaurer les visages flous* à l'installation du moteur IA.
 - **IA > Fluidité des visages (IA)…** : curseurs *Yeux plus grands*, *Visage plus fin*, *Nez plus fin*, *Sourire*,
   *Bouche plus large* (à gauche du milieu : l'inverse), avec l'aperçu en direct, pour tous les visages de la photo.
 - **IA > Changer les vêtements (IA)…** : T-shirt, chemise, costume et cravate, veste en cuir, pull, robe de soirée,
