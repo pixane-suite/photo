@@ -172,11 +172,28 @@ def lettres_nettes(rgb: np.ndarray) -> np.ndarray | None:
         if not liste:
             return None
         lt = fond_auto.lettres(rgb, liste)
-        if not lt.any() or lt.mean() > 0.35:
+        H, W = lt.shape
+        gris = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+        lisse = np.abs(cv2.Laplacian(cv2.GaussianBlur(gris, (0, 0), 1.0), cv2.CV_32F)) < 6
+        cadres = np.zeros((H, W), np.float32)
+        for b in liste:
+            # mot posé sur des aplats (bandeaux de couleur) dont les lettres n'ont pas été trouvées (texte bleu sur un
+            # bandeau jaune) : tout son cadre reste net. Flouter un aplat ne change rien, sauf au bord des lettres
+            x, y, l, h = cv2.boundingRect(b.astype(np.uint8))
+            m = max(2, h // 5)
+            x0, y0, x1, y1 = max(0, x - m), max(0, y - m), min(W, x + l + m), min(H, y + h + m)
+            tour = np.ones((y1 - y0, x1 - x0), bool)
+            tour[m:-m, m:-m] = False
+            if (lt & b).sum() < 0.45 * b.sum() and lisse[y0:y1, x0:x1][tour].mean() > 0.4:   # lettres non trouvées
+                cadres[y0:y1, x0:x1] = 1.0
+        if (not lt.any() and not cadres.any()) or lt.mean() > 0.35 or cadres.mean() > 0.5:
             return None
         e = max(2, round(0.002 * max(lt.shape)))
         m = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * e + 1,) * 2))
-        return cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, e / 2))
+        m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, e / 2))
+        if cadres.any():                                 # bord du cadre fondu : pas de rectangle visible
+            m = np.maximum(m, cv2.GaussianBlur(cadres, (0, 0), max(2.0, 4 * e)))
+        return m
     except Exception:                                   # le repérage ne doit jamais empêcher l'outil
         return None
 
