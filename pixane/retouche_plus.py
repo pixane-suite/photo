@@ -906,6 +906,14 @@ class RetouchePlusMixin:
             lettres = lettres_nettes(tableau(visible_avant.convertToFormat(FORMAT_IMAGE))[..., :3], False)
             if lettres is not None and lettres.shape == m.shape:
                 m = np.where(lettres > 0.3, 0, m).astype(np.uint8)
+                # petits morceaux restés entre les lettres (creux d'un « a ») : enlevés aussi, l'IA en faisait une
+                # main qui flotte
+                nb, lab, st, _c = cv2.connectedComponentsWithStats((m > 127).astype(np.uint8))
+                if nb > 2:
+                    plus_grand = st[1:, cv2.CC_STAT_AREA].max()
+                    petits = [i for i in range(1, nb) if st[i, cv2.CC_STAT_AREA] < 0.05 * plus_grand]
+                    if petits:
+                        m = np.where(np.isin(lab, petits), 0, m).astype(np.uint8)
             if cle == "photo":
                 from .creation import couvrir
                 from .document import Calque, Document
@@ -928,8 +936,10 @@ class RetouchePlusMixin:
             fond = cv2.dilate(fond, np.ones((5, 5), np.uint8))           # un liseré du sujet est refait aussi
             sel = _masque_vers_selection(fond).convertToFormat(QImage.Format_ARGB32_Premultiplied)
             self.historique.push(CommandeEtat(doc, doc.etat(), (doc.calques, doc.actif, sel), tr("Sélection du fond")))
-            self._lancer(titre, True, lambda nom: recettes.remplir(nom, texte, nb=nb), remplir_trous=True,
-                         variante=lambda nom, force: recettes.variante(nom, force, texte))
+            # « vide » : sur un grand fond, Flux ajoutait parfois une main ou un bras qui flotte (essais du 08/12/2026)
+            vide = texte + ", only the background itself, empty, with no other person, no hand, no arm and no text"
+            self._lancer(titre, True, lambda nom: recettes.remplir(nom, vide, nb=nb), remplir_trous=True,
+                         variante=lambda nom, force: recettes.variante(nom, force, vide))
         visible_avant = doc.base_ia().copy()
         self._detourage(tr("Recherche du sujet"), suite)
         return texte
