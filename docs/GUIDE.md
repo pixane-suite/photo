@@ -802,7 +802,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
 - **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par
   exemple le touriste ou la voiture d'un paysage. Un nouveau clic décoche ;
 - **Enlever ce qui est coché** : l'IA reconstruit le fond derrière ; ce qui n'est pas coché est **protégé** et ne
-  bouge pas ;
+  bouge pas. Un objet tenu par une personne enlevée (guitare, sac, parapluie) part avec elle. Si l'IA a gardé (ou
+  redessiné) une personne ou un objet coché, Pixane Photo le voit et refait un essai tout seul (un peu plus long) ;
 - **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
   puis relancez Récupérer le fond.
 - **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :

@@ -805,11 +805,50 @@ class ActionsPhotoIA:
             det = lambda g: np.abs(g - cv2.GaussianBlur(g, (0, 0), 2))
             return float(det(gris(r))[b].mean()) / max(float(det(gris(org))[tour].mean()), 0.3)
 
+        # contrôle : une personne cochée que Qwen a gardée (ou redessinée à sa place : une danseuse, un archer
+        # restaient, essais du 09/12/2026) est cherchée par SAM dans le résultat ; un autre tirage est alors fait
+        # (ou un objet coché : une voiture redessinée au lieu d'être enlevée)
+        personnes_c = []                                    # (mot, masque dans le canevas)
+        if groupes and elements:
+            from . import fond_choix
+            for mot, m, _o in elements:
+                if mot in fond_choix.OBJETS and m.shape == zone.shape:
+                    mc = (m & zone)[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+                    if mc.sum() > 0.002 * c[2] * c[3]:
+                        personnes_c.append((mot, mc))
+
+        def personnes_restees(img: QImage, annuler) -> int:
+            if not personnes_c or annuler.is_set():
+                return 0
+            try:
+                r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+                f = min(1.0, 1024 / max(r.shape[:2]))
+                sw, sh = max(16, int(r.shape[1] * f)), max(16, int(r.shape[0] * f))
+                nom_r = self.moteur.envoyer_image(en_png(cv2_resize(np.ascontiguousarray(r), (sw, sh))))
+                from . import fond_choix
+                mots_c = sorted({mot for mot, _m in personnes_c})
+                p, sorties = recettes.objets(nom_r, mots_c, (sw, sh),
+                                             [fond_choix.SEUILS[fond_choix.OBJETS.index(x)] for x in mots_c])
+                vues = {x: np.zeros((c[3], c[2]), bool) for x in mots_c}
+                for lib, dd in self.moteur.executer(p, sorties, annuler):
+                    parts = lib.split()
+                    if len(parts) < 2 or parts[1] == "1":
+                        continue
+                    mm = np.asarray(Image.open(io.BytesIO(dd)).convert("L")) > 127
+                    vues[mots_c[int(parts[0])]] |= cv2_resize(mm.astype(np.uint8), (c[2], c[3]), proche=True) > 0
+            except Exception:                               # SAM indisponible : pas de contrôle
+                return 0
+            n = sum(1 for mot, mc in personnes_c if (vues[mot] & mc).sum() > 0.5 * mc.sum())
+            if __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                print("éléments restés :", n, "sur", len(personnes_c), flush=True)
+            return n
+
         def controler(img, annuler, progres):
-            if tache is None or "nom" not in canevas_nom:
+            if (tache is None and not personnes_c) or "nom" not in canevas_nom:
                 return img, True
-            d = detail_tache(img)
-            if d >= 0.4 or annuler.is_set():
+            d = detail_tache(img) if tache is not None else 1.0
+            n = personnes_restees(img, annuler)
+            if (d >= 0.4 and n == 0) or annuler.is_set():
                 return img, True
             try:
                 p, sorties, morceaux = recettes.recuperer_fond_groupes(
@@ -820,7 +859,9 @@ class ActionsPhotoIA:
                     autre = QImage.fromData(donnees)
                     if not autre.isNull():
                         autre = autre.convertToFormat(FORMAT_IMAGE)
-                        if detail_tache(autre) > d:
+                        d2 = detail_tache(autre) if tache is not None else 1.0
+                        n2 = personnes_restees(autre, annuler) if n else 0
+                        if n2 < n or (n2 == n and d2 > d):
                             return autre, True
             except Exception:                               # le moteur refuse : la première reste
                 pass
@@ -961,7 +1002,10 @@ class ActionsPhotoIA:
                 enleves |= mm
         e = max(5, int(0.02 * max(enleves.shape))) | 1
         autour = cv2.dilate(enleves.astype(np.uint8), np.ones((e, e), np.uint8)) > 0
-        coches = [c or (m in fond_choix.PORTES and mm.sum() <= 0.03 * mm.size and (mm & autour).sum() > 0.15 * mm.sum())
+        # (une grande guitare tenue en travers, 5 % de l'image, restait flotter : essais du 09/12/2026 ; plus grande
+        # que 3 %, elle doit toucher ce qu'on enlève sur une bonne part)
+        coches = [c or (m in fond_choix.PORTES and (mm & autour).sum() > 0.15 * mm.sum() and mm.sum() <= 0.03 * mm.size
+                        or m in fond_choix.PORTES and (mm & autour).sum() > 0.3 * mm.sum() and mm.sum() <= 0.12 * mm.size)
                   for m, mm, c in zip(mots, masques, coches)]
         w, h = self.doc.taille()
         # l'ombre ou le reflet d'un objet coché fait partie de ce qu'on enlève (sinon il était bouché à l'envoi mais

@@ -776,7 +776,8 @@ light is often part of the scenery:
 - **I'll choose** unticks everything: then click in the image (or in the list) on what should be removed, for
   example the tourist or the car in a landscape. Another click unticks;
 - **Remove what is ticked**: the AI rebuilds the background behind it; what is not ticked is **protected** and does
-  not move;
+  not move. An object held by a removed person (guitar, bag, umbrella) goes with them. If the AI kept (or redrew) a
+  ticked person or object, Pixane Photo notices and makes another attempt by itself (a little longer);
 - **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
   the background again.
 - **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,
