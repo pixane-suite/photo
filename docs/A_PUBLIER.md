@@ -25,6 +25,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
   - Coloriser : la couleur est posée sur toute l'image (seul le visage était colorisé, le reste restait gris) ; la lumière et les détails restent ceux de la photo ; tons de peau naturels demandés (une joue devenait verte).
   - Changer la lumière : le résultat choisi est posé en entier ; une proposition où l'IA a recomposé l'image (recadrée, titre perdu) est écartée, pour Coloriser aussi.
   - Sélectionner / Remplacer le ciel : un titre posé sur le ciel n'est plus pris (entier ou à moitié) ; le creux de ses lettres prend le nouveau ciel.
+  - Supprimer les personnes : une consigne par personne envoyée à l'IA (un groupe de 4 restait en place et le décor changeait derrière lui).
   - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
   - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.

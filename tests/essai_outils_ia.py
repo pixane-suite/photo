@@ -171,6 +171,9 @@ def surveiller():
                 for t in d.findChildren(QPlainTextEdit):
                     if not t.toPlainText().strip():
                         t.setPlainText(CONSIGNES[outil])
+            if isinstance(d, ChoixPersonnes) and outil == "personnes" and not any(d.coches()):
+                d._tout(True)                            # seul le sujet principal : on l'efface quand même (l'essai)
+                noter("personnes : tout coché")
             # réglages avec aperçu (portrait, flou…) : le temps de calculer l'aperçu
             QTimer.singleShot(8000 if nom not in ("ChoixPersonnes",) else 1000, d.accept)
             e["dernier"] = time.time()

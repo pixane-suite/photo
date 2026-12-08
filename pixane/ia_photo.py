@@ -1086,6 +1086,14 @@ class ActionsPhotoIA:
                         if not c:
                             gardees |= mm.astype(np.uint8)
                     self._fond_proteger = cv2.dilate(gardees, np.ones((5, 5), np.uint8)) > 0 if gardees.any() else None
+                    # une phrase par personne, placée dans l'image (comme Récupérer le fond sans sélection) : avec
+                    # une seule consigne générale, Qwen gardait les 4 membres d'un groupe et changeait le décor
+                    # derrière eux (essais du 08/12/2026)
+                    from . import fond_choix
+                    choisies = [m for m, c in zip(masques, coches) if c]
+                    self._fond_consigne = fond_choix.consigne(["person"] * len(choisies), choisies)
+                    self._fond_elements = [("person", m, False) for m in choisies]
+                    self._fond_ombres_de = np.zeros(masques[0].shape, bool)
                     self.ia_recuperer_fond()
                 else:
                     self.ia_effacer()
