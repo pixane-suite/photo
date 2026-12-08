@@ -59,6 +59,7 @@ from . import mises_a_jour, personnages
 from .texte import Texte
 
 NOM = "Pixane Photo"
+NETTETE_RENFORT, NETTETE_RAYON = 0.7, 1.2     # Netteté (IA) : accentuation douce après RealESRGAN
 MIME_PLACE = "application/x-pixane-place"   # presse-papiers : place d'origine de ce qui a été copié dans Pixane
 
 
@@ -3909,8 +3910,72 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 plus["controler"] = traces
                 plus["elargir"] = (traces.elargir if plus.get("elargir") is None
                                    else np.maximum(plus["elargir"], traces.elargir))
+            if traces is None:
+                coupees = self._lettres_coupees()
+                if coupees is not None:
+                    plus["base"] = coupees
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
+
+    def _texte_a_cacher(self, rgb: np.ndarray) -> np.ndarray | None:
+        """Agrandir : le texte de la photo (titres de pochettes), caché à l'IA pendant le calcul. Elle le prolongeait
+        dans l'ajout en faux mots (« JORDANATA », « FACILFOE », essais du 08/12/2026). None : pas de texte, repérage
+        absent, ou texte qui fait l'essentiel de l'image (sans lui, l'IA n'aurait plus rien pour prolonger)."""
+        import cv2
+        from . import fond_auto
+        if not fond_auto.modele_texte_present():
+            return None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            rgb = np.ascontiguousarray(rgb[..., :3])
+            liste = fond_auto.mots(rgb)
+            if not liste:
+                return None
+            lt = fond_auto.lettres(rgb, liste)
+            H, W = lt.shape
+            r = max(2, round(0.003 * max(H, W)))       # le bord adouci et l'ombre des lettres
+            lt = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+            return lt if 0 < lt.mean() < 0.35 else None
+        except Exception:                                # le repérage ne doit jamais empêcher d'agrandir
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _lettres_coupees(self) -> QImage | None:
+        """Effacer / Remplir sans consigne, quand la sélection coupe un texte (un titre à moitié pris) : les morceaux
+        de lettres pris dans la sélection sont bouchés avec les couleurs voisines avant l'envoi. Sinon LaMa et Flux
+        prolongeaient les traits et inventaient de faux mots (« Saotegic Caused to », essais du 08/12/2026). Les
+        lettres hors de la sélection ne changent pas. None : pas de texte touché (ou repérage absent)."""
+        import cv2
+        from . import fond_auto, fond_choix
+        if not fond_auto.modele_texte_present():
+            return None
+        doc = self.doc
+        zone = masque(doc.selection) > 127
+        base = doc.base_ia(masque(doc.selection))
+        rgba = tableau(base.convertToFormat(FORMAT_IMAGE)).copy()
+        H, W = rgba.shape[:2]
+        if zone.shape != (H, W) or not zone.any():
+            return None
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+            liste = [b for b in fond_auto.mots(rgb) if (b & zone).any()]
+            if not liste:
+                return None
+            lt = fond_auto.lettres(rgb, liste) & zone
+            if lt.sum() < 20:
+                return None
+            r = max(2, round(0.002 * max(H, W)))       # le bord adouci des lettres
+            lt = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+            lt &= zone
+            rgba[..., :3] = fond_choix.boucher(rgba[..., :3], lt)
+        except Exception:                                # le repérage ne doit jamais empêcher d'effacer
+            return None
+        finally:
+            QApplication.restoreOverrideCursor()
+        img = QImage(np.ascontiguousarray(rgba).data, W, H, W * 4, FORMAT_IMAGE).copy()
+        return img.convertToFormat(base.format())
 
     def _traces_texte(self):
         """Effacer sur du texte (la sélection est surtout faite de mots repérés par PP-OCRv4) : après Flux, Qwen-Image-
@@ -4002,8 +4067,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def ia_remplir(self):
         if self.doc and self._verifier_verrou(tr("Remplir")) and self._verifier_selection():
             texte = self.texte_remplir.text().strip()
+            plus = {}
+            if not texte:
+                coupees = self._lettres_coupees()
+                if coupees is not None:
+                    plus["base"] = coupees
             self._lancer(tr("Remplir"), True, lambda nom: recettes.remplir(nom, texte), remplir_trous=True,
-                         variante=lambda nom, force: recettes.variante(nom, force, texte))
+                         variante=lambda nom, force: recettes.variante(nom, force, texte), **plus)
 
     def ia_agrandir(self):
         if not self.doc:
@@ -4124,8 +4194,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             total = [a + m for a, m in zip(ajout, abime)]
         w, h = image.width(), image.height()
         v = {cle: t * 100 / n for cle, t, n in zip(("haut", "bas", "gauche", "droite"), total, (h, h, w, w))}
-        png, geo, orig = preparer(a_plat(tableau(image.convertToFormat(FORMAT_IMAGE))), **v, enlever_lisere=False,
-                                  pixels=self._pixels_agrandir())
+        rgb_sain = a_plat(tableau(image.convertToFormat(FORMAT_IMAGE)))
+        png, geo, orig = preparer(rgb_sain, **v, enlever_lisere=False, pixels=self._pixels_agrandir(),
+                                  cacher=self._texte_a_cacher(rgb_sain))
 
         def raccord(img: QImage) -> QImage:
             flux, net, k = detramer(tableau(img)[:, :, :3]), None, a_rendre_net(geo)
@@ -4348,7 +4419,20 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def ia_nettete(self):
         titre = tr("Netteté (IA)")
         if self.doc and self._verifier_verrou(titre):
-            self._lancer(titre, False, lambda nom: recettes.nettete_ia(nom), apres=self._dans_selection(titre))
+            dans = self._dans_selection(titre)
+
+            def apres(img: QImage) -> QImage:
+                # RealESRGAN nettoie autant qu'il précise : seul, le détail ne gagnait rien (essais du 08/12/2026).
+                # Sur cette image propre, une accentuation douce des contours rend la photo nette sans faire
+                # ressortir le bruit ni dessiner de halo.
+                import cv2
+                a = tableau(img.convertToFormat(FORMAT_IMAGE)).astype(np.float32)
+                c = a[..., :3]
+                a[..., :3] = c + NETTETE_RENFORT * (c - cv2.GaussianBlur(c, (0, 0), NETTETE_RAYON))
+                q = np.ascontiguousarray(np.clip(a + 0.5, 0, 255).astype(np.uint8))
+                h, w = q.shape[:2]
+                return dans(QImage(q.data, w, h, w * 4, FORMAT_IMAGE).copy())
+            self._lancer(titre, False, lambda nom: recettes.nettete_ia(nom), apres=apres)
 
     def ia_modifier(self):
         """Modifier avec une consigne (Flux Kontext) : sur la sélection, le style gardé (voir modifier_ia)."""

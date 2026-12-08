@@ -40,7 +40,7 @@ NB_RESTAURER = 2
 TEXTE_RESTAURER = ("Restore this old damaged photo: remove scratches, dust, creases, stains and film grain, repair "
                    "torn or missing parts, fix faded contrast, make faces and details sharp and natural. Keep exactly "
                    "the same people, faces, expressions, clothes, pose, framing and composition.")
-TEXTE_COLORISER = (" Colorize it with natural, realistic colors.")
+TEXTE_COLORISER = (" Colorize it with natural, realistic colors and natural skin tones on every face.")
 TEXTE_GARDER_COULEURS = (" Keep exactly the original colors: if the photo is black and white or sepia, keep it so, "
                          "do not colorize it.")
 
@@ -71,7 +71,8 @@ _profondeur: dict = {"fichier": None}
 DESCRIPTION = "qwen3.5_2b_bf16.safetensors"     # Qwen3.5 2B : décrit l'image (Agrandir, description automatique)
 _description: dict = {"fichier": None}
 # Coloriser, changer la lumière (Flux Kontext) ; remplacer le ciel (Flux Fill) : consignes en anglais
-TEXTE_COLORISER_SEUL = ("Colorize this black and white photo with natural, realistic colors. Keep exactly the same "
+TEXTE_COLORISER_SEUL = ("Colorize this black and white photo with natural, realistic colors and natural skin tones "
+                        "on every face, with no green or blue tint on the skin. Keep exactly the same "
                         "people, faces, expressions, objects, details, lighting, framing and composition.")
 TEXTE_LUMIERE = ("Relight this photo: {lumiere}. Keep exactly the same people, faces, expressions, objects, details, "
                  "colors of the objects, framing and composition; only the lighting changes. Do not add any new object, lamp or "
@@ -654,13 +655,21 @@ def debruitage_disponible() -> bool:
     return _scunet["ok"]
 
 
+# part de l'original remise dans « Naturel » : SCUNet seul lisse la peau comme de la cire (essais du 08/12/2026) ;
+# un quart du grain d'origine rend la photo vivante sans faire revenir les blocs de compression.
+NATUREL_BRUIT = 0.25
+
+
 def debruiter(image: str):
-    """SCUNet : enlève le bruit (grain, compression JPEG) en gardant les détails ; même taille."""
+    """SCUNet : enlève le bruit (grain, compression JPEG) en gardant les détails ; même taille. Deux propositions :
+    « Naturel » (un peu du grain d'origine gardé, d'abord) et « Bruit réduit » (SCUNet seul)."""
     p = {"10": _n("LoadImage", image=image),
          "11": _n("UpscaleModelLoader", model_name=SCUNET),
          "12": _n("ImageUpscaleWithModel", upscale_model=["11", 0], image=["10", 0]),
+         "14": _n("ImageBlend", image1=["12", 0], image2=["10", 0], blend_factor=NATUREL_BRUIT, blend_mode="normal"),
+         "15": _n("PreviewImage", images=["14", 0]),
          "13": _n("PreviewImage", images=["12", 0])}
-    return p, {"13": tr("Bruit réduit")}
+    return p, {"15": tr("Naturel"), "13": tr("Bruit réduit")}
 
 
 def nettete_ia(image: str):

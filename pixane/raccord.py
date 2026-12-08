@@ -49,6 +49,7 @@ class Geometrie:
     taille: tuple[int, int]               # taille finale (l, h)
     travail: tuple[int, int]              # taille de travail (l, h)
     bande: tuple[float, float]            # largeur réelle de la bande de raccord (x, y)
+    garder: np.ndarray | None = None      # texte de l'original (bool, taille de orig) : caché à l'IA, gardé intact
 
 
 def _lisere(lignes: np.ndarray) -> int:
@@ -118,10 +119,11 @@ def lisere_auto(original: np.ndarray) -> tuple[int, int, int, int]:
 
 
 def preparer(original: np.ndarray, haut: float, bas: float, gauche: float, droite: float,
-             enlever_lisere: bool = True, pixels: int | None = None):
+             enlever_lisere: bool = True, pixels: int | None = None, cacher: np.ndarray | None = None):
     """original : (h, w, 3) uint8. Renvoie (png RGBA pour ComfyUI, géométrie, original sans liseré).
     enlever_lisere=False quand le bord abîmé a déjà été choisi (et retiré) dans Pixane. pixels : taille de travail
-    (PIXELS_TRAVAIL sinon)."""
+    (PIXELS_TRAVAIL sinon). cacher : (h, w) bool, ce que l'IA ne doit pas voir (le texte : elle le prolongeait en faux
+    mots dans l'ajout) ; bouché avec les couleurs voisines dans la toile envoyée, l'original reste intact."""
     lum = _lumi(original.astype(np.float32))
     auto = enlever_lisere
     ch = _lisere(lum.mean(axis=1)) if auto and haut > 0 else 0
@@ -142,7 +144,12 @@ def preparer(original: np.ndarray, haut: float, bas: float, gauche: float, droit
     # l'original réduit, posé sur la toile de travail ; l'ajout est rempli en prolongeant les bords
     x0, y0 = round(mg * sx), round(mh * sy)
     wt, ht = max(1, round((w + mg) * sx) - x0), max(1, round((h + mh) * sy) - y0)
-    petit = np.asarray(Image.fromarray(orig).resize((wt, ht), Image.LANCZOS))
+    vu, garder = orig, None
+    if cacher is not None and cacher.shape == original.shape[:2]:
+        c = cacher[ch:h0 - cb, cg:w0 - cd]
+        if c.any():
+            vu, garder = _sans_texte(orig, c), c
+    petit = np.asarray(Image.fromarray(vu).resize((wt, ht), Image.LANCZOS))
     toile = np.pad(petit, ((y0, Ht - y0 - ht), (x0, Wt - x0 - wt), (0, 0)), mode="edge")
 
     # zone à peindre : tout sauf l'original rétréci de la bande de raccord, côtés agrandis seulement
@@ -158,8 +165,16 @@ def preparer(original: np.ndarray, haut: float, bas: float, gauche: float, droit
     tampon = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(tampon, "PNG", compress_level=1)
     geo = Geometrie(coupe=(ch, cb, cg, cd), marges=(mh, mb, mg, md), taille=(W, H), travail=(Wt, Ht),
-                    bande=(b / sx, b / sy))
+                    bande=(b / sx, b / sy), garder=garder)
     return tampon.getvalue(), geo, orig
+
+
+def _sans_texte(orig: np.ndarray, garder: np.ndarray | None) -> np.ndarray:
+    """L'original avec son texte bouché par les couleurs voisines (ce que l'IA et « Fond prolongé » regardent)."""
+    if garder is None or not garder.any():
+        return orig
+    from .fond_choix import boucher
+    return boucher(orig, garder)
 
 
 def _lisser(profil: np.ndarray, sigma: float) -> np.ndarray:
@@ -465,7 +480,8 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0) -> np.ndarr
     """Proposition « Fond prolongé », sans IA : le fond uni ou en dégradé de la photo est continué au-delà des
     bords (ligne par ligne, colonne par colonne), avec le même grain que la photo. Ni tourbillon ni raccord
     visible. None si les bords à prolonger ne sont pas unis (un objet y touche le bord : il serait étiré)."""
-    O = orig.astype(np.float32)
+    vrai = orig
+    O = _sans_texte(orig, geo.garder).astype(np.float32)   # un titre près du bord n'empêche plus le Fond prolongé
     if not _uni(O, geo.marges):
         return None
     W, H = geo.taille
@@ -505,7 +521,7 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0) -> np.ndarr
     n = bruit() * sl
     G = np.dstack([n + bruit() * float(sc[c]) for c in range(3)])
     R = base + G * t                                       # pas de grain ajouté sur la photo elle-même
-    R[mh:mh + h, mg:mg + w] = O
+    R[mh:mh + h, mg:mg + w] = vrai
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)
 
 
@@ -648,6 +664,10 @@ def _assembler(orig: np.ndarray, R: np.ndarray, geo: Geometrie, renforcer: bool 
         a = np.clip((d - c) / (2 * q) + 0.5, 0, 1)
         bord = np.clip(d / max(1.0, 0.15 * n), 0, 1)           # tout au bord : toujours l'ajout (pas de marche)
         alpha = np.minimum(alpha, np.minimum(a, bord))
+    if geo.garder is not None and geo.garder.shape == (h, w):
+        # le texte (caché à l'IA) reste l'original jusqu'au bord : la couture ne passe plus dans les lettres
+        g = _flou(geo.garder.astype(np.float32)[:, :, None], 1.5)[:, :, 0]
+        alpha = np.maximum(alpha, np.clip(g * 2, 0, 1))
     alpha = (alpha * alpha * (3 - 2 * alpha))[:, :, None]   # transition douce
     R[y0:y0 + h, x0:x0 + w] = alpha * O + (1 - alpha) * R[y0:y0 + h, x0:x0 + w]
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)

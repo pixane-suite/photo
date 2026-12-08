@@ -663,6 +663,7 @@ class ActionsPhotoIA:
             import os
             if os.environ.get("PIXANE_TRACE_FOND"):
                 from pathlib import Path
+                Path(os.environ["PIXANE_TRACE_FOND"]).mkdir(parents=True, exist_ok=True)
                 n = len(list(Path(os.environ["PIXANE_TRACE_FOND"]).glob("retour*.png")))
                 Image.fromarray(np.ascontiguousarray(res)).save(Path(os.environ["PIXANE_TRACE_FOND"]) / f"retour{n}.png")
             if groupes:                                    # groupe par groupe : couleurs et lumière calées sur
@@ -926,24 +927,62 @@ class ActionsPhotoIA:
             "le moteur IA permet de l'ajouter (case « Flux Kontext »)."))
         return False
 
-    def _kontext(self, titre: str, consigne: str, nom_calque: str, suffixe: str):
+    def _kontext(self, titre: str, consigne: str, nom_calque: str, suffixe: str, finir=None, entier: bool = False,
+                 cadrage: float | None = None):
         """Consigne toute prête (en anglais) envoyée à Flux Kontext, comme « Modifier avec une consigne » : sur la
-        sélection s'il y en a une, sinon sur toute l'image."""
+        sélection s'il y en a une, sinon sur toute l'image. finir(original, résultat) -> résultat (RGB uint8, image
+        entière) : retouche de Pixane sur chaque proposition (Coloriser : seulement la couleur de l'IA). cadrage :
+        ressemblance minimale des contours (modifier_ia.meme_cadrage) ; en dessous, la proposition est écartée
+        (Flux Kontext recompose parfois l'image : visage recadré, titre perdu)."""
         from . import modifier_ia
         from .document import masque
         doc = self.doc
         zone = None if doc.selection_vide() else masque(doc.selection).copy()
         prep = modifier_ia.preparer(doc, zone, self.a_ia_nouveau_calque.isChecked())
+        prep.entier = entier
         visible = tableau(doc.image.convertToFormat(FORMAT_IMAGE))
         self._lancer(titre, False, lambda nom: recettes.restaurer(nom, prep.taille, texte=consigne),
-                     png=prep.png, apres=lambda img: modifier_ia.image_complete(prep, img),
+                     png=prep.png, apres=lambda img: self._kontext_fini(prep, img, visible, finir),
+                     controler=None if cadrage is None else
+                     (lambda img, annuler, progres: (img, modifier_ia.meme_cadrage(prep, img) >= cadrage)),
                      placer=lambda image: modifier_ia.etat(doc, prep, image, nom_calque),
                      vue=lambda img: modifier_ia.vue(prep, img, visible), nom_calque=nom_calque, suffixe=suffixe)
+
+    @staticmethod
+    def _kontext_fini(prep, img: QImage, visible: np.ndarray, finir) -> QImage:
+        from . import modifier_ia
+        from .document import qimage_rgba
+        complete = modifier_ia.image_complete(prep, img)
+        if finir is None:
+            return complete
+        r = tableau(complete.convertToFormat(FORMAT_IMAGE))
+        if r.shape[:2] != visible.shape[:2]:
+            return complete
+        out = r.copy()
+        out[..., :3] = finir(np.ascontiguousarray(visible[..., :3]), np.ascontiguousarray(r[..., :3]))
+        return qimage_rgba(np.ascontiguousarray(out))
+
+    @staticmethod
+    def _couleur_seule(original: np.ndarray, resultat: np.ndarray) -> np.ndarray:
+        """Coloriser : la lumière et les détails de la photo, la couleur de l'IA (espace Lab). Flux Kontext
+        changeait un peu les visages et les détails ; la couleur, plus douce, se pose sans décalage visible."""
+        import cv2
+        o = cv2.cvtColor(original.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+        r = cv2.cvtColor(resultat.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+        ab = r[..., 1:]
+        # couleur adoucie (un léger décalage de l'IA ne déborde pas des contours) : filtre guidé par la photo
+        try:
+            ab = np.dstack([cv2.ximgproc.guidedFilter(o[..., 0] / 100, ab[..., k].copy(), 4, 1e-3) for k in (0, 1)])
+        except AttributeError:
+            ab = cv2.GaussianBlur(ab, (0, 0), 1.0)
+        lab = np.dstack([o[..., 0], ab]).astype(np.float32)
+        return np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
 
     def ia_coloriser(self):
         titre = tr("Coloriser")
         if self.doc and self._verifier_verrou(titre) and self._kontext_present(titre):
-            self._kontext(titre, recettes.TEXTE_COLORISER_SEUL, tr("Colorisé"), tr("_colorise"))
+            self._kontext(titre, recettes.TEXTE_COLORISER_SEUL, tr("Colorisé"), tr("_colorise"),
+                          finir=self._couleur_seule, entier=True, cadrage=0.7)
 
     def ia_lumiere(self):
         titre = tr("Changer la lumière")
@@ -955,7 +994,7 @@ class ActionsPhotoIA:
             return
         self.reglages.setValue("lumiere_style", cle)
         self._kontext(titre, recettes.TEXTE_LUMIERE.format(lumiere=recettes.LUMIERES[cle]), tr("Lumière"),
-                      tr("_lumiere"))
+                      tr("_lumiere"), entier=True, cadrage=0.5)
 
     # ---------------------------------------------------------- supprimer les personnes
     def ia_supprimer_personnes(self):

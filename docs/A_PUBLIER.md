@@ -19,6 +19,13 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- Grande série d'essais sur 43 pochettes et vignettes (08/12/2026), tous les outils IA :
+  - Agrandir : un titre près du bord n'est plus prolongé en faux mots dans l'ajout (le texte est caché à l'IA puis remis tel quel) ; la couture ne passe plus dans les lettres ; « Fond prolongé » est proposé même avec un titre près du bord.
+  - Effacer, Remplir (sans texte) : une zone qui coupe un titre ne fait plus inventer de faux mots (les morceaux de lettres sont bouchés avant l'IA).
+  - Coloriser : la couleur est posée sur toute l'image (seul le visage était colorisé, le reste restait gris) ; la lumière et les détails restent ceux de la photo ; tons de peau naturels demandés (une joue devenait verte).
+  - Changer la lumière : le résultat choisi est posé en entier ; une proposition où l'IA a recomposé l'image (recadrée, titre perdu) est écartée, pour Coloriser aussi.
+  - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
+  - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.
 - Supprimer les personnes : les personnes gardées ne sont plus touchées (ni ombre ni fondu), même collées à une personne effacée.
 - Effacer sur du texte : plus de voile rose ni de liseré à la place des lettres ; sélection un peu élargie pour prendre le bord adouci des lettres.

@@ -566,7 +566,9 @@ Removes what is painted in red and rebuilds the background.
 ### Fill (Shift+R)
 Redraws the area painted in red.
 - **Without text** (recommended): the AI invents something that fits the rest of the photo. It starts from the
-  background cleaned by LaMa: even next to a title, it does not invent letters again.
+  background cleaned by LaMa: even next to a title, it does not invent letters again. If the area cuts through a
+  title, the pieces of letters inside the area are first filled with the surrounding colours (no fake words); the
+  rest of the title does not change. The same goes for **Erase**.
 - **With text** ("Optional text" field, preferably in English): describes what you want to see instead.
 - 3 options, about 1 minute each.
 
@@ -660,7 +662,9 @@ Two frames appear on the photo:
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
-  edge (it would be stretched). *Start from this one* and *Full resolution* do not apply to it (it is already at
+  edge (it would be stretched); a title near the edge does not prevent it.
+- **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as
+  it was. The AI no longer extends it into fake words in the addition. *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
 - **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
   photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1
@@ -817,10 +821,12 @@ Applies to the chosen layer (inside the selection if there is one); every face f
 These three actions work on the visible image; if there is a **selection**, only its inside changes. Like the other
 AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
 - **Reduce noise (AI)**: removes grain (night or phone photos) and JPEG compression artefacts while keeping detail.
-  **SCUNet** model (Apache-2.0, 72 MB). A few seconds.
-- **Sharpen (AI)**: makes a slight blur sharper (edges, text, details): the photo is enlarged ×4 by RealESRGAN
-  then brought back to its size. It also smooths grain: on a very textured photo, the *Sharpen* filter (Filters
-  menu) may be better. 15 to 20 seconds.
+  **SCUNet** model (Apache-2.0, 72 MB). A few seconds. Two proposals: **Natural** (offered first: a little of the
+  original grain is kept, so skin does not look waxy) and **Noise reduced** (all the noise removed).
+- **Sharpen (AI)**: makes a slight blur sharper (edges, text, details): the photo is enlarged ×4 by RealESRGAN,
+  which cleans it, then brought back to its size; Pixane Photo then gently enhances the edges (no halo, and the
+  noise does not come back). On a very textured photo, the *Sharpen* filter (Filters menu) may be better. 15 to
+  20 seconds.
 - **Restore an old photo…**: the AI **redraws** the whole photo, removing scratches, stains, dust, creases and
   grain, and making contrast and faces sharper. The photo keeps **exactly its size and proportions**.
   - **Restore** keeps the **original colours**: a black & white or sepia photo stays so, a colour photo keeps its
@@ -844,11 +850,13 @@ AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
   tree, the AI may leave a small shifted remnant: choose the best proposal, or retouch it (stamp, Erase). The sky
   stays selected: to match it, a colour adjustment on the rest of the photo (Select > Invert) often helps.
 - **AI > Colorize**: adds natural colours to a black & white photo (without restoring it); with a selection, only
-  inside it. Flux Kontext, two proposals, about 2 minutes each.
+  inside it. Flux Kontext, two proposals, about 2 minutes each. The AI only provides the **colour**: the light and
+  the details stay those of the photo (no face or detail changed), and the colour is applied to the whole image.
 - **AI > Change the lighting…**: golden late-day light, soft studio light, strong light from the left or the right,
   backlight, night lit by street lamps, coloured neon lights, overcast; an example thumbnail for each (double-click:
   choose and start). With a selection, only inside it. Flux Kontext redraws the photo with that
-  lighting, keeping the people and objects. Compare carefully: the AI may change small details.
+  lighting, keeping the people and objects. Compare carefully: the AI may change small details. A proposal where
+  the AI recomposed the image (reframed, title lost) is discarded automatically, for Colorize too.
 - **Filters > Depth blur (AI)…**: like a camera's background blur. The AI computes the distance of each point (a few
   seconds); a window shows that map (light = near, dark = far): **click what must stay sharp** (at first: the
   nearest thing). **Blur** sets the strength, **Sharp zone** the depth kept sharp around the point. **Keep the

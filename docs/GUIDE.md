@@ -584,7 +584,9 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
 - **Sans texte** (recommandé) : l'IA invente ce qui va bien avec le reste de la photo. Elle part du fond nettoyé
-  par LaMa : même près d'un titre, elle ne réinvente pas de lettres.
+  par LaMa : même près d'un titre, elle ne réinvente pas de lettres. Si la zone coupe un titre, les morceaux de
+  lettres pris dans la zone sont d'abord bouchés avec les couleurs voisines (pas de faux mots) ; le reste du titre
+  ne change pas. Pareil pour **Effacer**.
 - **Avec un texte** (champ « Texte facultatif », en anglais de préférence) : décrit ce qu'on veut voir à la place.
 - 3 propositions, environ 1 minute chacune.
 
@@ -682,7 +684,9 @@ Deux cadres apparaissent sur la photo :
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
-  si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
+  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
+- **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
+  L'IA ne le prolonge plus en faux mots dans l'ajout. *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
   photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image
@@ -844,10 +848,13 @@ S'applique au calque choisi (dans la sélection s'il y en a une) ; tous les visa
 Ces trois actions travaillent sur l'image visible ; s'il y a une **sélection**, le résultat ne change que
 l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi (Ctrl+Z annule).
 - **Réduire le bruit (IA)** : enlève le grain (photo de nuit, téléphone) et les défauts de compression JPEG en
-  gardant les détails. Modèle **SCUNet** (Apache-2.0, 72 Mo). Quelques secondes.
+  gardant les détails. Modèle **SCUNet** (Apache-2.0, 72 Mo). Quelques secondes. Deux propositions : **Naturel**
+  (proposée d'abord : un peu du grain d'origine est gardé, la peau ne devient pas lisse comme de la cire) et
+  **Bruit réduit** (tout le bruit enlevé).
 - **Netteté (IA)** : rend un flou léger plus net (contours, textes, détails) : la photo est agrandie ×4 par
-  RealESRGAN puis ramenée à sa taille. Elle lisse aussi le grain : sur une photo très texturée, le filtre
-  *Netteté* (menu Filtres) peut être préférable. 15 à 20 secondes.
+  RealESRGAN, qui la nettoie, puis ramenée à sa taille ; Pixane Photo accentue ensuite doucement les contours
+  (sans halo et sans faire ressortir le bruit). Sur une photo très texturée, le filtre *Netteté* (menu Filtres)
+  peut être préférable. 15 à 20 secondes.
 - **Restaurer une vieille photo…** : l'IA **redessine** toute la photo en enlevant rayures, taches, poussières,
   plis et grain, et en rendant le contraste et les visages plus nets. La photo garde **exactement sa taille et ses
   proportions**.
@@ -876,12 +883,15 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
   meilleure proposition, ou retouchez (tampon, Effacer). Le ciel reste sélectionné : pour l'harmoniser, un réglage de
   couleur sur le reste de la photo (Sélection > Inverser) aide souvent.
 - **IA > Coloriser** : met des couleurs naturelles à une photo en noir et blanc (sans la restaurer) ; avec une
-  sélection, seulement dedans. Flux Kontext, deux propositions, environ 2 minutes chacune.
+  sélection, seulement dedans. Flux Kontext, deux propositions, environ 2 minutes chacune. L'IA ne fournit que la
+  **couleur** : la lumière et les détails restent ceux de la photo (aucun visage ni détail changé), et la couleur
+  est posée sur toute l'image.
 - **IA > Changer la lumière…** : lumière dorée de fin de journée, lumière douce de studio, lumière marquée venant
   de la gauche ou de la droite, contre-jour, nuit éclairée par des lampadaires, néons colorés, temps couvert ; une
   vignette d'exemple pour chacune (double-clic : choisir et lancer). Avec une sélection, seulement dedans. Flux
   Kontext redessine la photo avec cette lumière, en gardant les personnes et les objets. Comparez bien : l'IA peut
-  changer de petits détails.
+  changer de petits détails. Une proposition où l'IA a recomposé l'image (recadrée, titre perdu) est écartée
+  d'office, pour Coloriser aussi.
 - **Filtres > Flou selon la profondeur (IA)…** : comme le flou d'arrière-plan d'un appareil photo. L'IA calcule la
   distance de chaque point (quelques secondes) ; une fenêtre montre cette carte (clair = proche, foncé = loin) :
   **cliquez sur ce qui doit rester net** (au départ : ce qui est le plus proche). **Flou** règle la force, **Zone

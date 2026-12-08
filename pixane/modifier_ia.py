@@ -39,6 +39,7 @@ class Preparation:
     png: bytes                     # zone de travail, à plat, pour ComfyUI
     calque: np.ndarray | None      # (H, W, 4) RGBA du calque cible avant (None : nouveau calque)
     reference: float = 0.5         # écart au fond (0..1) d'un pixel bien plein du calque (pour le détourage)
+    entier: bool = False           # changement de toute l'image (Coloriser, Lumière) : tout le résultat est gardé
 
     @property
     def taille(self) -> tuple[int, int]:
@@ -109,6 +110,27 @@ def reference_plein(rgba: np.ndarray, fond: int) -> float:
     return float(np.clip(np.percentile(ecart, 40), 0.15, 1.0))
 
 
+def _structure(rgb: np.ndarray) -> np.ndarray:
+    """Contours de l'image, petite et normalisée (pour comparer deux cadrages)."""
+    import cv2
+    g = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    h, w = g.shape
+    g = cv2.GaussianBlur(cv2.resize(g, (160, max(16, round(160 * h / w))), interpolation=cv2.INTER_AREA), (0, 0), 1.0)
+    m = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1))
+    return (m - m.mean()) / (m.std() + 1e-6)
+
+
+def meme_cadrage(prep: Preparation, resultat: QImage) -> float:
+    """Ressemblance des contours entre ce qui part vers l'IA et son résultat (1 : même image ; ~0,2 : image
+    recomposée, recadrée, texte disparu). Mesuré le 08/12/2026 : Coloriser, Restaurer, Lumière réussis 0,84 à 1,0 ;
+    une « Lumière » qui avait recadré le visage et perdu le titre : 0,21."""
+    import cv2
+    a = np.asarray(Image.open(io.BytesIO(prep.png)).convert("RGB"))
+    r = tableau(resultat.convertToFormat(FORMAT_IMAGE))[..., :3]
+    r = cv2.resize(np.ascontiguousarray(r), (a.shape[1], a.shape[0]), interpolation=cv2.INTER_AREA)
+    return float((_structure(a) * _structure(r)).mean())
+
+
 def image_complete(prep: Preparation, resultat: QImage) -> QImage:
     """Le morceau traité (à la taille de la zone de travail) remis dans l'image entière (RGB à plat)."""
     x, y, l, h = prep.rect
@@ -148,7 +170,9 @@ def pose(prep: Preparation, image: QImage) -> np.ndarray:
     r = tableau(image.convertToFormat(FORMAT_IMAGE))[..., :3]
     H, W = r.shape[:2]
     avant_plat = a_plat(prep.source, prep.fond)
-    garder = poids_zone(prep.zone, W, H) * _changement(avant_plat, r)
+    # Modifier : seulement là où l'IA change vraiment quelque chose. Coloriser, Lumière : partout (un léger
+    # changement de teinte était ignoré : seul le visage était colorisé, le reste restait gris, 08/12/2026)
+    garder = poids_zone(prep.zone, W, H) * (1.0 if prep.entier else _changement(avant_plat, r))
     x, y, l, h = prep.rect
     hors = np.ones((H, W), bool)
     hors[y:y + h, x:x + l] = False
