@@ -289,9 +289,19 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
             del objets[i], noms[i], ajouts[i], gardes[i]
     # le texte n'est écarté que si ses « lettres » remplissent l'objet (la silhouette elle-même) ; un texte écrit sur
     # un objet ou par-dessus reste du texte
-    concrets = [m for mot, m in objets if mot != "person" and GENRE.get(mot, "gene") == "gene"]
-    textes = [lt for lt, nl in zip(textes, noyaux)
-              if not any((nl & m).sum() > 0.5 * nl.sum() and (nl & m).sum() > 0.5 * m.sum() for m in concrets)]
+    concrets = [i for i, (mot, m) in enumerate(objets) if mot != "person" and GENRE.get(mot, "gene") == "gene"]
+    gardes_t = []
+    for lt, nl in zip(textes, noyaux):
+        silhouette = next((i for i in concrets if (nl & objets[i][1]).sum() > 0.5 * nl.sum()
+                           and (nl & objets[i][1]).sum() > 0.5 * objets[i][1].sum()), None)
+        if silhouette is None:
+            gardes_t.append(lt)
+        else:
+            # l'objet garde ces « lettres » : elles sont bouchées avec lui s'il est coché (un titre rouge « Bryan »
+            # pris pour un véhicule restait tel quel, Qwen ne l'enlevait pas ; essais du 08/12/2026). Pour une vraie
+            # silhouette (bateau à contre-jour), la boucher aide aussi Qwen à l'enlever.
+            ajouts[silhouette] = lt if ajouts[silhouette] is None else ajouts[silhouette] | lt
+    textes = gardes_t
     out: list[tuple[str, np.ndarray]] = [(TEXTE, lt) for lt in textes]
     poss: list[list[str]] = [[TEXTE] for _ in textes]
     if sujet_principal is not None and sujet_principal.shape == (H, W):
