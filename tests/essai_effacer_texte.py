@@ -1,7 +1,7 @@
 """IA > Effacer sur du texte : après Flux, Qwen-Image-Edit repeint les traces floues (fenetre._traces_texte).
 Vraie fenêtre et vrai moteur : le texte de l'image donnée est sélectionné (repérage + lettres de fond_auto), puis
 Effacer ; propositions capturées, la première posée ; les lettres doivent avoir disparu, le reste intact.
-Usage : essai_effacer_texte.py dossier_sortie image"""
+Usage : essai_effacer_texte.py dossier_sortie image [sélection.npy] (sinon : les lettres trouvées par fond_auto)"""
 import os
 import sys
 import time
@@ -37,7 +37,7 @@ f.show()
 f.charger(sys.argv[2])
 original = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE)).copy()
 rgb = np.ascontiguousarray(original[:, :, :3])
-lt = fond_auto.lettres(rgb, fond_auto.mots(rgb))
+lt = np.load(sys.argv[3]) if len(sys.argv) >= 4 else fond_auto.lettres(rgb, fond_auto.mots(rgb))
 m = np.where(lt, 255, 0).astype(np.uint8)
 sel = f.doc.selection
 p = QPainter(sel)

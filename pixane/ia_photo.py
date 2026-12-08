@@ -534,7 +534,7 @@ class ActionsPhotoIA:
         titre = tr("Récupérer le fond")
         if self.doc and self.doc.selection_vide():          # sans sélection : tout ce qui gêne (fond_auto.py)
             if self._verifier_verrou(titre) and self._fond_present(titre) and self._sam_present(titre):
-                self._fond_sans_selection(titre)
+                self._fond_choisir(titre)
             return
         if not (self.doc and self._verifier_verrou(titre) and self._verifier_selection()
                 and self._fond_present(titre)):
@@ -561,13 +561,16 @@ class ActionsPhotoIA:
         png = en_png(fond.morceau(rgb, zone, c))
         png_entoure = en_png(fond.entoure(rgb, zone, c))
         objet = {}                                         # nommé une seule fois (pas à chaque « Autres »)
+        consigne, self._fond_consigne = getattr(self, "_fond_consigne", None), None
+        if consigne:                                       # éléments cochés (sans sélection) : consigne toute faite
+            objet["nom"] = ""
 
         def fabriquer(nom):
             if "nom" not in objet:
                 p, sorties = recettes.nommer_objet(self.moteur.envoyer_image(png_entoure))
                 res = self.moteur.executer(p, sorties, threading.Event())
                 objet["nom"] = fond.nettoyer_nom(res[0][1].decode("utf-8", "replace")) if res else ""
-            return recettes.recuperer_fond(nom, objet["nom"], (c[2], c[3]), net=net)
+            return recettes.recuperer_fond(nom, objet["nom"], (c[2], c[3]), net=net, consigne=consigne)
 
         def apres(img: QImage) -> QImage:
             res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
@@ -582,162 +585,108 @@ class ActionsPhotoIA:
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond",
                      placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
 
-    def _choix_fond_auto(self, titre: str, nb_textes: int | None) -> tuple[bool, bool] | None:
-        """Petite fenêtre : enlever ce qui gêne, enlever aussi le texte. nb_textes None : texte pas cherché."""
-        from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox
-        d = QDialog(self)
-        d.setWindowTitle(titre)
-        lay = QVBoxLayout(d)
-        info = QLabel(tr("Aucune sélection : l'IA cherche elle-même ce qui gêne dans toute l'image. Le sujet "
-                         "principal est gardé. (Pour enlever une chose précise, sélectionne-la d'abord.)"))
-        info.setWordWrap(True)
-        lay.addWidget(info)
-        gene = QCheckBox(tr("Enlever ce qui gêne (passants, poubelles, voitures, panneaux…)"))
-        gene.setChecked(True)
-        lay.addWidget(gene)
-        if nb_textes is None:
-            texte = QCheckBox(tr("Enlever aussi le texte (repérage du texte indisponible)"))
-            texte.setEnabled(False)
-        elif nb_textes == 0:
-            texte = QCheckBox(tr("Enlever aussi le texte (aucun texte trouvé)"))
-            texte.setEnabled(False)
-        else:
-            texte = QCheckBox(tr("Enlever aussi le texte ({n} texte(s) trouvé(s) : titres, noms, panneaux…)",
-                                 n=nb_textes))
-            texte.setChecked(True)
-        lay.addWidget(texte)
-        boutons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        boutons.accepted.connect(d.accept)
-        boutons.rejected.connect(d.reject)
-        lay.addWidget(boutons)
-
-        def verifier():
-            boutons.button(QDialogButtonBox.Ok).setEnabled(gene.isChecked() or texte.isChecked())
-        gene.toggled.connect(verifier)
-        texte.toggled.connect(verifier)
-        if not d.exec():
-            return None
-        return gene.isChecked(), texte.isChecked() and texte.isEnabled()
-
-    def _fond_sans_selection(self, titre: str):
-        """IA > Récupérer le fond sans sélection (fond_auto.py) : texte enlevé d'abord (Effacer puis Qwen repeint
-        les traces), puis tout ce qui gêne (Qwen sur toute l'image, zones confirmées par SAM, sujet protégé)."""
+    def _fond_choisir(self, titre: str):
+        """IA > Récupérer le fond sans sélection (fond_choix.py) : textes (PP-OCRv4) et personnes / objets (SAM 3.1)
+        repérés, puis cochés dans une fenêtre (« Garder seulement le fond » : tout) ; ce qui est coché devient la
+        sélection et Récupérer le fond l'enlève (Qwen, consigne nommant ce qui est coché) ; le reste est protégé."""
         import io
-        from PySide6.QtWidgets import QApplication
-        from . import fond, fond_auto
-        from .document import qimage_rgba
+        import cv2
+        from .dialogues import Attente
+        from . import fond_auto, fond_choix
         doc = self.doc
-        base = doc.base_ia()
-        rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
-        rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+        rgb = np.ascontiguousarray(doc.rgb_pour_ia(doc.base_ia()))
         H, W = rgb.shape[:2]
-        liste = None
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            if not fond_auto.modele_texte_present():
-                fond_auto.telecharger_modele_texte()            # 4,7 Mo, une seule fois
-            liste = fond_auto.mots(rgb)
-        except Exception:                                     # pas d'internet, OpenCV… : sans le texte
-            liste = None
-        finally:
-            QApplication.restoreOverrideCursor()
-        choix = self._choix_fond_auto(titre, None if liste is None else len(liste))
-        if choix is None:
-            return
-        gene, texte = choix
-        liste = liste or []
+        annuler = threading.Event()
 
-        def en_png(a: np.ndarray, alpha: np.ndarray | None = None) -> bytes:
+        def calcul(progres):
+            try:
+                if not fond_auto.modele_texte_present():
+                    fond_auto.telecharger_modele_texte()        # 4,7 Mo, une seule fois
+                mots = fond_auto.mots(rgb)
+            except Exception:                                 # pas d'internet, OpenCV… : sans le texte
+                mots = []
+            f = min(1.0, 1536 / max(H, W))
+            sw, sh = max(16, int(W * f)), max(16, int(H * f))
             t = io.BytesIO()
-            if alpha is None:
-                Image.fromarray(np.ascontiguousarray(a), "RGB").save(t, "PNG", compress_level=1)
-            else:
-                Image.fromarray(np.ascontiguousarray(np.dstack([a, alpha])), "RGBA").save(t, "PNG", compress_level=1)
-            return t.getvalue()
+            Image.fromarray(cv2_resize(rgb, (sw, sh)), "RGB").save(t, "PNG", compress_level=1)
+            nom = self.moteur.envoyer_image(t.getvalue())
+            p, sorties = recettes.objets(nom, fond_choix.OBJETS, (sw, sh), fond_choix.SEUIL)
+            trouves = []
+            for lib, d in self.moteur.executer(p, sorties, annuler, progres):
+                parts = lib.split()
+                if len(parts) < 2 or parts[1] == "1":           # masque vide mis en tête de chaque liste
+                    continue
+                mm = np.asarray(Image.open(io.BytesIO(d)).convert("L")) > 127
+                if mm.mean() > 0.0002:
+                    trouves.append((fond_choix.OBJETS[int(parts[0])],
+                                    cv2_resize(mm.astype(np.uint8), (W, H), proche=True) > 0))
+            return fond_choix.elements(rgb, trouves, mots)
 
-        tw, th = fond.taille_envoi(W, H)
-        net = tw < 0.85 * W
-        png = en_png(cv2_resize(rgb, (tw, th)))
-        etat: dict = {}                                       # calculé une seule fois (pas à chaque « Autres »)
+        attente = Attente(titre, self)
+        attente.annuler.connect(annuler.set)
 
-        def executer(recette):
-            return self.moteur.executer(recette[0], recette[1], threading.Event())
+        def ok(liste):
+            attente.hide()
+            attente.deleteLater()
+            if doc is self.doc:
+                self._fond_choisi(titre, liste)
 
-        def lire(donnees: bytes) -> np.ndarray:
-            return np.asarray(Image.open(io.BytesIO(donnees)).convert("RGB"))
+        def echec(message):
+            attente.hide()
+            attente.deleteLater()
+            if message:
+                QMessageBox.warning(self, titre, message)
 
-        def enlever_texte():
-            m = fond_auto.lettres(rgb, liste)
-            if not m.any():
-                return rgb, m, rgb
-            nom = self.moteur.envoyer_image(en_png(rgb, np.where(m, 0, 255).astype(np.uint8)))
-            res = executer(recettes.effacer(nom, nb=1))
-            flux = [d for lib, d in res if lib.startswith("Flux")] or [res[0][1]]
-            return fond_auto.melanger(rgb, lire(flux[0]), m), m, None
+        t = self._tache(calcul, ok, echec)
+        t.progres.connect(attente.maj)
+        t.lancer()
+        attente.show()
 
-        def preparer():
-            if "img" in etat:
-                return
-            img, m, eff = rgb, np.zeros((H, W), bool), None
-            if texte:
-                eff, m, _ = enlever_texte()
-                if gene and m.any():                          # traces repeintes une fois, puis ce qui gêne
-                    nom = self.moteur.envoyer_image(en_png(cv2_resize(eff, (tw, th))))
-                    res = executer(recettes.recuperer_fond(nom, "", (W, H), nb=1, net=net,
-                                                           consigne=recettes.CONSIGNE_TRACES))
-                    img = fond_auto.finir_texte(rgb, eff, lire(res[0][1]), m, liste)
-                else:
-                    img = eff
-            etat.update(img=img, eff=eff, lettres=m)
-            if gene:                                          # SAM : objets et personnes de l'image de départ
-                f = min(1.0, 1536 / max(H, W))
-                sw, sh = max(16, int(W * f)), max(16, int(H * f))
-                nom = self.moteur.envoyer_image(en_png(cv2_resize(img, (sw, sh))))
-                trouves = []
-                for lib, d in executer(recettes.objets(nom, fond_auto.OBJETS, (sw, sh))):
-                    parts = lib.split()
-                    if len(parts) < 2 or parts[1] == "1":       # masque vide mis en tête de chaque liste
-                        continue
-                    mm = np.asarray(Image.open(io.BytesIO(d)).convert("L")) > 127
-                    if mm.mean() > 0.0002:
-                        trouves.append((fond_auto.OBJETS[int(parts[0])], cv2_resize(mm.astype(np.uint8), (W, H),
-                                                                                    proche=True) > 0))
-                etat["trouves"] = trouves
-                proteger = np.zeros((H, W), bool)
-                if not texte:
-                    for b in liste:
-                        proteger |= b
-                etat["proteger"] = proteger
-
-        def fabriquer(nom):
-            preparer()
-            if gene:
-                if texte and etat["lettres"].any():
-                    nom = self.moteur.envoyer_image(en_png(cv2_resize(etat["img"], (tw, th))))
-                return recettes.recuperer_fond(nom, "", (W, H), net=net, consigne=recettes.CONSIGNE_TOUT)
-            # texte seul : plusieurs propositions de traces repeintes
-            nom = self.moteur.envoyer_image(en_png(cv2_resize(etat["eff"], (tw, th))))
-            return recettes.recuperer_fond(nom, "", (W, H), net=net, consigne=recettes.CONSIGNE_TRACES)
-
-        def apres(image: QImage) -> QImage:
-            res = np.ascontiguousarray(tableau(image.convertToFormat(FORMAT_IMAGE))[:, :, :3])
-            if res.shape[:2] != (H, W):
-                res = cv2_resize(res, (W, H))
-            if gene:
-                img = etat["img"]
-                zz, _garde = fond_auto.zones(img, res, etat["trouves"], etat["proteger"])
-                out = fond.recoller(img, res, zz, (0, 0, W, H)) if zz.any() else img
-            elif etat["lettres"].any():
-                out = fond_auto.finir_texte(rgb, etat["eff"], res, etat["lettres"], liste)
-            else:
-                out = rgb
-            change = np.any(out != rgb, axis=2)
-            a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)
-            return qimage_rgba(np.dstack([out, a]))
-
-        nouveau = self.a_ia_nouveau_calque.isChecked()
-        self._lancer(titre, False, fabriquer, png=png, apres=apres, duree="fond_auto",
-                     placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+    def _fond_choisi(self, titre: str, liste: list):
+        """Fenêtre de choix des éléments trouvés, puis Récupérer le fond sur ce qui est coché."""
+        import cv2
+        from . import fond_choix
+        from .choix_personnes import ChoixPersonnes, union
+        if not liste:
+            QMessageBox.information(self, titre, tr(
+                "Rien à enlever n'a été trouvé (ni texte, ni personne, ni objet). Sélectionne ce qu'il faut enlever, "
+                "puis relance Récupérer le fond."))
+            return
+        mots = [m for m, _ in liste]
+        masques = [k for _, k in liste]
+        numeros: dict = {}
+        noms = []
+        for m in mots:
+            numeros[m] = numeros.get(m, 0) + 1
+            n = fond_choix.nom_affiche(m)
+            noms.append(n if mots.count(m) == 1 else f"{n} {numeros[m]}")
+        d = ChoixPersonnes(self.doc.base_ia(), masques, self, noms=noms, coches=[True] * len(masques), titre=titre,
+                           info=tr("{n} élément(s) trouvé(s). Ce qui est coché (en rouge) sera enlevé et l'IA "
+                                   "reconstruit le fond derrière. « Garder seulement le fond » coche tout ; « Je "
+                                   "choisis » décoche tout, puis clique dans l'image (ou dans la liste) sur ce qu'il "
+                                   "faut enlever. Une chose oubliée : choisis « Seulement sélectionner », puis "
+                                   "ajoute-la à la sélection avant de relancer Récupérer le fond.", n=len(masques)),
+                           bouton=tr("Enlever ce qui est coché"), tout=tr("Garder seulement le fond"),
+                           rien=tr("Je choisis"))
+        if not d.exec():
+            return
+        coches = d.coches()
+        if not any(coches):
+            return
+        w, h = self.doc.taille()
+        self._poser_selection(union(masques, coches, max(3.0, max(w, h) / 250)), titre)
+        if d.resultat() != "effacer":
+            self.statusBar().showMessage(tr("Éléments sélectionnés. Complète la sélection si besoin, puis IA > "
+                                            "Récupérer le fond."), 8000)
+            return
+        gardes = np.zeros(masques[0].shape, np.uint8)
+        for mm, c in zip(masques, coches):
+            if not c:
+                gardes |= mm.astype(np.uint8)
+        self._fond_proteger = cv2.dilate(gardes, np.ones((5, 5), np.uint8)) > 0 if gardes.any() else None
+        self._fond_consigne = fond_choix.consigne([m for m, c in zip(mots, coches) if c],
+                                                  [k for k, c in zip(masques, coches) if c])
+        self.ia_recuperer_fond()
 
     # ---------------------------------------------------------- Flux Kontext : coloriser, lumière
     def _kontext_present(self, titre: str) -> bool:

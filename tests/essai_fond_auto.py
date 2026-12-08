@@ -1,8 +1,8 @@
-"""IA > Récupérer le fond SANS sélection (fond_auto.py) et mémoire du moteur (Moteur._avant).
-1. Sans moteur : gros modèles déchargés au bon moment, texte repéré et lettres découpées, zones (objet enlevé pris,
-   personne gardée protégée, changement sans objet ignoré), mot redessiné par Qwen remplacé par l'Effacer seul.
-2. Avec le vrai moteur (si une photo est donnée) : la vraie fenêtre, aucune sélection, la petite fenêtre acceptée,
-   propositions capturées, la première posée.
+"""IA > Récupérer le fond SANS sélection (fond_choix.py, fond_auto.py) et mémoire du moteur (Moteur._avant).
+1. Sans moteur : gros modèles déchargés au bon moment, texte repéré et lettres découpées, éléments proposés à cocher
+   (texte, personne, objets ; erreurs de SAM écartées), consigne de Qwen, finition d'Effacer sur du texte.
+2. Avec le vrai moteur (si une photo est donnée) : la vraie fenêtre, aucune sélection, fenêtre de choix acceptée
+   (tout coché : garder seulement le fond), propositions capturées, la première posée.
 Usage : essai_fond_auto.py dossier_sortie [photo]"""
 import os
 import sys
@@ -43,8 +43,8 @@ verifier(len(vide) == 1, "Flux puis Qwen : modèles déchargés avant Qwen")
 m._avant(qwen)
 m._avant(sam)
 verifier(len(vide) == 1, "Qwen encore, puis SAM (petit) : rien de déchargé")
-verifier(recettes.CONSIGNE_TOUT in str(recettes.recuperer_fond("x.png", "", (64, 64), consigne=recettes.CONSIGNE_TOUT)[0]),
-         "consigne « tout ce qui gêne » passée à Qwen-Image-Edit")
+verifier(recettes.CONSIGNE_TRACES in str(recettes.recuperer_fond("x.png", "", (64, 64), consigne=recettes.CONSIGNE_TRACES)[0]),
+         "consigne « traces » passée à Qwen-Image-Edit")
 p, s = recettes.objets("x.png", ["person", "trash can"], (64, 64))
 verifier(len(s) == 2 and sum(n["class_type"] == "BatchMasksNode" for n in p.values()) == 2,
          "SAM : un masque vide en tête de chaque liste (pas de plantage quand rien n'est trouvé)")
@@ -68,35 +68,93 @@ if fond_auto.modele_texte_present():
     verifier(lt[encre].mean() > 0.9 and lt.mean() < 0.15,
              f"lettres découpées ({lt[encre].mean():.0%} des lettres, {lt.mean():.1%} de l'image)")
     verifier(not fond_auto.mots(img), "image sans texte : rien de repéré")
+    # lettres sombres avec un halo clair (seul le halo ressort) : l'intérieur des lettres est pris aussi
+    sombre = img.copy()
+    cv2.putText(sombre, "BEAT", (150, 330), cv2.FONT_HERSHEY_DUPLEX, 5.0, (250, 250, 250), 40, cv2.LINE_AA)
+    cv2.putText(sombre, "BEAT", (150, 330), cv2.FONT_HERSHEY_DUPLEX, 5.0, (10, 10, 10), 16, cv2.LINE_AA)
+    corps = np.all(sombre < 30, axis=2)
+    ls = fond_auto.lettres(sombre, fond_auto.mots(sombre))
+    verifier(ls[corps].mean() > 0.9, f"lettres sombres à halo clair prises en entier ({ls[corps].mean():.0%})")
+    # vraie pochette (Culture Beat) : le halo clair des grandes lettres sombres a de petites coupures ; l'intérieur
+    # « fuyait » vers le fond et restait (le noir de BEAT, entre les lettres compris : 36 % pris avant, 53 % après)
+    cb = Path(__file__).resolve().parents[1] / "image de test" / "defaut" / "récupérer le fond" / "avant1.jpg"
+    if cb.exists():
+        rc = cv2.cvtColor(cv2.imdecode(np.fromfile(str(cb), np.uint8), 1), cv2.COLOR_BGR2RGB)
+        lc = fond_auto.lettres(rc, fond_auto.mots(rc))
+        noir = np.zeros(lc.shape, bool)
+        noir[40:420, 1280:1820] = cv2.cvtColor(rc, cv2.COLOR_RGB2GRAY)[40:420, 1280:1820] < 25
+        verifier(lc[noir].mean() > 0.45, f"halo clair coupé par endroits : intérieur des lettres pris ({lc[noir].mean():.0%})")
+    # un vêtement blanc loin sous le titre : pas pris ; le sujet protégé : jamais pris
+    habit = titre.copy()
+    habit[330:560, 300:480] = (250, 250, 250)
+    lh = fond_auto.lettres(habit, fond_auto.mots(habit))
+    verifier(lh[380:560, 300:480].mean() < 0.05, f"vêtement de la couleur du texte, plus loin : pas pris "
+                                                 f"({lh[380:560, 300:480].mean():.0%})")
+    suj = np.zeros((H, W), bool)
+    suj[100:600, 250:420] = True
+    verifier(not fond_auto.lettres(titre, liste, suj)[suj].any(), "sujet protégé : jamais pris pour du texte")
     # Qwen a redessiné les lettres : l'Effacer seul est gardé pour ce mot
     eff = img.copy()
     res = fond_auto.finir_texte(titre, eff, titre.copy(), lt, liste)
     verifier(np.abs(res[encre].astype(int) - img[encre]).mean() < 25, "mot redessiné par Qwen : Effacer seul gardé")
     res = fond_auto.finir_texte(titre, eff, img.copy(), lt, liste)
     verifier(np.abs(res[encre].astype(int) - img[encre]).mean() < 25, "traces bien repeintes : gardées")
+    # fantôme rose pâle d'un titre rouge sur fond blanc (Flux et Qwen gardent une légère teinte) : enlevé
+    blanc = np.clip(rng.normal(235, 4, (H, W, 3)), 0, 255).astype(np.uint8)
+    rouge = blanc.copy()
+    cv2.putText(rouge, "Church", (120, 300), cv2.FONT_HERSHEY_SCRIPT_SIMPLEX, 4.0, (210, 40, 50), 9, cv2.LINE_AA)
+    lr = np.any(rouge != blanc, axis=2)
+    fantome = blanc.copy()
+    fantome[lr] = np.clip(fantome[lr].astype(int) + (6, -8, -6), 0, 255)
+    a_lab = lambda x: cv2.cvtColor(x, cv2.COLOR_RGB2LAB)[..., 1][lr].mean()
+    res = fond_auto.finir_texte(rouge, fantome, fantome.copy(), cv2.dilate(lr.astype(np.uint8), np.ones((5, 5))) > 0,
+                                fond_auto.mots(rouge))
+    verifier(abs(a_lab(res) - a_lab(blanc)) < 1.5, f"fantôme rose des lettres enlevé (écart de teinte "
+                                                    f"{a_lab(fantome) - a_lab(blanc):.1f} -> {a_lab(res) - a_lab(blanc):.1f})")
+    mz = cv2.dilate(lr.astype(np.uint8), np.ones((5, 5))) > 0
+    cf = fond_auto.couleur_du_fond(rouge, fantome, mz)
+    verifier(np.array_equal(cf[~mz], fantome[~mz]), "couleur corrigée sur les lettres seulement (pas de liseré autour)")
 else:
     verifier(False, "modèle de repérage du texte présent")
 
-# zones : une poubelle enlevée (prise), une personne gardée (protégée), l'eau redessinée sans objet (ignorée)
-org = img.copy()
-poub = np.zeros((H, W), bool); poub[380:520, 600:690] = True
-pers = np.zeros((H, W), bool); pers[150:560, 250:400] = True
-org[poub] = (40, 160, 60)
-org[pers] = (200, 120, 90)
-res = img.copy()
-res[pers] = (200, 120, 90)                              # Qwen a gardé la personne
-res[40:110, 520:880] = np.clip(res[40:110, 520:880].astype(int) + 70, 0, 255)   # « vagues » redessinées
-z, garde = fond_auto.zones(org, res, [("trash can", poub), ("person", pers)], np.zeros((H, W), bool))
-verifier(z[poub].mean() > 0.95, f"poubelle enlevée prise en entier ({z[poub].mean():.0%})")
-verifier(not z[pers].any() and garde[pers].all(), "personne gardée par Qwen : protégée")
-verifier(not z[40:110, 520:880].any(), "changement sans objet reconnu (eau, matière) : ignoré")
-z2, _ = fond_auto.zones(org, res, [("trash can", poub)], poub)
-verifier(not z2.any(), "zone protégée (texte gardé) : pas touchée")
+# éléments à cocher (fond_choix) : texte, personne, poubelle ; écartés : SAM « sign » sur toute l'image, un
+# « panneau » qui n'est que le titre, un « vélo » dans la personne, un doublon
+from pixane import fond_choix
+scene = img.copy()
+cv2.putText(scene, "PIXANE", (120, 200), cv2.FONT_HERSHEY_DUPLEX, 4.0, (250, 250, 250), 12, cv2.LINE_AA)
+pers = np.zeros((H, W), bool); pers[250:590, 250:400] = True
+poub = np.zeros((H, W), bool); poub[420:540, 600:690] = True
+scene[pers] = (200, 120, 90)
+scene[poub] = (40, 160, 60)
+tout_img = np.ones((H, W), bool)
+titre_sign = cv2.dilate(np.any(scene != img, axis=2).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+titre_sign[230:, :] = False
+velo = np.zeros((H, W), bool); velo[400:500, 280:380] = True
+poub2 = poub.copy(); poub2[420:430, :] = False
+trouves = [("person", pers), ("trash can", poub), ("trash can", poub2), ("sign", tout_img), ("sign", titre_sign),
+           ("bicycle", velo)]
+els = fond_choix.elements(scene, trouves, fond_auto.mots(scene) if fond_auto.modele_texte_present() else [])
+mots_els = [m for m, _ in els]
+verifier(mots_els.count("person") == 1 and mots_els.count("trash can") == 1, f"personne et poubelle proposées ({mots_els})")
+verifier("sign" not in mots_els and "bicycle" not in mots_els,
+         "écartés : objet sur toute l'image, titre pris pour un panneau, vélo dans la personne, doublon")
+if fond_auto.modele_texte_present():
+    verifier(mots_els.count("text") >= 1, "texte proposé")
+    lt = [k for m, k in els if m == "text"]
+    verifier(not any((k & pers).any() for k in lt), "le texte ne déborde pas sur la personne")
+milieu = np.zeros((H, W), bool); milieu[100:500, 400:500] = True
+gauche = np.zeros((H, W), bool); gauche[100:500, 20:120] = True
+c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
+c2 = fond_choix.consigne(["car", "person", "car"], [milieu, gauche, milieu])
+verifier(c1.startswith("Remove the person in the middle of the picture. Remove all the text written over the picture.")
+         and c2.startswith("Remove the person on the left of the picture. Remove all the cars."),
+         "consigne de Qwen : une phrase par chose cochée, personne placée")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QApplication, QDialog
+    from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+    from pixane.choix_personnes import ChoixPersonnes
     from pixane.dialogues import ChoixResultat
     from pixane.document import FORMAT_IMAGE, tableau
     from pixane.fenetre import Fenetre
@@ -123,11 +181,18 @@ if len(sys.argv) >= 3:
                 app.quit()
                 return
         for d in app.topLevelWidgets():
-            if (isinstance(d, QDialog) and not isinstance(d, ChoixResultat) and d.isVisible()
-                    and not etat["dialogue"]):
+            if isinstance(d, QMessageBox) and d.isVisible():     # erreur : recopiée, l'essai s'arrête
+                verifier(False, "pas de message d'erreur (" + d.text() + ")")
+                d.accept()
+                f.doc.modifie = False
+                f.moteur.arreter()
+                app.quit()
+                return
+            if isinstance(d, ChoixPersonnes) and d.isVisible() and not etat["dialogue"]:
                 etat["dialogue"] = True
                 app.processEvents()
-                d.grab().save(str(sortie / "petite_fenetre.png"))
+                d.grab().save(str(sortie / "fenetre_choix.png"))
+                print("éléments proposés :", [d.liste.item(i).text() for i in range(d.liste.count())], flush=True)
                 QTimer.singleShot(300, d.accept)
             if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
                     and not etat["choix"]:
@@ -152,8 +217,8 @@ if len(sys.argv) >= 3:
         app.processEvents()
         apres = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE))
         change = np.any(apres != original, axis=2).mean()
-        verifier(etat["dialogue"], "petite fenêtre montrée")
-        verifier(0.001 < change < 0.3, f"image retouchée par endroits seulement ({change:.1%} changé)")
+        verifier(etat["dialogue"], "fenêtre de choix montrée (tout coché : garder seulement le fond)")
+        verifier(0.001 < change < 0.7, f"image retouchée par endroits seulement ({change:.1%} changé)")
         f.grab().save(str(sortie / "fenetre_apres.png"))
         cv2.imwrite(str(sortie / "resultat.png"), cv2.cvtColor(apres, cv2.COLOR_RGBA2BGR))
         f.doc.modifie = False

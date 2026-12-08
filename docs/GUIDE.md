@@ -781,25 +781,27 @@ voiture), c'est plus réaliste qu'**Effacer**.
   la zone.
 - Durée indicative : 1 à 2 minutes par proposition (carte graphique 8 Go).
 
-**Sans sélection : un seul clic.** Si rien n'est sélectionné, l'IA cherche elle-même **ce qui gêne** dans toute
-l'image. Une petite fenêtre propose deux cases :
-- **Enlever ce qui gêne** (passants, poubelles, voitures garées, panneaux, grues…) : cochée. Le **sujet principal**
-  (la grande personne de la photo) et les personnes que l'IA juge importantes sont **gardés** ; une zone n'est
-  refaite que si l'IA y reconnaît vraiment un objet ou une personne (la mer, une façade, une texture ne sont pas
-  redessinées pour rien).
-- **Enlever aussi le texte** : titres, noms, panneaux écrits sur l'image (pochettes, affiches, captures). Cochée
-  quand du texte est trouvé. Les lettres sont découpées exactement, effacées, puis l'IA repeint les traces pour
-  qu'il ne reste pas de taches floues. Décochée, le texte est **protégé** (rien n'y touche).
-- Durée indicative : 2 à 3 minutes pour une photo, environ 5 minutes avec du texte à enlever.
-- Quand le texte **est** le dessin (lettres décorées sur fond blanc, logo), le résultat sans sélection peut rester
-  imparfait : sélectionnez alors le texte et utilisez **Effacer**. De petites lettres isolées et très espacées
-  peuvent aussi ne pas être trouvées.
+**Sans sélection : l'IA trouve, vous choisissez.** Si rien n'est sélectionné, l'IA repère tout ce qui pourrait
+être enlevé : le **texte** écrit sur l'image (titres, noms, panneaux), les **personnes** et les **objets** (voitures,
+poubelles, panneaux, poteaux, grues, parapluies, animaux…). Une fenêtre les montre sur l'image et dans une liste ;
+ce qui est **coché** (en rouge) sera enlevé :
+- **Garder seulement le fond** coche tout, personne principale comprise : pour une pochette, une affiche ou une
+  photo de studio dont on ne veut que le décor ;
+- **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par
+  exemple le touriste ou la voiture d'un paysage. Un nouveau clic décoche ;
+- **Enlever ce qui est coché** : l'IA reconstruit le fond derrière ; ce qui n'est pas coché est **protégé** et ne
+  bouge pas ;
+- **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
+  puis relancez Récupérer le fond.
+- Durée indicative : 1 minute pour le repérage, puis 1 à 2 minutes par proposition.
+- Quand le texte **est** le dessin (lettres décorées sur fond blanc, logo), sélectionnez plutôt le texte et
+  utilisez **Effacer**. De petites lettres isolées et très espacées peuvent ne pas être trouvées.
 - Le repérage du texte (PP-OCRv4, 4,7 Mo, licence Apache-2.0) est téléchargé automatiquement à la première
   utilisation (il est partagé avec Pixane Video).
 
 - Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
-  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Le mode sans sélection utilise aussi **SAM 3.1** et
-  **Flux Fill** (déjà dans le moteur IA).
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  dans le moteur IA).
 
 ### Supprimer les personnes (menu IA)
 L'IA (**SAM 3.1**) trouve **chaque personne** de la photo. Une fenêtre les montre : les personnes **cochées** (en

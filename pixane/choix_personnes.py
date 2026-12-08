@@ -70,9 +70,13 @@ class ChoixPersonnes(QDialog):
     LARGEUR = 760
     HAUTEUR = 500
 
-    def __init__(self, image: QImage, masques: list[np.ndarray], parent=None):
+    def __init__(self, image: QImage, masques: list[np.ndarray], parent=None, noms: list[str] | None = None,
+                 coches: list[bool] | None = None, titre: str | None = None, info: str | None = None,
+                 bouton: str | None = None, tout: str | None = None, rien: str | None = None):
+        """Les arguments facultatifs servent à Récupérer le fond sans sélection (ChoixElements) : nom de chaque
+        élément, cases cochées au départ, titre, texte d'explication, bouton d'effacement, boutons tout / rien."""
         super().__init__(parent)
-        self.setWindowTitle(tr("Supprimer les personnes"))
+        self.setWindowTitle(titre or tr("Supprimer les personnes"))
         self.masques = masques
         self._mode = "effacer"
         rgba = tableau(image.convertToFormat(FORMAT_IMAGE))
@@ -85,7 +89,7 @@ class ChoixPersonnes(QDialog):
         ix = np.minimum((np.arange(pw) / k).astype(int), w - 1)
         self._petits = [m[iy][:, ix] for m in masques]
         lay = QVBoxLayout(self)
-        info = QLabel(tr("{n} personne(s) trouvée(s). Les personnes cochées (en rouge) seront effacées, l'IA "
+        info = QLabel(info or tr("{n} personne(s) trouvée(s). Les personnes cochées (en rouge) seront effacées, l'IA "
                          "reconstruit le fond derrière elles. Clique sur une personne dans l'image pour la cocher ou "
                          "la décocher. Une personne oubliée : choisis « Seulement sélectionner », puis ajoute-la avec "
                          "l'outil Sélection d'objet (Maj + clic) avant de lancer Effacer.", n=len(masques)))
@@ -102,25 +106,25 @@ class ChoixPersonnes(QDialog):
         self.liste = QListWidget()
         self.liste.setIconSize(QSize(56, 56))
         self.liste.setMinimumWidth(200)
-        for i, (m, c) in enumerate(zip(masques, choix_depart(masques))):
-            it = QListWidgetItem(self._vignette(rgba, m), tr("Personne {n}", n=i + 1))
+        for i, (m, c) in enumerate(zip(masques, coches if coches is not None else choix_depart(masques))):
+            it = QListWidgetItem(self._vignette(rgba, m), noms[i] if noms else tr("Personne {n}", n=i + 1))
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked if c else Qt.Unchecked)
             self.liste.addItem(it)
         self.liste.itemChanged.connect(lambda _it: self._dessiner())
         droite.addWidget(self.liste, 1)
         rang = QHBoxLayout()
-        b = QPushButton(tr("Tout cocher"))
+        b = QPushButton(tout or tr("Tout cocher"))
         b.clicked.connect(lambda: self._tout(True))
         rang.addWidget(b)
-        b = QPushButton(tr("Tout décocher"))
+        b = QPushButton(rien or tr("Tout décocher"))
         b.clicked.connect(lambda: self._tout(False))
         rang.addWidget(b)
         droite.addLayout(rang)
         milieu.addLayout(droite)
         lay.addLayout(milieu, 1)
         boutons = QDialogButtonBox()
-        self.b_effacer = boutons.addButton(tr("Effacer les personnes cochées"), QDialogButtonBox.AcceptRole)
+        self.b_effacer = boutons.addButton(bouton or tr("Effacer les personnes cochées"), QDialogButtonBox.AcceptRole)
         self.b_selection = boutons.addButton(tr("Seulement sélectionner"), QDialogButtonBox.AcceptRole)
         for b in (self.b_effacer, self.b_selection):     # texte en entier (le style ajoute des marges)
             b.setMinimumWidth(b.fontMetrics().horizontalAdvance(b.text()) + 48)

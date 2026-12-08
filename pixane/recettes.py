@@ -55,11 +55,7 @@ _fond: dict = {"modele": None}
 NB_FOND = 2
 CONSIGNE_FOND = ("Remove {objet}. Show the background that was hidden behind, continuing the surroundings "
                  "naturally. Keep everything else exactly the same.")
-# Sans sélection (fond_auto.py) : tout ce qui gêne enlevé ; traces laissées par Effacer sur un texte repeintes
-CONSIGNE_TOUT = ("Remove all distracting elements from this picture: text, titles, names and logos written over the "
-                 "picture, passers-by and people in the background, trash cans, parked cars, signs, poles, wires and "
-                 "litter. Keep the main subject and everything else exactly the same, and show what was hidden behind "
-                 "what you removed.")
+# Effacer sur du texte : traces laissées par Effacer repeintes par Qwen-Image-Edit
 CONSIGNE_TRACES = ("This picture has blurry smudges where some text was erased. Repaint these smudged areas so they "
                    "look exactly like the rest of the picture (same textures, details, colours and light). Do not "
                    "write any text or letters. Keep everything else exactly the same.")
@@ -259,7 +255,7 @@ def personnes(image: str):
     return p, {"14": tr("Personne")}
 
 
-def objets(image: str, mots: list[str], taille: tuple[int, int]):
+def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float = 0.5):
     """Un masque par objet trouvé, pour chaque mot (SAM 3.1) ; sorties libellées « <n° du mot> <n° de l'objet> ».
     Un masque vide est mis en tête de chaque liste (le moteur plante sinon quand rien n'est trouvé) : à ignorer."""
     p = {"10": _n("LoadImage", image=image),
@@ -270,7 +266,7 @@ def objets(image: str, mots: list[str], taille: tuple[int, int]):
         b = 20 + 10 * k
         p[str(b)] = _n("CLIPTextEncode", text=f"{mot}:40", clip=["11", 1])
         p[str(b + 1)] = _n("SAM3_Detect", model=["11", 0], image=["10", 0], conditioning=[str(b), 0],
-                           threshold=0.35 if mot == "person" else 0.5, refine_iterations=2, individual_masks=True)
+                           threshold=0.35 if mot == "person" else seuil, refine_iterations=2, individual_masks=True)
         p[str(b + 4)] = _n("BatchMasksNode", **{"masks.mask0": ["12", 0], "masks.mask1": [str(b + 1), 0]})
         p[str(b + 2)] = _n("MaskToImage", mask=[str(b + 4), 0])
         p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
@@ -479,7 +475,11 @@ def _flux_fill(p: dict, pixels, masque, assembleur, nb: int, texte: str = "", de
         p["32"] = _n("PreviewImage", images=["31", 0])
 
 
-def effacer(image: str, nb: int = NB_EFFACER, graine: int | None = None, chargeur: dict | None = None):
+def effacer(image: str, nb: int = NB_EFFACER, graine: int | None = None, chargeur: dict | None = None,
+            force: float = 0.6):
+    """LaMa remplit la zone, puis Flux Fill la repeint (force = part refaite). 0,6 : le décor de LaMa est gardé ;
+    il y reste parfois une tache floue en forme de lettres, mais à 0,85 Flux inventait du faux texte à la place
+    d'un titre (essai du 07/12/2026) : 0,6 gardé, même sur du texte."""
     p = {"10": _n("LoadImage", image=image),
          "11": _n("InpaintCropImproved", image=["10", 0], mask=["10", 1], **_decoupe()),
          "12": _n("INPAINT_LoadInpaintModel", model_name="big-lama.pt"),
@@ -490,7 +490,7 @@ def effacer(image: str, nb: int = NB_EFFACER, graine: int | None = None, chargeu
                   seed=graine or _graine()),
          "14": _n("InpaintStitchImproved", stitcher=["11", 0], inpainted_image=["13", 0]),
          "15": _n("PreviewImage", images=["14", 0])}
-    _flux_fill(p, ["13", 0], ["11", 2], ["11", 0], nb, denoise=0.6, steps=20, graine=graine, chargeur=chargeur)
+    _flux_fill(p, ["13", 0], ["11", 2], ["11", 0], nb, denoise=force, steps=20, graine=graine, chargeur=chargeur)
     return p, {"32": "Flux", "15": tr("LaMa seul")}
 
 

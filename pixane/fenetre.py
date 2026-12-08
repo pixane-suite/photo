@@ -3896,6 +3896,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             traces = self._traces_texte()
             if traces is not None:
                 plus["controler"] = traces
+                plus["elargir"] = (traces.elargir if plus.get("elargir") is None
+                                   else np.maximum(plus["elargir"], traces.elargir))
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
 
@@ -3905,6 +3907,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         le résultat d'Effacer est gardé (voir fond_auto.finir_texte). None si ce n'est pas du texte ou si Qwen-Image-
         Edit n'est pas installé."""
         import io
+        import cv2
         from PIL import Image
         from . import fond, fond_auto
         if not (recettes.fond_disponible() and fond_auto.modele_texte_present()):
@@ -3918,7 +3921,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return None
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            liste = [b for b in fond_auto.mots(rgb) if (b & zone).sum() > 0.3 * b.sum()]
+            # mot pris si la sélection en couvre l'essentiel, de près (une écriture fine ne remplit qu'un quart du
+            # cadre du mot : la sélection est un peu élargie pour la comparaison)
+            r = max(6, int(0.01 * max(H, W)))
+            proche = cv2.dilate(zone.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+            liste = [b for b in fond_auto.mots(rgb) if (b & proche).sum() > 0.5 * b.sum()]
         except Exception:
             liste = []
         finally:
@@ -3930,6 +3937,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return None
         tw, th = fond.taille_envoi(W, H)
         net = tw < 0.85 * W
+        # le bord adouci des lettres dépasse souvent un peu de la sélection : gardé, il dessinait un fantôme des
+        # lettres. Qwen repeint tout autour : la zone gardée est élargie de quelques pixels.
+        r = max(4, round(0.003 * max(H, W)))
+        large = cv2.dilate(zone.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
 
         def controler(img: QImage, annuler, progres, libelle: str = ""):
             if not libelle.startswith("Flux"):           # « LaMa seul » reste tel quel (autre choix)
@@ -3950,9 +3961,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 raise
             except (ErreurMoteur, OSError, IndexError):
                 return img, True                             # pas pu : le résultat d'Effacer tel quel
-            out = fond_auto.finir_texte(rgb, eff, q, zone, liste)
+            out = fond_auto.finir_texte(rgb, eff, q, large, liste)
             return qimage_rgb(np.ascontiguousarray(out)), True
         controler.libelle = True
+        controler.elargir = np.where(large, 255, 0).astype(np.uint8)
         return controler
 
     def _fond_propre(self) -> dict:
