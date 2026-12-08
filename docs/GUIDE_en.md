@@ -1478,6 +1478,8 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
   black studio, beach, city at night, forest, blurred office, sunset, mountains, concert stage, neon, bricks) or
   your description; several options as with *Fill*. Or *Another photo*: it becomes the background, and the subject
   goes into its own layer with a mask (*Layer > Harmonize with the background* matches its colours).
+  A title placed on the photo (cover) goes away with the old background: it is not taken for the subject (no more
+  fake words).
 - **Image > Suggested crop (AI)…**: the AI finds the subject and suggests framings (rule of thirds, centred subject,
   square, portrait 4:5, landscape 16:9) as thumbnails; double-click to crop, Ctrl+Z to go back.
 - **Image > Clean a photographed document…**: a sheet, a receipt, a page photographed at an angle is found,

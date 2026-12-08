@@ -160,8 +160,9 @@ def _appliquer_traits(quantite: np.ndarray, traits: list) -> np.ndarray:
     return np.maximum(quantite * (1 - net), flou)
 
 
-def lettres_nettes(rgb: np.ndarray) -> np.ndarray | None:
-    """Les lettres des textes posés sur l'image (0..1, bord compris), à garder telles quelles, ou None."""
+def lettres_nettes(rgb: np.ndarray, cadres_aplats: bool = True) -> np.ndarray | None:
+    """Les lettres des textes posés sur l'image (0..1, bord compris), à garder telles quelles, ou None.
+    cadres_aplats : un mot sur des aplats dont les lettres ne sont pas trouvées compte en entier (son cadre)."""
     try:
         import cv2
         from . import fond_auto
@@ -184,7 +185,7 @@ def lettres_nettes(rgb: np.ndarray) -> np.ndarray | None:
             x0, y0, x1, y1 = max(0, x - m), max(0, y - m), min(W, x + l + m), min(H, y + h + m)
             tour = np.ones((y1 - y0, x1 - x0), bool)
             tour[m:-m, m:-m] = False
-            if (lt & b).sum() < 0.45 * b.sum() and lisse[y0:y1, x0:x1][tour].mean() > 0.4:   # lettres non trouvées
+            if cadres_aplats and (lt & b).sum() < 0.45 * b.sum() and lisse[y0:y1, x0:x1][tour].mean() > 0.4:   # lettres non trouvées
                 cadres[y0:y1, x0:x1] = 1.0
         if (not lt.any() and not cadres.any()) or lt.mean() > 0.35 or cadres.mean() > 0.5:
             return None

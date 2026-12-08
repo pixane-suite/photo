@@ -899,6 +899,13 @@ class RetouchePlusMixin:
             if (m > 127).mean() < 0.005:
                 QMessageBox.information(self, titre, tr("Aucun sujet trouvé dans cette image."))
                 return
+            # un titre posé sur la photo (pochette) n'est pas le sujet : le détourage en gardait des morceaux
+            # (« CLUM SLC »), que l'IA complétait en faux mots (essais du 08/12/2026). Les lettres partent avec le fond.
+            from .document import FORMAT_IMAGE, tableau
+            from .ia_photo import lettres_nettes
+            lettres = lettres_nettes(tableau(visible_avant.convertToFormat(FORMAT_IMAGE))[..., :3], False)
+            if lettres is not None and lettres.shape == m.shape:
+                m = np.where(lettres > 0.3, 0, m).astype(np.uint8)
             if cle == "photo":
                 from .creation import couvrir
                 from .document import Calque, Document

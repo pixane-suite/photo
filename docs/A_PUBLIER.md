@@ -29,6 +29,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
   - Retouche portrait : peau plus naturelle au réglage de départ (pores et grain gardés, plus d'effet cireux).
   - Flou selon la profondeur : les titres posés sur la photo restent nets (ils étaient floutés avec le décor).
   - Restaurer les visages flous : un visage de profil, ou que l'IA ne refait pas fidèlement (tache floue, musicien flou au fond), est laissé tel quel (GFPGAN y inventait des yeux, une bouche, une barbe pailletée).
+  - Nouveau fond : un titre posé sur la photo part avec l'ancien fond (des morceaux restaient, complétés en faux mots).
   - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
   - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.

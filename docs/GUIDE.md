@@ -1543,6 +1543,8 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
   noir, plage, ville la nuit, forêt, bureau flou, coucher de soleil, montagnes, scène de concert, néons, briques)
   ou votre description ; plusieurs propositions comme *Remplir*. Ou *Une autre photo* : elle devient le fond, et le
   sujet va dans son propre calque avec un masque (*Calque > Harmoniser avec l'arrière-plan* accorde ses couleurs).
+  Un titre posé sur la photo (pochette) part avec l'ancien fond : il n'est pas pris pour le sujet (plus de faux
+  mots).
 - **Image > Recadrage conseillé (IA)…** : l'IA trouve le sujet et propose des cadrages (règle des tiers, sujet
   centré, carré, portrait 4:5, paysage 16:9) en vignettes ; double-clic pour recadrer, Ctrl+Z pour revenir.
 - **Image > Nettoyer un document photographié…** : une feuille, un ticket, une page photographiés de biais sont
