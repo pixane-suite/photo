@@ -1458,8 +1458,8 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
   double-click goes back to it (Ctrl+Z undoes that). They last while the image is open.
 - **AI > Face retouch (AI)…**: check *Natural smile*, *Eyes wide open*, *Looking at the camera*, *Smoother skin*,
   *No dark circles*, *Younger*, *Older*, *Whiter teeth*. **AI > Make-up (AI)…**: *Natural make-up*, *Lipstick*,
-  *Eyeshadow* (with a colour), *Eyeliner and mascara*, *Blush*, *Evening make-up*. The person, the pose and the
-  background stay the same; with a selection, only that area changes. Same engine as *Edit with an instruction*
+  *Eyeshadow* (with a colour), *Eyeliner and mascara*, *Blush*, *Evening make-up*. The person, the pose, the
+  background and the **skin tone** stay the same (only the make-up colours are added); with a selection, only that area changes. Same engine as *Edit with an instruction*
   (Flux Kontext, about 1 minute per option).
 
 ### Faces, background, clothes, framing, document, puppet

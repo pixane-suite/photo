@@ -710,7 +710,8 @@ MAQUILLAGE = [
 ]
 COULEURS_MAQUILLAGE = [("rouge", "red"), ("rose", "pink"), ("nude", "nude"), ("prune", "plum"), ("corail", "coral"),
                        ("bordeaux", "burgundy"), ("doré", "golden"), ("bleu", "blue"), ("vert", "green")]
-GARDER = "Keep the same person and identity, the same pose, expression otherwise unchanged, lighting and background."
+GARDER = ("Keep the same person and identity, the exact same skin tone and complexion, the same pose, expression "
+          "otherwise unchanged, lighting and background.")
 
 
 def consigne_visage(choix: list[str], liste, couleur: str = "red") -> str:
@@ -1010,10 +1011,10 @@ class CreationMixin(RetouchePlusMixin):
             consigne, nb = d.consigne(), d.nb.value()
             if not consigne:
                 return None
-        self._modifier_avec(titre, consigne, nb)
+        self._modifier_avec(titre, consigne, nb, teint=True)
         return consigne
 
-    def _modifier_avec(self, titre: str, consigne: str, nb: int):
+    def _modifier_avec(self, titre: str, consigne: str, nb: int, teint: bool = False):
         """Comme Modifier avec une consigne, sans la fenêtre de consigne."""
         from . import modifier_ia, recettes
         from .document import FORMAT_IMAGE, masque, tableau
@@ -1021,8 +1022,16 @@ class CreationMixin(RetouchePlusMixin):
         zone = None if doc.selection_vide() else masque(doc.selection).copy()
         prep = modifier_ia.preparer(doc, zone, self.a_ia_nouveau_calque.isChecked())
         visible = tableau(doc.image.convertToFormat(FORMAT_IMAGE))
+        apres = lambda img: modifier_ia.image_complete(prep, img)
+        if teint:                                  # visage, maquillage : le teint de la photo gardé
+            def apres(img):
+                from .document import qimage_rgba
+                r = tableau(modifier_ia.image_complete(prep, img).convertToFormat(FORMAT_IMAGE)).copy()
+                if r.shape[:2] == visible.shape[:2]:
+                    r[..., :3] = garder_teint(np.ascontiguousarray(visible[..., :3]), np.ascontiguousarray(r[..., :3]))
+                return qimage_rgba(np.ascontiguousarray(r))
         self._lancer(titre, False, lambda nom: recettes.restaurer(nom, prep.taille, nb=nb, texte=consigne),
-                     png=prep.png, apres=lambda img: modifier_ia.image_complete(prep, img),
+                     png=prep.png, apres=apres,
                      placer=lambda image: modifier_ia.etat(doc, prep, image, titre),
                      vue=lambda img: modifier_ia.vue(prep, img, visible), nom_calque=titre,
                      suffixe=tr("_modifie"), duree="kontext")
@@ -1102,3 +1111,32 @@ class CreationMixin(RetouchePlusMixin):
 
 __all__ = ["CreationMixin", "vectoriser_svg", "panorama", "gif_anime", "photo_identite", "planche", "collage",
            "double_exposition", "consigne_visage", "io", "QPointF", "QWidget"]
+
+
+def garder_teint(original: np.ndarray, resultat: np.ndarray) -> np.ndarray:
+    """Maquillage : le teint et la lumière de la photo gardés, le maquillage de l'IA (couleurs nouvelles : lèvres,
+    paupières, joues) et ses détails posés dessus. Flux Kontext éclaircissait une peau foncée (essais du 08/12/2026).
+    original, resultat : (h, w, 3) uint8 RGB -> (h, w, 3) uint8."""
+    import cv2
+    if original.shape != resultat.shape:
+        return resultat
+    o = cv2.cvtColor(original.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+    r = cv2.cvtColor(resultat.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+    # là où l'IA a posé une couleur franchement nouvelle : le maquillage, gardé tel quel
+    # (une couleur plus vive qu'avant : une peau seulement éclaircie n'en est pas, sinon un anneau clair restait
+    # autour des lèvres)
+    nouveau = np.linalg.norm(r[..., 1:] - o[..., 1:], axis=2)
+    plus_vif = np.linalg.norm(r[..., 1:], axis=2) - np.linalg.norm(o[..., 1:], axis=2)
+    fard = (np.clip((nouveau - 15) / 10, 0, 1) * np.clip((plus_vif - 5) / 8, 0, 1)).astype(np.float32)
+    fard = cv2.GaussianBlur(fard, (0, 0), 1.2)
+    poids = (1 - fard).astype(np.float32)
+    s = max(4.0, max(original.shape[:2]) / 80)
+
+    def flou(a):                                         # moyenne locale hors du maquillage
+        return cv2.GaussianBlur(a * poids[..., None], (0, 0), s) / np.maximum(
+            cv2.GaussianBlur(poids, (0, 0), s), 1e-3)[..., None]
+    corr = flou(o) - flou(r)                              # l'écart de teint et de lumière, en grand
+    out = r + corr * poids[..., None]
+    out[..., 0] = np.clip(out[..., 0], 0, 100)
+    rgb = cv2.cvtColor(out, cv2.COLOR_LAB2RGB)
+    return np.clip(np.round(rgb * 255), 0, 255).astype(np.uint8)
