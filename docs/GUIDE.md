@@ -786,9 +786,11 @@ voiture), c'est plus réaliste qu'**Effacer**.
 - Durée indicative : 1 à 2 minutes par proposition (carte graphique 8 Go).
 
 **Sans sélection : l'IA trouve, vous choisissez.** Si rien n'est sélectionné, l'IA repère tout ce qui pourrait
-être enlevé : le **texte** écrit sur l'image (titres, noms, panneaux), les **personnes** et les **objets** (voitures,
-poubelles, panneaux, poteaux, grues, parapluies, animaux…). Une fenêtre les montre sur l'image et dans une liste ;
-ce qui est **coché** (en rouge) sera enlevé :
+être enlevé : le **texte** écrit sur l'image (titres, noms, panneaux), les **personnes**, le **sujet principal** (même s'il n'a
+pas de nom : une voiture de salon, un voilier) et plus de 110 sortes d'**objets** (véhicules, bateaux, avions,
+animaux, poubelles, panneaux, poteaux, lampadaires, câbles, grues, parapluies, valises, drapeaux, logos, meubles…).
+Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (en rouge) sera enlevé. Les objets du
+**décor d'une pièce** (chaises, tables, lampes, plantes, télévision…) ne sont **pas cochés** au départ :
 - **Garder seulement le fond** coche tout, personne principale comprise : pour une pochette, une affiche ou une
   photo de studio dont on ne veut que le décor ;
 - **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par
@@ -797,7 +799,10 @@ ce qui est **coché** (en rouge) sera enlevé :
   bouge pas ;
 - **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
   puis relancez Récupérer le fond.
-- Durée indicative : 1 minute pour le repérage, puis 1 à 2 minutes par proposition.
+- **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :
+  personnes, véhicules, animaux, objets de la rue, meubles…), plus le texte et le sujet principal. Comptez **2 à 3
+  minutes** avant que la fenêtre de choix s'ouvre (la fenêtre d'attente le rappelle), puis 1 à 2 minutes par
+  proposition. C'est le prix pour ne rien oublier ; avec une sélection, ce repérage est sauté.
 - Quand le texte **est** le dessin (lettres décorées sur fond blanc, logo), sélectionnez plutôt le texte et
   utilisez **Effacer**. De petites lettres isolées et très espacées peuvent ne pas être trouvées.
 - Le repérage du texte (PP-OCRv4, 4,7 Mo, licence Apache-2.0) est téléchargé automatiquement à la première

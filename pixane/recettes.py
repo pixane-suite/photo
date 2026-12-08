@@ -255,7 +255,7 @@ def personnes(image: str):
     return p, {"14": tr("Personne")}
 
 
-def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float = 0.5):
+def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float | list[float] = 0.5):
     """Un masque par objet trouvé, pour chaque mot (SAM 3.1) ; sorties libellées « <n° du mot> <n° de l'objet> ».
     Un masque vide est mis en tête de chaque liste (le moteur plante sinon quand rien n'est trouvé) : à ignorer."""
     p = {"10": _n("LoadImage", image=image),
@@ -266,7 +266,8 @@ def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float = 
         b = 20 + 10 * k
         p[str(b)] = _n("CLIPTextEncode", text=f"{mot}:40", clip=["11", 1])
         p[str(b + 1)] = _n("SAM3_Detect", model=["11", 0], image=["10", 0], conditioning=[str(b), 0],
-                           threshold=0.35 if mot == "person" else seuil, refine_iterations=2, individual_masks=True)
+                           threshold=0.35 if mot == "person" else seuil[k] if isinstance(seuil, list) else seuil,
+                           refine_iterations=2, individual_masks=True)
         p[str(b + 4)] = _n("BatchMasksNode", **{"masks.mask0": ["12", 0], "masks.mask1": [str(b + 1), 0]})
         p[str(b + 2)] = _n("MaskToImage", mask=[str(b + 4), 0])
         p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
@@ -744,6 +745,20 @@ def nommer_objet(image: str):
          "11": _n("CLIPLoader", clip_name=_description["fichier"] or DESCRIPTION, type="stable_diffusion",
                   device="default"),
          "12": _n("TextGenerate", clip=["11", 0], prompt=CONSIGNE_NOMMER, max_length=40, sampling_mode="off",
+                  image=["10", 0]),
+         "13": _n("PreviewAny", source=["12", 0])}
+    return p, {"13": tr("Objet")}
+
+
+def quel_nom(image: str, mots: list[str]):
+    """Ce qui est entouré en rouge : lequel de ces mots anglais le nomme le mieux (IA de description). Sert quand SAM
+    a trouvé la même chose avec plusieurs mots (un voilier trouvé par « truck » et « boat »). Sortie texte."""
+    consigne = ("In this photo, one thing is outlined with a thick red line. Which word names it best: "
+                + ", ".join(mots) + "? Answer with one word from this list only.")
+    p = {"10": _n("LoadImage", image=image),
+         "11": _n("CLIPLoader", clip_name=_description["fichier"] or DESCRIPTION, type="stable_diffusion",
+                  device="default"),
+         "12": _n("TextGenerate", clip=["11", 0], prompt=consigne, max_length=12, sampling_mode="off",
                   image=["10", 0]),
          "13": _n("PreviewAny", source=["12", 0])}
     return p, {"13": tr("Objet")}

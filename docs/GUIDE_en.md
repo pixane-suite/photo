@@ -760,9 +760,11 @@ more realistic than **Erase**.
 - Approximate duration: 1 to 2 minutes per proposal (8 GB graphics card).
 
 **Without a selection: the AI finds, you choose.** If nothing is selected, the AI spots everything that could be
-removed: **text** written on the image (titles, names, signs), **people** and **objects** (cars, bins, signs, poles,
-cranes, umbrellas, animals…). A window shows them on the image and in a list; what is **ticked** (in red) will be
-removed:
+removed: **text** written on the image (titles, names, signs), **people**, the **main subject** (even without a name:
+a concept car, a sailing boat) and more than 110 kinds of **objects** (vehicles, boats, planes, animals, bins, signs,
+poles, street lights, cables, cranes, umbrellas, suitcases, flags, logos, furniture…). A window shows them on the
+image and in a list; what is **ticked** (in red) will be removed. Objects of a **room's decor** (chairs, tables,
+lamps, plants, television…) are **not ticked** at first:
 - **Keep only the background** ticks everything, main person included: for an album cover, a poster or a studio
   photo where you only want the backdrop;
 - **I'll choose** unticks everything: then click in the image (or in the list) on what should be removed, for
@@ -771,7 +773,10 @@ removed:
   not move;
 - **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
   the background again.
-- Approximate duration: 1 minute to spot everything, then 1 to 2 minutes per proposal.
+- **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,
+  vehicles, animals, street objects, furniture…), plus the text and the main subject. Allow **2 to 3 minutes** before
+  the choice window opens (the waiting window says so), then 1 to 2 minutes per proposal. That is the price for
+  missing nothing; with a selection, this step is skipped.
 - When the text **is** the design (decorated letters on a white background, a logo), select the text and use
   **Erase** instead. Small, isolated and widely spaced letters may not be found.
 - Text detection (PP-OCRv4, 4.7 MB, Apache-2.0 licence) is downloaded automatically the first time (it is shared

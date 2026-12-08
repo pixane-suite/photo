@@ -602,7 +602,7 @@ class ActionsPhotoIA:
         import io
         import cv2
         from .dialogues import Attente
-        from . import fond_auto, fond_choix
+        from . import fond, fond_auto, fond_choix
         doc = self.doc
         rgb = np.ascontiguousarray(doc.rgb_pour_ia(doc.base_ia()))
         H, W = rgb.shape[:2]
@@ -620,7 +620,7 @@ class ActionsPhotoIA:
             t = io.BytesIO()
             Image.fromarray(cv2_resize(rgb, (sw, sh)), "RGB").save(t, "PNG", compress_level=1)
             nom = self.moteur.envoyer_image(t.getvalue())
-            p, sorties = recettes.objets(nom, fond_choix.OBJETS, (sw, sh), fond_choix.SEUIL)
+            p, sorties = recettes.objets(nom, fond_choix.OBJETS, (sw, sh), fond_choix.SEUILS)
             trouves = []
             for lib, d in self.moteur.executer(p, sorties, annuler, progres):
                 parts = lib.split()
@@ -630,16 +630,48 @@ class ActionsPhotoIA:
                 if mm.mean() > 0.0002:
                     trouves.append((fond_choix.OBJETS[int(parts[0])],
                                     cv2_resize(mm.astype(np.uint8), (W, H), proche=True) > 0))
-            return fond_choix.elements(rgb, trouves, mots)
+            sujet = None                                      # sujet principal, même sans nom dans la liste
+            if recettes.detourage_disponible() and not annuler.is_set():
+                try:
+                    p, sorties = recettes.detourer(nom)
+                    for _lib, d in self.moteur.executer(p, sorties, annuler):
+                        mm = np.asarray(Image.open(io.BytesIO(d)).convert("L"))
+                        sujet = cv2_resize((mm > 127).astype(np.uint8), (W, H), proche=True) > 0
+                except Exception:                             # le détourage ne doit pas empêcher le reste
+                    sujet = None
+            possibles: list = []
+            ombres: list = []
+            liste = fond_choix.elements(rgb, trouves, mots, sujet, possibles, ombres)
+            if recettes.description_disponible():              # nom douteux : l'IA de description choisit
+                for i, ((mot, mm), cands) in enumerate(zip(liste, possibles)):
+                    if len(cands) < 2 or annuler.is_set():
+                        continue
+                    try:
+                        c = fond.cadre(mm)
+                        t = io.BytesIO()
+                        Image.fromarray(fond.entoure(rgb, mm, c), "RGB").save(t, "PNG", compress_level=1)
+                        p, sorties = recettes.quel_nom(self.moteur.envoyer_image(t.getvalue()), cands)
+                        res = self.moteur.executer(p, sorties, annuler)
+                        if res:
+                            liste[i] = (fond_choix.choisir_nom(res[0][1].decode("utf-8", "replace"), cands), mm)
+                    except Exception:                         # le nom reste celui du premier mot
+                        pass
+            return liste, ombres
 
         attente = Attente(titre, self)
         attente.annuler.connect(annuler.set)
+        explication = QLabel(tr("L'IA cherche dans l'image le texte, le sujet principal et {n} sortes d'éléments "
+                                "(personnes, véhicules, animaux, objets de la rue, meubles…), une sorte après "
+                                "l'autre : cela peut prendre 2 à 3 minutes. Ensuite, vous choisissez ce qu'il faut "
+                                "enlever.", n=len(fond_choix.OBJETS)))
+        explication.setWordWrap(True)
+        attente.layout().insertWidget(2, explication)
 
-        def ok(liste):
+        def ok(res):
             attente.hide()
             attente.deleteLater()
             if doc is self.doc:
-                self._fond_choisi(titre, liste)
+                self._fond_choisi(titre, *res)
 
         def echec(message):
             attente.hide()
@@ -652,7 +684,7 @@ class ActionsPhotoIA:
         t.lancer()
         attente.show()
 
-    def _fond_choisi(self, titre: str, liste: list):
+    def _fond_choisi(self, titre: str, liste: list, ombres: list | None = None):
         """Fenêtre de choix des éléments trouvés, puis Récupérer le fond sur ce qui est coché."""
         import cv2
         from . import fond_choix
@@ -670,9 +702,11 @@ class ActionsPhotoIA:
             numeros[m] = numeros.get(m, 0) + 1
             n = fond_choix.nom_affiche(m)
             noms.append(n if mots.count(m) == 1 else f"{n} {numeros[m]}")
-        d = ChoixPersonnes(self.doc.base_ia(), masques, self, noms=noms, coches=[True] * len(masques), titre=titre,
+        d = ChoixPersonnes(self.doc.base_ia(), masques, self, noms=noms,
+                           coches=[fond_choix.coche_au_depart(m) for m in mots], titre=titre,
                            info=tr("{n} élément(s) trouvé(s). Ce qui est coché (en rouge) sera enlevé et l'IA "
-                                   "reconstruit le fond derrière. « Garder seulement le fond » coche tout ; « Je "
+                                   "reconstruit le fond derrière. Les objets du décor (meubles, lampes…) ne sont "
+                                   "pas cochés au départ. « Garder seulement le fond » coche tout ; « Je "
                                    "choisis » décoche tout, puis clique dans l'image (ou dans la liste) sur ce qu'il "
                                    "faut enlever. Une chose oubliée : choisis « Seulement sélectionner », puis "
                                    "ajoute-la à la sélection avant de relancer Récupérer le fond.", n=len(masques)),
@@ -689,20 +723,30 @@ class ActionsPhotoIA:
             self.statusBar().showMessage(tr("Éléments sélectionnés. Complète la sélection si besoin, puis IA > "
                                             "Récupérer le fond."), 8000)
             return
-        gardes = np.zeros(masques[0].shape, np.uint8)
+        enleves = np.zeros(masques[0].shape, bool)
         for mm, c in zip(masques, coches):
-            if not c:
+            if c:
+                enleves |= mm
+        gardes = np.zeros(masques[0].shape, np.uint8)
+        for mm, c in zip(masques, coches):                     # un morceau d'un objet coché (le phare d'une voiture
+            if not c and (mm & enleves).sum() <= 0.5 * mm.sum():   # pris pour une lampe, défaut 7) : pas protégé
                 gardes |= mm.astype(np.uint8)
+        for mm, m, c in zip(masques, mots, coches):          # texte coché posé sur une personne gardée : enlevé
+            if c and m == fond_choix.TEXTE:                     # quand même (« VOL. 01 » sur un passant, défaut 3)
+                gardes[mm] = 0
         self._fond_proteger = cv2.dilate(gardes, np.ones((5, 5), np.uint8)) > 0 if gardes.any() else None
-        objets = np.zeros(masques[0].shape, bool)              # ombre au sol : personnes et objets, pas le texte
-        for mm, m, c in zip(masques, mots, coches):
-            if c and m != fond_choix.TEXTE:
-                objets |= mm
-        self._fond_ombres_de = objets
+        # pas de recherche d'ombre au recollage : les ombres et reflets sont trouvés par SAM, ajoutés aux objets et
+        # bouchés. Celle du recollage prenait une mer sombre éclaircie par Qwen pour une ombre et la recollait jusqu'au
+        # bord du morceau envoyé (coupure droite, défaut 8 du 08/12/2026)
+        self._fond_ombres_de = np.zeros(masques[0].shape, bool)
         texte = [k for k, m, c in zip(masques, mots, coches) if c and m == fond_choix.TEXTE]
         self._fond_boucher = union(texte, [True] * len(texte), max(3.0, max(w, h) / 250)) > 127 if texte else None
+        taches = [o for o, c in zip(ombres or [], coches) if c and o is not None and o.any()]
+        if taches:                                             # ombres et reflets bouchés aussi : Qwen les recopiait
+            b = union(taches, [True] * len(taches), max(3.0, max(w, h) / 250)) > 127
+            self._fond_boucher = b if self._fond_boucher is None else self._fond_boucher | b
         self._fond_consigne = fond_choix.consigne([m for m, c in zip(mots, coches) if c],
-                                                  [k for k, c in zip(masques, coches) if c])
+                                                  [k for k, c in zip(masques, coches) if c], bool(taches))
         self.ia_recuperer_fond()
 
     # ---------------------------------------------------------- Flux Kontext : coloriser, lumière

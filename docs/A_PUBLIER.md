@@ -14,6 +14,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - **Récupérer le fond** (Maj+F, menu IA) : enlève un objet ou une personne et retrouve ce qu'il cachait (Qwen-Image-Edit-2511, module facultatif de 26 Go, Apache-2.0) ; remis exactement en place, ombre au sol enlevée, grain de la photo reposé. « Supprimer les personnes » s'en sert quand il est installé.
 - **Récupérer le fond sans sélection** : l'IA repère le texte (titres, noms), les personnes et les objets ; une fenêtre les montre et l'on coche ce qu'il faut enlever (« Garder seulement le fond » : tout, personne principale comprise ; « Je choisis » : un clic sur chaque chose à enlever, pour un paysage) ; ce qui n'est pas coché est protégé. Repérage du texte PP-OCRv4 (4,7 Mo, Apache-2.0) téléchargé à la première utilisation.
 - **Effacer sur du texte** posé sur une image : si Récupérer le fond est installé, les lettres sont bouchées avec les couleurs voisines puis Qwen-Image-Edit repeint les taches (plus de lettres ni de fantôme).
+- **Récupérer le fond sans sélection** : le sujet principal est toujours proposé, et le dictionnaire des objets cherchés passe de 15 à 118 mots (véhicules, bateaux, animaux, mobilier urbain, plage, Noël, meubles non cochés au départ…) ; la fenêtre d'attente prévient que ce repérage prend 2 à 3 minutes.
 - **Aperçus zoomables** : les aperçus d'image des fenêtres (choix des éléments, filigrane, impression, redresser, document…) se zooment à la molette, se déplacent en glissant, double-clic pour l'image entière.
 
 ## Corrections
@@ -24,6 +25,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - Lettres sombres à contour clair ou à ombre claire (grands titres) : les lettres sont prises en entier, même quand le contour est coupé par endroits ou que la lettre est ouverte (C).
 - Récupérer le fond : l'ombre au sol n'est plus cherchée autour du texte (un fond coloré derrière un titre était effacé).
 - Récupérer le fond : un reste de l'objet au bord de la zone ne teinte plus le fond refait.
+- Récupérer le fond sans sélection : un titre en lettres fantaisie pris pour une personne était gardé ; une voiture contenant un reflet pris pour une personne n'était pas proposée ; la silhouette d'un bateau lue comme du texte était redessinée ; un texte posé sur une personne gardée reste enlevé.
 
 ## À mettre à jour le jour de la publication
 

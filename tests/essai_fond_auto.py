@@ -142,6 +142,37 @@ if fond_auto.modele_texte_present():
     verifier(mots_els.count("text") >= 1, "texte proposé")
     lt = [k for m, k in els if m == "text"]
     verifier(not any((k & pers).any() for k in lt), "le texte ne déborde pas sur la personne")
+# défauts du 08/12/2026 : voiture gardée malgré une « personne » (reflet) dedans ; titre pris pour une personne
+# écarté ; silhouette de bateau lue comme du texte : pas du texte ; sujet principal proposé s'il est nouveau
+voiture = np.zeros((H, W), bool); voiture[300:560, 450:780] = True
+reflet = np.zeros((H, W), bool); reflet[320:360, 500:600] = True
+els = fond_choix.elements(img, [("person", reflet), ("car", voiture)], [])
+verifier([m for m, _ in els] == ["person", "car"], f"voiture gardée malgré un reflet pris pour une personne ({[m for m, _ in els]})")
+zt = np.zeros((H, W), bool); zt[150:230, 80:760] = True
+faux = zt.copy(); faux[:, 600:] = False
+els = fond_choix.elements(img, [("person", faux)], [zt])
+verifier("person" not in [m for m, _ in els], "titre pris pour une personne : écarté")
+bateau_img = img.copy(); bat = np.zeros((H, W), bool); bat[200:420, 300:420] = True; bateau_img[bat] = (20, 15, 10)
+zb = cv2.dilate(bat.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+els = fond_choix.elements(bateau_img, [("boat", bat)], [zb])
+verifier([m for m, _ in els] == ["boat"], f"silhouette de bateau lue comme du texte : pas du texte ({[m for m, _ in els]})")
+els = fond_choix.elements(img, [], [], voiture)
+els2 = fond_choix.elements(img, [("car", voiture)], [], voiture)
+verifier([m for m, _ in els] == ["subject"] and [m for m, _ in els2] == ["car"]
+         and "main subject" in fond_choix.consigne(["subject"], [voiture]),
+         "sujet principal proposé (sauf s'il est déjà là sous un nom)")
+verifier(not fond_choix.coche_au_depart("table") and fond_choix.coche_au_depart("car")
+         and len(fond_choix.OBJETS) == len(set(fond_choix.OBJETS)) >= 60,
+         f"dictionnaire de {len(fond_choix.OBJETS)} mots ; meubles non cochés au départ")
+ombre = np.zeros((H, W), bool); ombre[560:600, 430:800] = True
+poss, omb = [], []
+els = fond_choix.elements(img, [("truck", voiture), ("boat", voiture), ("shadow", ombre)], [], None, poss, omb)
+verifier(len(els) == 1 and els[0][1][ombre].all() and poss == [["truck", "boat"]]
+         and omb[0] is not None and omb[0][ombre & ~voiture].all() and not omb[0][voiture].any()
+         and "shadows were erased" in fond_choix.consigne(["car"], [voiture], True)
+         and fond_choix.choisir_nom("The boat.", ["truck", "boat"]) == "boat"
+         and fond_choix.choisir_nom("hot air balloons", ["balloon", "hot air balloon"]) == "hot air balloon",
+         "ombre ajoutée à l'objet qu'elle touche ; nom douteux noté puis choisi par l'IA de description")
 milieu = np.zeros((H, W), bool); milieu[100:500, 400:500] = True
 gauche = np.zeros((H, W), bool); gauche[100:500, 20:120] = True
 c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
