@@ -831,16 +831,19 @@ class ActionsPhotoIA:
                 mots_c = sorted({mot for mot, _m in personnes_c})
                 p, sorties = recettes.objets(nom_r, mots_c, (sw, sh),
                                              [fond_choix.SEUILS[fond_choix.OBJETS.index(x)] for x in mots_c])
-                vues = {x: np.zeros((c[3], c[2]), bool) for x in mots_c}
+                vues = {x: [] for x in mots_c}
                 for lib, dd in self.moteur.executer(p, sorties, annuler):
                     parts = lib.split()
                     if len(parts) < 2 or parts[1] == "1":
                         continue
                     mm = np.asarray(Image.open(io.BytesIO(dd)).convert("L")) > 127
-                    vues[mots_c[int(parts[0])]] |= cv2_resize(mm.astype(np.uint8), (c[2], c[3]), proche=True) > 0
+                    vues[mots_c[int(parts[0])]].append(cv2_resize(mm.astype(np.uint8), (c[2], c[3]), proche=True) > 0)
             except Exception:                               # SAM indisponible : pas de contrôle
                 return 0
-            n = sum(1 for mot, mc in personnes_c if (vues[mot] & mc).sum() > 0.5 * mc.sum())
+            # même élément : une forme trouvée qui recouvre bien celle d'origine (IoU), pas une grande tache vue par
+            # SAM dans un fond uni (fausse « personne » dans un fond rouge, essais du 09/12/2026)
+            iou = lambda a, b: (a & b).sum() / max(1, (a | b).sum())
+            n = sum(1 for mot, mc in personnes_c if any(iou(v, mc) > 0.35 for v in vues[mot]))
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
                 print("éléments restés :", n, "sur", len(personnes_c), flush=True)
             return n
