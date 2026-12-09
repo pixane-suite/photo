@@ -2580,5 +2580,7 @@
  "Supprimer l'arrière-plan (IA)": "Remove background (AI)",
  "Upscale (IA) × {f}": "Upscale (AI) × {f}",
  "le modèle SCUNet (réduire le bruit)": "the SCUNet model (reduce noise)",
- "le modèle de détourage (BiRefNet)": "the cut-out model (BiRefNet)"
+ "le modèle de détourage (BiRefNet)": "the cut-out model (BiRefNet)",
+ "Ouvrir le dossier des journaux": "Open the logs folder",
+ "Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème.": "Pixane Suite log: what the software does, its errors and crashes, day by day (kept 14 days, nothing is sent). Useful to find the cause of a problem."
 }

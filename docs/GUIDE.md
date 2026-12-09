@@ -206,6 +206,11 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   fermée, et quand Pixane Photo se ferme normalement.
 - **En cas d'erreur** : si une commande échoue, Pixane Photo l'affiche et la note dans
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
+- **Journal de bord** (**Aide > Ouvrir le dossier des journaux**, `%LOCALAPPDATA%\Pixane\logs`) : un fichier par
+  logiciel de la Suite et par jour. Démarrage (version, Windows, processeur, mémoire, cartes graphiques), photos
+  ouvertes et enregistrées, actions des menus, avertissements et erreurs. Si Pixane Photo **plante**, ou si sa
+  fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de calcul. En cas de
+  problème, c'est ce fichier qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
 - **Fichier > Exporter sous…** (Ctrl+Alt+Maj+W) : une copie **pour un envoi normal** (imprimeur, ami, clé USB) :
   pleine taille, pleine qualité, résolution, profil de couleur et informations de l'appareil photo gardés. JPEG, PNG
   (avec la transparence), TIFF, WebP, AVIF ou SVG. La photo ouverte ne change pas (elle reste à enregistrer si elle a été

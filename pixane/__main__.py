@@ -31,6 +31,8 @@ def signaler_erreurs() -> None:
 
     def crochet(type_, valeur, tb):
         texte = "".join(traceback.format_exception(type_, valeur, tb))
+        from . import journal_bord
+        journal_bord.erreur("erreur non attrapée :\n" + texte.rstrip())
         try:
             dossier = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Pixane"
             dossier.mkdir(parents=True, exist_ok=True)
@@ -79,6 +81,9 @@ def echelle_interface() -> None:
 def main():
     from .ancien_nom import migrer
     migrer()                                # ancien nom (Chrypix) : réglages et dossier repris
+    # journal de bord : %LOCALAPPDATA%\Pixane\logs (plantages, fenêtre figée, actions ; rien n'est envoyé)
+    from . import journal_bord
+    journal_bord.demarrer("Pixane Photo")
     signaler_erreurs()
     if sys.platform == "win32":
         # pour que la barre des tâches montre l'icône de Pixane et non celle de Python
@@ -86,6 +91,7 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("chrypox.Pixane")
     echelle_interface()
     app = QApplication(sys.argv)
+    journal_bord.installer_qt()
     app.setWindowIcon(QIcon(str(ICONE)))
     # la langue est choisie avant de créer les fenêtres (menu Affichage > Langue ; « auto » = langue de Windows)
     from .fenetre import NOM, Fenetre, reglages
@@ -93,9 +99,18 @@ def main():
     traduire_qt(app, langue.choisir(reglages().value("langue", langue.AUTO)))
     fenetre = Fenetre()
     fenetre.show()
+    journal_bord.suivre_actions(fenetre)
+    journal_bord.chien_de_garde(10)
+    # essais du journal : PIXANE_ESSAI_JOURNAL=fige (fenêtre bloquée 13 s)
+    if os.environ.get("PIXANE_ESSAI_JOURNAL") == "fige":
+        from PySide6.QtCore import QTimer
+        import time
+        QTimer.singleShot(1500, lambda: time.sleep(13))
     if len(sys.argv) > 1:
         fenetre.charger(sys.argv[1])
-    sys.exit(app.exec())
+    code = app.exec()
+    journal_bord.arreter()
+    sys.exit(code)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ Les installateurs fabriqués depuis portent le numéro 0.30.0 avec la marque « 
 la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
+- Journal de bord de la Suite (Aide > Ouvrir le dossier des journaux) : ce que fait le logiciel, ses erreurs, et en cas de plantage ou de fenêtre figée, où il en était ; un fichier par jour, gardé 14 jours, rien n'est envoyé.
 
 - Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).
 - **Récupérer le fond** (Maj+F, menu IA) : enlève un objet ou une personne et retrouve ce qu'il cachait (Qwen-Image-Edit-2511, module facultatif de 26 Go, Apache-2.0) ; remis exactement en place, ombre au sol enlevée, grain de la photo reposé. « Supprimer les personnes » s'en sert quand il est installé.

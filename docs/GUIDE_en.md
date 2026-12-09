@@ -197,6 +197,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   The copies are deleted when the photo is saved or closed, and when Pixane Photo closes normally.
 - **If an error occurs**: when a command fails, Pixane Photo shows it and writes it to
   `%LOCALAPPDATA%\Pixane\erreurs.log` (useful to report the problem).
+- **Log** (**Help > Open the logs folder**, `%LOCALAPPDATA%\Pixane\logs`): one file per program of the Suite and
+  per day. Startup (version, Windows, processor, memory, graphics cards), photos opened and saved, menu actions,
+  warnings and errors. If Pixane Photo **crashes**, or if its window **stops responding** for 10 seconds, it writes
+  there what each of its threads was doing. If you have a problem, attach this file to your message. Kept 14 days;
+  **nothing is sent** anywhere.
 - **File > Export as…** (Ctrl+Alt+Shift+W): a copy **for a normal send** (printer, friend, USB stick): full size,
   full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF, WebP, AVIF or SVG.
   The open photo does not change (it still needs saving if it was modified); Pixane Photo never offers to overwrite the

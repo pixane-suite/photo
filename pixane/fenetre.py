@@ -56,7 +56,7 @@ from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
 from .transformation import Transformation
-from . import mises_a_jour, personnages
+from . import journal_bord, mises_a_jour, personnages
 from .texte import Texte
 
 NOM = "Pixane Photo"
@@ -929,6 +929,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         a.setChecked(self.reglages.value("maj_auto", False, type=bool))
         a.toggled.connect(lambda v: self.reglages.setValue("maj_auto", v))
         m.addSeparator()
+        a = self._action(m, tr("Ouvrir le dossier des journaux"), None, journal_bord.ouvrir_dossier, "a_journaux")
+        a.setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
+                        "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."))
+        m.setToolTipsVisible(True)
         self._action(m, tr("À propos de Pixane Photo"), None, self.a_propos)
 
     def _barre_rapide(self):
@@ -2545,6 +2549,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.charger(chemin)
 
     def charger(self, chemin: str):
+        journal_bord.info(f"ouvrir {chemin}")
         for d in self.documents:                     # déjà ouverte : on revient à son onglet
             if d.chemin is not None and str(d.chemin.resolve()).lower() == str(Path(chemin).resolve()).lower():
                 self._installer_document(d)
@@ -2598,6 +2603,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def enregistrer(self) -> bool:
         if not self.doc:
             return False
+        journal_bord.info(f"enregistrer {self.doc.chemin}")
         from .raw import est_raw
         if (self.doc.chemin is None or est_raw(self.doc.chemin)      # un RAW n'est jamais remplacé, ni un dessin
                 or self.doc.chemin == self.doc.svg_origine):          # SVG ouvert en pixels (il serait perdu)
