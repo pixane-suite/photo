@@ -814,7 +814,9 @@ class ActionsPhotoIA:
             for mot, m, _o in elements:
                 if mot in fond_choix.OBJETS and m.shape == zone.shape:
                     mc = (m & zone)[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
-                    if mc.sum() > 0.002 * c[2] * c[3]:
+                    # un petit objet (faux « train » vu par SAM dans un motif de fleurs) est revu à chaque tirage :
+                    # contrôlé seulement s'il est grand ; une personne toujours
+                    if mc.sum() > (0.002 if mot == "person" else 0.02) * m.size:
                         personnes_c.append((mot, mc))
 
         def personnes_restees(img: QImage, annuler) -> int:
