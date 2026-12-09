@@ -36,6 +36,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
   - Récupérer le fond sans sélection : un titre pris par l'IA pour un objet (« Bryan » vu comme un véhicule) est quand même enlevé (il restait tel quel).
   - Récupérer le fond et Supprimer les personnes : une personne ou un objet coché que l'IA a gardé (ou redessiné à sa place) est repéré dans le résultat, et un autre essai est fait automatiquement.
   - Récupérer le fond : un grand objet tenu (une guitare en travers) est enlevé avec la personne (il restait flotter seul).
+  - Récupérer le fond sans sélection : ce qui prolonge une personne (ailes, flèches, accessoires vus par le détourage) part avec elle (des morceaux restaient flotter).
   - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
   - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.

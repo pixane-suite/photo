@@ -308,6 +308,12 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         sp = sujet_principal
         a = sp.sum()
         deja = any((sp & g).sum() > 0.6 * a for g in gardes + textes)
+        # le sujet détouré est surtout une personne déjà proposée : ce qu'il a en plus (ailes, flèches qui la
+        # traversent, instrument) lui est ajouté, sinon ces morceaux restaient flotter (essais du 09/12/2026)
+        for i, (mot, m) in enumerate(objets):
+            if mot == "person" and (sp & m).sum() > 0.6 * a and (sp & ~m).sum() <= 1.0 * m.sum():
+                objets[i] = (mot, m | sp)
+                break
         nb, lab, st, _ = cv2.connectedComponentsWithStats(sp.astype(np.uint8))
         groupe = nb > 1 and st[1:, cv2.CC_STAT_AREA].max() >= 0.8 * a     # pas une dentelle de morceaux (défaut 6)
         if (0.005 * H * W <= a <= 0.6 * H * W and groupe and not deja and (sp & zone_texte).sum() <= 0.5 * a):
