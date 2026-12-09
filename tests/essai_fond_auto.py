@@ -274,6 +274,13 @@ if len(sys.argv) >= 3:
                         it = d.liste.item(i)
                         it.setCheckState(Qt.Checked if it.text().startswith(fond_choix.nom_affiche("text"))
                                          else Qt.Unchecked)
+                    if not any(d.liste.item(i).checkState() == Qt.Checked for i in range(d.liste.count())):
+                        print("aucun texte repéré : rien à enlever", flush=True)   # sinon l'essai attendait 80 min
+                        d.reject()
+                        f.doc.modifie = False
+                        f.moteur.arreter()
+                        app.quit()
+                        return
                 QTimer.singleShot(300, d.accept)
             if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
                     and not etat["choix"]:
