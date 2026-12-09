@@ -774,6 +774,18 @@ class ActionsPhotoIA:
                 sans = np.zeros(zone.shape, bool)
                 for g in groupes:
                     x, y, w, h = g["c"]
+                    if not g["objets"]:
+                        # texte seul sur un fond uni (noir, blanc, aplat) : le fond prolongé sans IA ; Qwen y
+                        # inventait de faux mots ou des photos (essais du 09/12/2026)
+                        try:
+                            from . import fond_uni
+                            fu = fond_uni.analyser(rgb, g["zone"], rgba[..., 3] < 250)
+                            fu = fu if fu is not None and fond_uni.tout_autour(rgb, fu) else None
+                        except Exception:
+                            fu = None
+                        if fu is not None:
+                            out = fu.remplir(out)
+                            continue
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
             else:

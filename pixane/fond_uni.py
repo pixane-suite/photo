@@ -178,3 +178,17 @@ def analyser(rgb: np.ndarray, zone: np.ndarray, vide: np.ndarray | None = None) 
     cor = float(np.corrcoef(a, b)[0, 1]) if len(a) > 50 and a.std() > 1e-3 and b.std() > 1e-3 else 0.0
     flou = 0.0 if cor < 0.1 else min(1.6, 0.5 / float(np.sqrt(-np.log(min(0.98, cor)))))
     return Fond((x0, y0, x1, y1), lisse, cible, sigma, flou)
+
+
+def tout_autour(rgb: np.ndarray, fond: Fond, ecart: float = 18.0, part: float = 0.97) -> bool:
+    """Tout le tour de la zone est du fond (rien d'autre ne la touche) : le fond prolongé peut la remplir sans risque.
+    Récupérer le fond s'en sert pour le texte : un titre qui traverse une silhouette ou touche une photo ne doit pas
+    être rempli d'aplat (la silhouette était coupée d'une bande, essais du 09/12/2026)."""
+    x0, y0, x1, y1 = fond.rect
+    z = fond.zone.astype(np.uint8)
+    e = max(7, int(0.01 * max(rgb.shape[:2]))) | 1
+    tour = (cv2.dilate(z, np.ones((e, e), np.uint8)) > 0) & ~fond.zone
+    if tour.sum() < 50:
+        return False
+    d = np.abs(rgb[y0:y1, x0:x1].astype(np.float32) - fond.lisse).max(axis=2)[tour]
+    return float((d <= ecart + 3 * float(fond.sigma.max())).mean()) >= part
