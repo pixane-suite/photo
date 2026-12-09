@@ -1331,7 +1331,10 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     @staticmethod
     def texte_devient_image(c) -> str:
-        from . import calque_forme, calque_remplissage
+        from . import calque_dynamique, calque_forme, calque_remplissage
+        if calque_dynamique.valide(c) is not None:
+            return tr("L'objet dynamique « {nom} » devient une image : ses filtres ne sont plus modifiables "
+                      "(Ctrl+Z pour revenir).", nom=c.nom)
         if calque_remplissage.valide(c) is not None:
             return tr("Le calque de remplissage « {nom} » devient une image : il n'est plus modifiable "
                       "(Ctrl+Z pour revenir).", nom=c.nom)

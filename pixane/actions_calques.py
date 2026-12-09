@@ -458,7 +458,24 @@ class ActionsCalques:
         avant, modifie = doc.etat(), doc.modifie
         index, calque = doc.actif, doc.calque_actif
         selection = None if doc.selection_vide() else doc.selection.copy()
+        from . import calque_dynamique
+        dyn = calque_dynamique.valide(calque) if etape is not None else None
+        if dyn is not None and selection is not None:          # objet dynamique : les filtres vont sur tout le calque
+            rep = QMessageBox.question(
+                self, titre, tr("« {nom} » est un objet dynamique : ses réglages et filtres s'appliquent à tout le "
+                                "calque et restent modifiables. Dans la sélection seulement, le calque devient une "
+                                "image ordinaire.\n\nOui : sur tout le calque (modifiable)\nNon : dans la sélection "
+                                "(le calque devient une image)", nom=calque.nom),
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+            if rep == QMessageBox.Cancel:
+                return False
+            if rep == QMessageBox.Yes:
+                selection = None
+            else:
+                dyn = None
         ou = tr("dans la sélection") if selection is not None else tr("sur tout le calque")
+        if dyn is not None:
+            ou = tr("sur tout le calque, modifiable ensuite (objet dynamique)")
         d = DialogueReglage(self, titre, tr("S'applique au calque « {nom} », {ou}.", nom=calque.nom, ou=ou),
                             panneau, neutres, auto)
         d.adjustSize()
@@ -507,10 +524,14 @@ class ActionsCalques:
         if ok and (p != neutres or toujours):
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                img = filtres.appliquer_calque(calque.image, lambda a: calcul(a, p), selection, seize)
+                img = None if dyn is not None else filtres.appliquer_calque(calque.image, lambda a: calcul(a, p),
+                                                                             selection, seize)
             finally:
                 QApplication.restoreOverrideCursor()
-            apres = doc.etat_calque_modifie(index, image=img, texte=None)
+            if dyn is not None:                         # objet dynamique : une étape de plus, modifiable
+                apres = doc.etat_dynamique(index, replace(dyn, etapes=dyn.etapes + (dict(etape(p), visible=True),)))
+            else:
+                apres = doc.etat_calque_modifie(index, image=img, texte=None)
             self.historique.push(CommandeEtat(doc, avant, apres, titre))
             if etape is not None:                       # enregistrable dans une action (panneau Actions)
                 self.noter_action(etape(p))

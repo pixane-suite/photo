@@ -26,6 +26,7 @@ from .document import vectoriel
 from .icones import icone
 from .langue import tr
 from .actions_calques import ActionsCalques
+from .dialogue_dynamique import ActionsDynamique
 from .contour import ActionContour
 from .onglets import Onglets
 from .ia_photo import ActionsPhotoIA
@@ -281,7 +282,7 @@ class Carte(QPushButton):
         self.image.setPixmap(ic.pixmap(28, 28))
 
 
-class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalques, ActionContour, Onglets, OptionsPinceau, OptionsForme, ActionsPhotoIA,
+class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalques, ActionsDynamique, ActionContour, Onglets, OptionsPinceau, OptionsForme, ActionsPhotoIA,
               QMainWindow):
     etat_moteur = Signal(str)
 
@@ -767,6 +768,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                      "a_aplatir")
         m.addSeparator()
         self._action(m, tr("Harmoniser avec l'arrière-plan…"), None, self.harmoniser, "a_harmoniser")
+        sous = m.addMenu(tr("Objet dynamique"))
+        self._action(sous, tr("Convertir en objet dynamique"), None, self.convertir_dynamique, "a_convertir_dynamique")
+        self._action(sous, tr("Filtres modifiables…"), None, self.filtres_dynamiques, "a_filtres_dynamiques")
+        self._action(sous, tr("Convertir en image"), None, self.dynamique_en_image, "a_dynamique_en_image")
         m_filtres = self._menus_calques(self._m_image, m)
         m_filtres.addSeparator()
         self._action(m_filtres, tr("Flou selon la profondeur (IA)…"), None, self.ia_flou_profondeur,
@@ -3277,7 +3282,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         return {"texte": c.texte is not None,
                 "forme": c.forme is not None or c.pinceau is not None or c.remplissage is not None,
                 "style": c.style is not None and not c.style.vide(),
-                "dynamique": c.origine is not None}
+                "dynamique": c.origine is not None or c.dynamique is not None}
 
     def _etat_pixelliser(self):
         possible = self._a_pixelliser(self.doc.calque_actif) if self.doc else {}
@@ -3303,7 +3308,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if quoi in ("forme", "tout"):
             champs.update(forme=None, pinceau=None, remplissage=None)
         if quoi in ("dynamique", "tout"):
-            champs["origine"] = None
+            champs.update(origine=None, dynamique=None)
         if quoi in ("style", "tout") and possible["style"]:
             from .styles import image_rendue
             champs.update(image=image_rendue(c), style=None, texte=None)

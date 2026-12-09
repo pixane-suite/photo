@@ -965,7 +965,7 @@ group an opacity, a blend mode and a mask that apply to everything inside.
   (image, shape…) has a frame showing where it is, with any tool, even when it is not chosen: grey for the other
   layers, in colour for the chosen layer.
 - **Layer > Rasterize** (also on right-click): *Text*, *Shape, brush, fill*, *Layer style* (the effects become
-  pixels), *Smart object* (its best version is forgotten) or *Entire layer* (all at once). The layer becomes an
+  pixels), *Smart object* (its best version and its editable filters are forgotten) or *Entire layer* (all at once). The layer becomes an
   ordinary image; Undo goes back.
 - The arrow left of the group **collapses** or **expands** it. Layers inside a group are indented.
 - Move up / down takes a layer into an open group, or out of it.
@@ -1155,6 +1155,24 @@ afterwards take the style of the one before them.
 - **Find and replace** (**Ctrl+H**, Edit menu): in all the texts of the image. *Next* chooses the text and selects
   the word in the panel; *Replace*, *Replace all* (a single Undo step); *Match case*, *Whole word*. Letters with
   their own style keep it. Locked texts are not changed.
+
+### Smart object: editable filters and adjustments
+To be able to change a filter or an adjustment **later** without damaging the photo:
+1. Choose the layer, then **Layer > Smart object > Convert to smart object** (nothing changes on screen; in Layers,
+   the layer is marked "smart object").
+2. Use **Image > Adjustments** and **Filters** as usual, without a selection: each one is added to the layer's list
+   instead of changing its pixels.
+3. **Layer > Smart object > Editable filters…** shows the list, in the order they apply:
+   - **untick** to hide a filter (the photo is recalculated at once);
+   - **double-click** or **Edit…** reopens its settings with their values, with a live preview of the whole object;
+   - **Move up / Move down** changes the order; **Delete** removes it.
+   Each change is one Undo step.
+
+Moved, resized, rotated, flipped or the image enlarged: the **original pixels** follow (without loss, even when
+reduced then enlarged again), then the filters are recalculated. With a **selection**, Pixane Photo asks: *Yes* = on
+the whole layer (editable), *No* = in the selection only (the layer becomes an image). A brush stroke, the eraser or
+the AI also turn it into an ordinary image (a message says so; Ctrl+Z to go back); **Layer > Smart object > Convert
+to image** too. The smart object is kept in the **.piximg** file.
 
 ### A photo inside the letters (clipping mask)
 As in Photoshop: put the photo (or a texture, a gradient…) **on a layer just above the text**, then **Ctrl+Alt+G**

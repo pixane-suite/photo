@@ -18,6 +18,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - **Aperçus zoomables** : les aperçus d'image des fenêtres (choix des éléments, filigrane, impression, redresser, document…) se zooment à la molette, se déplacent en glissant, double-clic pour l'image entière.
 - **PC avec 16 Go de mémoire vive** : sous 24 Go, le moteur IA démarre en mode « mémoire réduite », l'installation propose la version légère de Qwen-Image-Edit pour Récupérer le fond (Q3_K_M, 5 Go de moins) et un message prévient avant Récupérer le fond que le calcul peut être long ; réglages dans Édition > Préférences > Intelligence artificielle (mémoire, version, prévenir) et case dans l'installateur.
 - **Modifier une forme déjà faite** (outil Formes ou Plume) : côtés, creux de l'étoile et arrondi des coins changés après coup (la forme reste à sa place) ; clic sur le contour pour ajouter un point, Ctrl+clic ou Suppr pour en enlever un, Alt+clic pour passer un point d'angle en courbe ou l'inverse ; l'outil Formes tire aussi les points.
+- **Objet dynamique** (Calque > Objet dynamique) : réglages et filtres modifiables après coup sur un calque (cacher, rouvrir avec leurs valeurs, changer l'ordre, supprimer) ; les pixels d'origine suivent sans perte quand on déplace, redimensionne ou tourne ; gardé dans le .piximg.
 
 ## Corrections
 

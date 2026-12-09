@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QInputDialog,
                                QLabel, QListWidget, QListWidgetItem, QMenu, QSlider, QToolButton, QVBoxLayout, QWidget)
 
-from . import ajustements, calque_forme, calque_pinceau, calque_remplissage
+from . import ajustements, calque_dynamique, calque_forme, calque_pinceau, calque_remplissage
 from .composition import GROUPES_MODES, MODES, noms_modes, parents
 from .document import Document
 from .langue import tr
@@ -146,6 +146,10 @@ class LigneCalque(QWidget):
             details.append(tr("forme modifiable"))
         elif calque_remplissage.valide(c) is not None:
             details.append(tr("remplissage"))
+        elif calque_dynamique.valide(c) is not None:
+            n = sum(1 for e in c.dynamique.etapes if e.get("visible", True))
+            details.append(tr("objet dynamique ({n} filtres)", n=n) if n > 1 else
+                           tr("objet dynamique (1 filtre)") if n == 1 else tr("objet dynamique"))
         if ecrete:
             details.append(tr("écrêté"))
         if c.style is not None and not c.style.vide():
@@ -575,7 +579,8 @@ class PanneauCalques(QWidget):
                     menu.addAction(tr("Ajouter un masque (d'après la sélection s'il y en a une)"),
                                    lambda: self.ajouter_masque())
                 if (c.texte is not None or calque_pinceau.valide(c) is not None
-                        or calque_forme.valide(c) is not None or calque_remplissage.valide(c) is not None) \
+                        or calque_forme.valide(c) is not None or calque_remplissage.valide(c) is not None
+                        or calque_dynamique.valide(c) is not None) \
                         and not c.verrou:
                     menu.addAction(tr("Convertir en image"), lambda: self.demande.emit(
                         doc.etat_en_pixels(doc.actif), tr("Convertir en image")))
@@ -586,7 +591,7 @@ class PanneauCalques(QWidget):
                             ("forme", tr("Forme, pinceau, remplissage"),
                              c.forme is not None or c.pinceau is not None or c.remplissage is not None),
                             ("style", tr("Style du calque"), c.style is not None and not c.style.vide()),
-                            ("dynamique", tr("Objet dynamique"), c.origine is not None)):
+                            ("dynamique", tr("Objet dynamique"), c.origine is not None or c.dynamique is not None)):
                         sous.addAction(texte, lambda q=quoi: self.pixelliser_demande.emit(q)).setEnabled(ok)
                     sous.addSeparator()
                     sous.addAction(tr("Calque entier"), lambda: self.pixelliser_demande.emit("tout"))

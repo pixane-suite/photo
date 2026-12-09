@@ -132,6 +132,9 @@ class Calque:
     # masque d'écrêtage (comme Photoshop, Ctrl+Alt+G) : le calque ne se voit que là où le calque juste en dessous
     # (sa base) a des pixels, par exemple une photo dans les lettres d'un texte
     ecretage: bool = False
+    # objet dynamique (calque_dynamique.Dynamique : pixels d'origine + réglages et filtres modifiables) : valable tant
+    # que `image` est son dessin
+    dynamique: object = None
 
     @staticmethod
     def depuis(nom: str, image: QImage, **kw) -> "Calque":
@@ -147,6 +150,10 @@ def _pinceau_par(c: Calque, t: QTransform, W: int, H: int) -> Calque | None:
     """Calque de pinceau (ou de forme) passé par t (déplacé, redimensionné, tourné…) : ses traits sont redessinés,
     il reste modifiable. None si ce n'est ni un calque de pinceau ni un calque de forme. Un calque de remplissage
     couvre toute la feuille : il est redessiné à la nouvelle taille (son masque, lui, suit la transformation)."""
+    from . import calque_dynamique
+    d = calque_dynamique.valide(c)
+    if d is not None:
+        return calque_dynamique.transforme(c, d, t, W, H)
     r = calque_remplissage.valide(c)
     if r is not None:
         return calque_remplissage.calque(c, r, W, H)
@@ -159,8 +166,9 @@ def _pinceau_par(c: Calque, t: QTransform, W: int, H: int) -> Calque | None:
 
 def vectoriel(c) -> bool:
     """Calque de pinceau ou de forme encore modifiable (ses pixels sont redessinés d'après son tracé)."""
+    from . import calque_dynamique
     return (calque_pinceau.valide(c) is not None or calque_forme.valide(c) is not None
-            or calque_remplissage.valide(c) is not None)
+            or calque_remplissage.valide(c) is not None or calque_dynamique.valide(c) is not None)
 
 
 def rect_entier(c: Calque) -> QRect:
@@ -646,7 +654,7 @@ class Document(QObject):
             if all(img is None or prof.bits(img) == b for img in (c.image, c.hors)):
                 continue
             # calques modifiables (pinceau, forme, remplissage) et meilleure version : restent valables
-            modifiables = {a: getattr(c, a) for a in ("pinceau", "forme", "remplissage")
+            modifiables = {a: getattr(c, a) for a in ("pinceau", "forme", "remplissage", "dynamique")
                            if getattr(c, a, None) is not None and getattr(c, a).rendu is c.image}
             origine_ok = origine_valide(c) is not None
             for champ in ("image", "hors"):
@@ -690,7 +698,7 @@ class Document(QObject):
         calques = []
         for c in self.calques:
             n = replace(c, image=conv(c.image), hors=conv(c.hors) if c.hors is not None else None)
-            for a in ("pinceau", "forme", "remplissage"):
+            for a in ("pinceau", "forme", "remplissage", "dynamique"):
                 obj = getattr(c, a, None)
                 if obj is not None and obj.rendu is c.image:
                     n = replace(n, **{a: replace(obj, rendu=n.image)})
@@ -1556,7 +1564,21 @@ class Document(QObject):
 
     def etat_en_pixels(self, index: int):
         """Le calque de texte (de pinceau, de forme) devient un calque d'image ordinaire (plus modifiable)."""
-        return self.etat_calque_modifie(index, texte=None, pinceau=None, forme=None, remplissage=None)
+        return self.etat_calque_modifie(index, texte=None, pinceau=None, forme=None, remplissage=None, dynamique=None)
+
+    def etat_dynamique(self, index: int, d):
+        """Le calque `index` devient (ou reste) l'objet dynamique d, recalculé."""
+        from . import calque_dynamique
+        calques = list(self.calques)
+        calques[index] = calque_dynamique.calque(calques[index], d, *self.taille())
+        return self.etat_avec(calques, index)
+
+    def etat_convertir_dynamique(self, index: int):
+        """Calque > Objet dynamique > Convertir : ses pixels ne changent pas."""
+        from . import calque_dynamique
+        calques = list(self.calques)
+        calques[index] = calque_dynamique.convertir(calques[index])
+        return self.etat_avec(calques, index)
 
     def place_nouveau(self) -> tuple[int, str | None]:
         """Où poser un nouveau calque : au-dessus du calque choisi, dans son groupe (ou en haut du groupe choisi
@@ -2126,6 +2148,15 @@ def ecrire_ora(chemin: Path, calques, fusion: QImage, natif: bool = False, reper
                         a["pixane-masque-inactif"] = "true"
                 if c.groupe and not c.ouvert:
                     a["pixane-ferme"] = "true"
+                from . import calque_dynamique
+                dyn = calque_dynamique.valide(c)
+                if dyn is not None:                           # objet dynamique : origine + réglages et filtres
+                    compte[0] += 1
+                    octets, ext, comp = _donnees_calque(dyn.base, natif)
+                    src = f"data/dynamique{compte[0]}{ext}"
+                    z.writestr(src, octets, compress_type=comp)
+                    a["pixane-dynamique-base"] = src
+                    a["pixane-dynamique"] = json.dumps(dyn.vers_dict(), ensure_ascii=False)
                 o = origine_valide(c)
                 if o is not None:                             # meilleure version du calque (sans perte)
                     compte[0] += 1
@@ -2233,6 +2264,18 @@ def lire_ora(chemin: Path) -> list[Calque]:
                             c = attacher_origine(c, Origine(o_img, sx, sy, angle, cx, cy))
                         except (KeyError, OSError, ValueError, TypeError):
                             pass                               # meilleure version illisible : le calque suffit
+                    dyn, src = json_ou_rien(_attr(e, "dynamique"), json.loads), _attr(e, "dynamique-base")
+                    if (isinstance(dyn, dict) and src and texte is None and pinceau is None and forme is None
+                            and rempl is None):
+                        try:
+                            from . import calque_dynamique
+                            etapes = tuple(dict(x) for x in dyn.get("etapes", []) if isinstance(x, dict)
+                                           and x.get("genre") in ("reglage", "filtre") and "type" in x)
+                            d = calque_dynamique.Dynamique(_lire_png(z.read(src), src), int(dyn.get("x", 0)),
+                                                           int(dyn.get("y", 0)), etapes, None, c.image)
+                            c = replace(c, dynamique=d)
+                        except (KeyError, OSError, ValueError, TypeError):
+                            pass                               # origine illisible : le calque reste une image
                     res.append(c)
             return res
         pile = racine.find("stack")

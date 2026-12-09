@@ -1007,7 +1007,7 @@ supprimer d'un coup, et donner au groupe une opacité, un mode de fusion et un m
   l'image** (image, forme…) a un cadre qui montre où il est, avec n'importe quel outil, même quand il n'est pas
   choisi : gris pour les autres calques, en couleur pour le calque choisi.
 - **Calque > Pixelliser** (aussi au clic droit) : *Texte*, *Forme, pinceau, remplissage*, *Style du calque* (les
-  effets deviennent des pixels), *Objet dynamique* (sa meilleure version est oubliée) ou *Calque entier* (tout à la
+  effets deviennent des pixels), *Objet dynamique* (sa meilleure version et ses filtres modifiables sont oubliés) ou *Calque entier* (tout à la
   fois). Le calque devient une image ordinaire ; Annuler revient en arrière.
 - La flèche à gauche du groupe le **replie** ou le **déplie**. Les calques d'un groupe sont décalés vers la droite.
 - Monter / Descendre fait entrer un calque dans un groupe ouvert, ou l'en fait sortir.
@@ -1202,6 +1202,24 @@ prennent le style de celle qui les précède.
   texte et sélectionne le mot dans le panneau ; *Remplacer*, *Tout remplacer* (une seule étape d'Annuler) ;
   *Respecter les majuscules*, *Mot entier*. Les lettres à style propre gardent leur style. Les textes verrouillés
   ne sont pas modifiés.
+
+### Objet dynamique : filtres et réglages modifiables
+Pour pouvoir changer un filtre ou un réglage **après coup** sans abîmer la photo :
+1. Choisissez le calque, puis **Calque > Objet dynamique > Convertir en objet dynamique** (rien ne change à
+   l'écran ; dans Calques, le calque est marqué « objet dynamique »).
+2. Utilisez **Image > Réglages** et **Filtres** comme d'habitude, sans sélection : chacun s'ajoute à la liste du
+   calque au lieu de changer ses pixels.
+3. **Calque > Objet dynamique > Filtres modifiables…** montre la liste, dans l'ordre où ils s'appliquent :
+   - **décocher** cache un filtre (la photo se recalcule tout de suite) ;
+   - **double-clic** ou **Modifier…** rouvre ses réglages avec leurs valeurs, aperçu de tout l'objet en direct ;
+   - **Monter / Descendre** change l'ordre ; **Supprimer** l'enlève.
+   Chaque changement est une étape d'Annuler.
+
+Déplacé, redimensionné, tourné, retourné ou l'image agrandie : ce sont les **pixels d'origine** qui suivent (sans
+perte, même réduits puis réagrandis), puis les filtres sont recalculés. Avec une **sélection**, Pixane Photo demande :
+*Oui* = sur tout le calque (modifiable), *Non* = dans la sélection seulement (le calque devient une image). Un coup
+de pinceau, la gomme ou l'IA en font aussi une image ordinaire (un message le dit ; Ctrl+Z pour revenir) ; **Calque >
+Objet dynamique > Convertir en image** aussi. L'objet dynamique est gardé dans le fichier **.piximg**.
 
 ### Une photo dans les lettres (masque d'écrêtage)
 Comme dans Photoshop : posez la photo (ou une texture, un dégradé…) **sur un calque juste au-dessus du texte**, puis
