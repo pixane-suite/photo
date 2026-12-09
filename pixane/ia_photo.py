@@ -853,7 +853,11 @@ class ActionsPhotoIA:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
             n = personnes_restees(img, annuler)
-            if (d >= 0.4 and n == 0) or annuler.is_set():
+            if __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                print("détail de la tache :", round(d, 2), flush=True)
+            # trop de détail aussi : Qwen a recopié des photos voisines sur un fond blanc uni (essais du 09/12/2026)
+            juste = lambda x: abs(float(np.log(max(x, 1e-3))))       # 0 = autant de détail que le tour
+            if (0.4 <= d <= 3.0 and n == 0) or annuler.is_set():
                 return img, True
             try:
                 p, sorties, morceaux = recettes.recuperer_fond_groupes(
@@ -866,7 +870,7 @@ class ActionsPhotoIA:
                         autre = autre.convertToFormat(FORMAT_IMAGE)
                         d2 = detail_tache(autre) if tache is not None else 1.0
                         n2 = personnes_restees(autre, annuler) if n else 0
-                        if n2 < n or (n2 == n and d2 > d):
+                        if n2 < n or (n2 == n and juste(d2) < juste(d)):
                             return autre, True
             except Exception:                               # le moteur refuse : la première reste
                 pass
