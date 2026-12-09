@@ -2,7 +2,11 @@
 tout un dossier (Fichier > Traitement par lot).
 
 Ce qui s'enregistre : les réglages (Image > Réglages), les filtres (Filtres), la taille de l'image, les rotations
-et les retournements. Chaque étape garde ses réglages : elle se rejoue à l'identique, sans fenêtre.
+et les retournements ; la sélection (tout, désélectionner, inverser) ; les calques (nouveau, dupliquer, fusionner
+avec celui du dessous, aplatir) ; des outils IA (sélectionner le sujet, supprimer l'arrière-plan, Upscale de toute
+l'image, réduire le bruit). Chaque étape garde ses réglages : elle se rejoue à l'identique, sans fenêtre (les
+outils IA prennent la première proposition). Les coups de pinceau ne s'enregistrent pas (ils dépendent de chaque
+photo).
 Les actions sont gardées dans les réglages de Pixane (liste JSON) ; on peut les exporter / importer en .json.
 """
 from __future__ import annotations
@@ -59,13 +63,184 @@ def nom_etape(e: dict) -> str:
         return {"h": tr("Retourner horizontalement"), "v": tr("Retourner verticalement"),
                 90: tr("Pivoter de 90° à droite"), -90: tr("Pivoter de 90° à gauche"),
                 180: tr("Pivoter de 180°")}.get(e["quoi"], str(e["quoi"]))
+    if g == "selection":
+        return {"tout": tr("Tout sélectionner"), "rien": tr("Désélectionner"),
+                "inverser": tr("Inverser la sélection")}.get(e["quoi"], str(e["quoi"]))
+    if g == "calque":
+        return {"nouveau": tr("Nouveau calque"), "dupliquer": tr("Dupliquer le calque"),
+                "fusionner": tr("Fusionner avec le calque du dessous"),
+                "aplatir": tr("Aplatir l'image")}.get(e["quoi"], str(e["quoi"]))
+    if g == "ia":
+        q = e["quoi"]
+        if q == "upscale":
+            return tr("Upscale (IA) × {f}", f=f"{float(e.get('facteur', 2)):g}")
+        return {"sujet": tr("Sélectionner le sujet (IA)"), "arriere_plan": tr("Supprimer l'arrière-plan (IA)"),
+                "debruiter": tr("Réduire le bruit (IA)")}.get(q, str(q))
     return str(g)
+
+
+# étapes enregistrées depuis le panneau Calques (titre de la commande -> étape)
+def etape_calque(titre: str) -> dict | None:
+    quoi = {tr("Nouveau calque"): "nouveau", tr("Dupliquer le calque"): "dupliquer",
+            tr("Fusionner les calques"): "fusionner", tr("Aplatir l'image"): "aplatir"}.get(titre)
+    return {"genre": "calque", "quoi": quoi} if quoi else None
+
+
+def est_ia(e: dict) -> bool:
+    return e.get("genre") == "ia"
+
+
+def ia_manquante(e: dict) -> str | None:
+    """Ce qui manque au moteur pour rejouer cette étape IA (None : tout est là)."""
+    from . import recettes
+    q = e.get("quoi")
+    if q in ("sujet", "arriere_plan") and not recettes.detourage_disponible():
+        return tr("le modèle de détourage (BiRefNet)")
+    if q == "debruiter" and not recettes.debruitage_disponible():
+        return tr("le modèle SCUNet (réduire le bruit)")
+    return None
+
+
+def _executer(moteur, png: bytes, recette, annuler, progres=lambda *a: None) -> bytes:
+    from .moteur import ErreurMoteur
+    nom = moteur.envoyer_image(png)
+    prompt, sorties = recette(nom)[:2]
+    res = moteur.executer(prompt, sorties, annuler, progres)
+    if not res:
+        raise ErreurMoteur(tr("Le calcul s'est arrêté sans résultat."))
+    return res[0][1]
+
+
+def _recette(e: dict):
+    from . import recettes
+    q = e["quoi"]
+    if q in ("sujet", "arriere_plan"):
+        return recettes.detourer
+    if q == "upscale":
+        return lambda nom: recettes.upscale_rapide(nom, float(e.get("facteur", 2)))
+    return recettes.debruiter
+
+
+# ------------------------------------------------------------------ étapes IA sur le document ouvert
+def preparer_ia(doc, e: dict) -> dict:
+    """Fil principal : ce qu'il faut envoyer au moteur pour cette étape (image en PNG) et ce qu'il faudra pour poser
+    le résultat."""
+    from .document import masque
+    q = e["quoi"]
+    if q == "upscale":
+        return {"png": doc.png_pour_ia(False, doc.image, None)}
+    if q == "debruiter":
+        zone = None if doc.selection_vide() else masque(doc.selection).copy()
+        original = doc.base_ia(zone)
+        return {"png": doc.png_pour_ia(False, original, zone), "zone": zone}
+    return {"png": doc.png_pour_ia(False)}
+
+
+def calculer_ia(moteur, e: dict, prep: dict, annuler, progres=lambda *a: None) -> bytes:
+    """Fil secondaire : le calcul du moteur -> résultat brut (PNG)."""
+    return _executer(moteur, prep["png"], _recette(e), annuler, progres)
+
+
+def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
+    """Fil principal : le résultat posé -> nouvel état du document (None : rien à faire)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
+    from .document import FORMAT_IMAGE, _masque_vers_selection, qimage_rgba, tableau
+    img = QImage.fromData(donnees)
+    if img.isNull():
+        return None
+    q = e["quoi"]
+    w, h = doc.taille()
+    if q in ("sujet", "arriere_plan"):
+        if (img.width(), img.height()) != (w, h):
+            img = img.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        m = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, 0].copy()
+        if q == "sujet":
+            sel = _masque_vers_selection(m).convertToFormat(doc.selection.format())
+            return doc.calques, doc.actif, sel
+        c = doc.calque_actif
+        if c.special:
+            return None
+        t = tableau(c.image.convertToFormat(FORMAT_IMAGE))
+        t[:, :, 3] = (t[:, :, 3].astype(np.uint16) * m // 255).astype(np.uint8)
+        return doc.etat_calque_modifie(doc.actif, image=qimage_rgba(t).convertToFormat(c.image.format()),
+                                       texte=None)
+    img = img.convertToFormat(FORMAT_IMAGE)
+    if q == "upscale":
+        return doc.etat_redimensionne(nom_etape(e), img, False)
+    return doc.etat_resultat_ia(nom_etape(e), img, prep.get("zone"), False, None)
 
 
 def taille_apres(e: dict, w: int, h: int) -> tuple[int, int]:
     if "echelle" in e:
         return max(1, round(w * e["echelle"])), max(1, round(h * e["echelle"]))
     return int(e["largeur"]), int(e["hauteur"])
+
+
+def appliquer_lot(a: np.ndarray, etapes: list, moteur=None, annuler=None) -> np.ndarray:
+    """Toutes les étapes sur une image aplatie (RGBA uint8), pour le traitement par lot : la sélection est suivie
+    (les réglages et filtres ne changent qu'elle) ; les étapes de calques n'ont rien à faire sur une image aplatie ;
+    les étapes IA passent par le moteur (obligatoire alors)."""
+    import io
+    import threading
+    from PIL import Image
+    from .moteur import ErreurMoteur
+    sel = None                                     # None : pas de sélection (tout le calque) ; sinon 0..1
+    annuler = annuler or threading.Event()
+
+    def png(t):
+        b = io.BytesIO()
+        Image.fromarray(np.ascontiguousarray(t[:, :, :3]), "RGB").save(b, "PNG", compress_level=1)
+        return b.getvalue()
+
+    for e in etapes:
+        g = e.get("genre")
+        if g == "selection":
+            q = e["quoi"]
+            sel = (None if q in ("tout", "rien") else (None if sel is None else 1 - sel))
+            continue
+        if g == "calque":
+            continue
+        if g == "ia":
+            if moteur is None:
+                raise ErreurMoteur(tr("Cette action a une étape d'IA : le moteur IA doit être prêt."))
+            res = Image.open(io.BytesIO(_executer(moteur, png(a), _recette(e), annuler)))
+            h, w = a.shape[:2]
+            q = e["quoi"]
+            if q in ("sujet", "arriere_plan"):
+                m = np.asarray(res.convert("L").resize((w, h), Image.LANCZOS)).astype(np.float32) / 255
+                if q == "sujet":
+                    sel = m
+                else:
+                    a = a.copy()
+                    a[:, :, 3] = (a[:, :, 3] * m + 0.5).astype(np.uint8)
+            elif q == "upscale":
+                r = np.asarray(res.convert("RGB"))
+                H, W = r.shape[:2]
+                alpha = np.asarray(Image.fromarray(a[:, :, 3]).resize((W, H), Image.LANCZOS))
+                a = np.dstack([r, alpha]).astype(np.uint8)
+                if sel is not None:
+                    sel = np.asarray(Image.fromarray((sel * 255).astype(np.uint8)).resize((W, H), Image.LANCZOS),
+                                     np.float32) / 255
+            else:
+                r = np.asarray(res.convert("RGB").resize((w, h), Image.LANCZOS))
+                nouv = np.dstack([r, a[:, :, 3]]).astype(np.uint8)
+                a = nouv if sel is None else _melange(a, nouv, sel)
+            continue
+        nouv = appliquer_tableau(a, e)
+        if g in ("reglage", "filtre") and sel is not None and nouv.shape == a.shape:
+            a = _melange(a, nouv, sel)
+        else:
+            if g in ("taille", "geometrie") and sel is not None:
+                s = appliquer_tableau(np.dstack([(sel * 255).astype(np.uint8)] * 4), e)[:, :, 0]
+                sel = s.astype(np.float32) / 255
+            a = nouv
+    return a
+
+
+def _melange(a: np.ndarray, nouv: np.ndarray, sel: np.ndarray) -> np.ndarray:
+    k = sel[..., None]
+    return np.clip(a.astype(np.float32) * (1 - k) + nouv.astype(np.float32) * k + 0.5, 0, 255).astype(np.uint8)
 
 
 def appliquer_tableau(a: np.ndarray, e: dict) -> np.ndarray:
@@ -94,9 +269,19 @@ def appliquer_tableau(a: np.ndarray, e: dict) -> np.ndarray:
 
 def etat_apres(doc, e: dict):
     """Une étape sur le document ouvert -> nouvel état (réglages et filtres : dans le calque choisi, dans la
-    sélection s'il y en a une)."""
+    sélection s'il y en a une). Les étapes IA passent par preparer_ia / calculer_ia / poser_ia."""
     from . import filtres
     g = e.get("genre")
+    if g == "selection":
+        avant = doc.etat()
+        {"tout": doc.tout_selectionner, "rien": doc.deselectionner,
+         "inverser": doc.inverser_selection}[e["quoi"]]()
+        apres = doc.etat()
+        doc.appliquer_etat(avant)
+        return apres
+    if g == "calque":
+        return {"nouveau": doc.etat_nouveau_calque, "dupliquer": doc.etat_dupliquer,
+                "fusionner": doc.etat_fusionner_bas, "aplatir": doc.etat_aplatir}[e["quoi"]]() or None
     if g in ("reglage", "filtre"):
         if g == "reglage":
             from . import ajustements

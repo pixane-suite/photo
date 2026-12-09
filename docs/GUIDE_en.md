@@ -1614,6 +1614,11 @@ As in Photoshop: **record** a series of operations, then **replay** it in one cl
 - **● Record**: give a name, then do your work: **adjustments** (Image > Adjustments), **filters**, **image size**
   (kept as a percentage when the proportions do not change: it works on photos of any size), **rotations** and
   **flips** are added to the action. **■ Stop** ends it.
+- Also recorded: the **selection** (*Select all*, *Deselect*, *Inverse*), **layers** (*New*, *Duplicate*, *Merge
+  down*, *Flatten*) and **AI tools**: *Select subject*, *Remove background*, *Upscale* of the whole image and
+  *Reduce noise*. Example: Select subject, then a blur after Inverse selection = a blurred background on every photo.
+  AI tools take the first proposal and need the AI engine ready (a window shows the progress, Cancel stops it without
+  changing anything). **Brush strokes** are not recorded: they depend on each photo.
 - **▶ Play** (or double-click): the action replays on the open photo, with no window, with the same settings;
   **a single step** in Undo.
 - **…**: *Rename*, *Delete the action or step*, *Export* / *Import* actions (.json, to keep or share them).

@@ -1750,6 +1750,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         dock.setFeatures(QDockWidget.NoDockWidgetFeatures)
         self.calques = PanneauCalques(lambda nom: icone(nom, self.couleurs.texte, self.couleurs.accent, 20))
         self.calques.demande.connect(self._commande_calques)
+        self.calques.demande.connect(self._noter_calque)
         self.calques.style_demande.connect(self.style_calque)
         self.canevas.calques_choisis = lambda: self.calques.choisis
         self.calques.pixelliser_demande.connect(self.pixelliser)
@@ -1831,6 +1832,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.dock_calques.raise_()
         self.dock_actions = dock
 
+    def _noter_calque(self, _etat, titre: str):
+        from .actions_auto import etape_calque
+        e = etape_calque(titre)
+        if e is not None:
+            self.noter_action(e)
+
     def noter_action(self, etape: dict):
         """Une opération enregistrable vient d'être faite : elle va dans l'action en cours d'enregistrement."""
         if hasattr(self, "panneau_actions"):
@@ -1844,28 +1851,89 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return
         if not self._verifier_verrou(titre, tous=True):
             return
+        from .actions_auto import calculer_ia, est_ia, ia_manquante, poser_ia, preparer_ia
         doc = self.doc
+        etapes = list(action["etapes"])
+        manque = [m for m in (ia_manquante(e) for e in etapes if est_ia(e)) if m]
+        if manque:
+            QMessageBox.information(self, titre, tr("Cette action a besoin de {liste}, qui n'est pas installé. Menu IA "
+                                                    "> Installer le moteur IA permet de l'ajouter.",
+                                                    liste=", ".join(sorted(set(manque)))))
+            return
         avant = doc.etat()
-        QApplication.setOverrideCursor(Qt.WaitCursor)
         sautees = []
-        try:
-            for e in action["etapes"]:
+        annuler = threading.Event()
+        attente = None
+
+        def finir(erreur: str | None = None):
+            nonlocal attente
+            if attente is not None:
+                attente.hide()
+                attente.deleteLater()
+                attente = None
+            QApplication.restoreOverrideCursor()
+            if doc is not self.doc:
+                return
+            if erreur is not None or annuler.is_set():
+                doc.appliquer_etat(avant)              # rien de fait à moitié
+                if erreur is not None:
+                    QMessageBox.warning(self, titre, erreur)
+                return
+            apres = doc.etat()
+            doc.appliquer_etat(avant)
+            self.historique.push(CommandeEtat(doc, avant, apres, titre))
+            if sautees:
+                self.statusBar().showMessage(tr("Étapes sautées (le calque choisi n'a pas de pixels) : {liste}",
+                                                liste=", ".join(sautees)), 8000)
+            else:
+                self.statusBar().showMessage(tr("Action « {nom} » jouée ({n} étape(s)). Ctrl+Z pour revenir.",
+                                                nom=action["nom"], n=len(etapes)), 6000)
+
+        def suite(k: int):
+            """Les étapes à partir de k ; une étape IA attend le moteur (dans un fil), puis la suite reprend."""
+            nonlocal attente
+            while k < len(etapes):
+                if annuler.is_set() or doc is not self.doc:
+                    finir()
+                    return
+                e = etapes[k]
+                if est_ia(e):
+                    if self.moteur.etat != "prêt":
+                        finir(tr("L'étape « {etape} » utilise le moteur IA, qui n'est pas encore prêt. Attends "
+                                 "« Moteur IA prêt » en bas à gauche, puis rejoue l'action.", etape=nom_etape(e)))
+                        return
+                    prep = preparer_ia(doc, e)
+                    if attente is None:
+                        attente = Attente(titre, self)
+                        attente.annuler.connect(annuler.set)
+                        attente.show()
+                    t = self._tache(lambda progres, e=e, prep=prep: calculer_ia(self.moteur, e, prep, annuler, progres),
+                                    lambda donnees, e=e, prep=prep, k=k: poser(k, e, prep, donnees),
+                                    lambda m: finir(m))
+                    t.progres.connect(attente.maj)
+                    t.lancer()
+                    return
                 etat = etat_apres(doc, e)
                 if etat is None:
                     sautees.append(nom_etape(e))
-                    continue
+                else:
+                    doc.appliquer_etat(etat)
+                k += 1
+            finir()
+
+        def poser(k, e, prep, donnees):
+            if doc is not self.doc or annuler.is_set():
+                finir()
+                return
+            etat = poser_ia(doc, e, prep, donnees)
+            if etat is None:
+                sautees.append(nom_etape(e))
+            else:
                 doc.appliquer_etat(etat)
-        finally:
-            QApplication.restoreOverrideCursor()
-        apres = doc.etat()
-        doc.appliquer_etat(avant)
-        self.historique.push(CommandeEtat(doc, avant, apres, titre))
-        if sautees:
-            self.statusBar().showMessage(tr("Étapes sautées (le calque choisi n'a pas de pixels) : {liste}",
-                                            liste=", ".join(sautees)), 8000)
-        else:
-            self.statusBar().showMessage(tr("Action « {nom} » jouée ({n} étape(s)). Ctrl+Z pour revenir.",
-                                            nom=action["nom"], n=len(action["etapes"])), 6000)
+            suite(k + 1)
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        suite(0)
 
     def _couleur_nuancier(self, couleur: str):
         self.opt_couleur.definir(QColor(couleur).name(QColor.HexArgb))
@@ -3700,6 +3768,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             sel = _masque_vers_selection(m).convertToFormat(QImage.Format_ARGB32_Premultiplied)
             self.historique.push(CommandeEtat(self.doc, avant, (self.doc.calques, self.doc.actif, sel),
                                               tr("Sélectionner le sujet")))
+            self.noter_action({"genre": "ia", "quoi": "sujet"})
         self._detourage(tr("Sélectionner le sujet"), suite)
 
     def supprimer_arriere_plan(self):
@@ -3716,6 +3785,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             avant = self.doc.etat()
             apres = self.doc.etat_calque_modifie(self.doc.actif, image=img, texte=None)
             self.historique.push(CommandeEtat(self.doc, avant, apres, tr("Supprimer l'arrière-plan")))
+            self.noter_action({"genre": "ia", "quoi": "arriere_plan"})
             self.statusBar().showMessage(tr("Arrière-plan supprimé sur le calque « {nom} » : enregistrez en PNG, "
                                             "PSD ou .piximg pour garder la transparence.", nom=c.nom), 10000)
         self._detourage(tr("Supprimer l'arrière-plan"), suite)
@@ -3805,6 +3875,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
          "inverser": self.doc.inverser_selection}[quoi]()
         textes = {"tout": tr("Tout sélectionner"), "rien": tr("Désélectionner"), "inverser": tr("Inverser la sélection")}
         self.historique.push(CommandeEtat(self.doc, avant, self.doc.etat(), textes[quoi]))
+        self.noter_action({"genre": "selection", "quoi": quoi})
 
     # ================================================================ IA
     def _verifier_selection(self) -> bool:
@@ -4381,7 +4452,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                              apres=lambda r: garder_aplats(origine, r), base=self.doc.image)
             else:
                 self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]),
-                             base=self.doc.image)
+                             base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"]})
 
     def _upscale_calque(self, index: int, bornes, v: dict):
         """Upscale du seul calque choisi : son contenu est envoyé à l'IA (sur un fond qui contraste), puis remis
@@ -4439,7 +4510,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 "Cette action a besoin du modèle SCUNet (72 Mo), qui n'est pas installé. Menu IA > Installer le "
                 "moteur IA permet de l'ajouter."))
             return
-        self._lancer(titre, False, lambda nom: recettes.debruiter(nom), apres=self._dans_selection(titre))
+        self._lancer(titre, False, lambda nom: recettes.debruiter(nom), apres=self._dans_selection(titre),
+                     etape={"genre": "ia", "quoi": "debruiter"})
 
     def ia_nettete(self):
         titre = tr("Netteté (IA)")
@@ -4531,7 +4603,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
                 remplir_trous: bool | str = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
-                devant: bool = False, controler=None):
+                devant: bool = False, controler=None, etape: dict | None = None):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
@@ -4620,6 +4692,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             if choix.exec() and choix.choix() is not None:
                 def fin(image):
                     self._appliquer_resultat(doc, image, titre, placer, nom_calque, zone, trous)
+                    if etape is not None:                # enregistrable dans une action (panneau Actions)
+                        self.noter_action(etape)
                     if suffixe:
                         doc.suffixe_nom = suffixe
                     if ensuite is not None:              # ex. Remplacer un texte : le nouveau texte posé

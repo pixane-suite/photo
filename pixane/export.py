@@ -223,10 +223,8 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
     if opts.get("arriere_plan") and moteur is not None:
         im = _ia(moteur, im, "arriere_plan", opts, annuler)
     if opts.get("action"):                             # action enregistrée (panneau Actions)
-        from .actions_auto import appliquer_tableau
-        a = np.asarray(im.convert("RGBA"))
-        for e in opts["action"]["etapes"]:
-            a = appliquer_tableau(a, e)
+        from .actions_auto import appliquer_lot
+        a = appliquer_lot(np.asarray(im.convert("RGBA")), opts["action"]["etapes"], moteur, annuler)
         im = Image.fromarray(np.ascontiguousarray(a), "RGBA")
     if opts.get("auto"):
         q = pil_vers_qimage(im).convertToFormat(FORMAT_CALQUE)
@@ -406,10 +404,12 @@ class DialogueLot(QDialog):
                 "remplacées. Choisis un autre dossier, ou un ajout au nom (ex. _web)."))
             return
         opts = self.options()
-        if (opts["upscale"] or opts["arriere_plan"]) and self.f.moteur.etat != "prêt":
+        from .actions_auto import est_ia
+        action_ia = bool(opts["action"]) and any(est_ia(e) for e in opts["action"]["etapes"])
+        if (opts["upscale"] or opts["arriere_plan"] or action_ia) and self.f.moteur.etat != "prêt":
             QMessageBox.information(self, self.windowTitle(), tr(
-                "L'upscale et la suppression de l'arrière-plan utilisent le moteur IA, qui n'est pas encore prêt. "
-                "Attends « Moteur IA prêt » en bas à gauche, ou décoche ces options."))
+                "L'upscale, la suppression de l'arrière-plan et les étapes d'IA des actions utilisent le moteur IA, "
+                "qui n'est pas encore prêt. Attends « Moteur IA prêt » en bas à gauche, ou décoche ces options."))
             return
         photos = self.photos()
         if not photos:
@@ -432,7 +432,7 @@ class DialogueLot(QDialog):
         self.b_lancer.setEnabled(False)
         self.b_fermer.setText(tr("Arrêter"))
         self._annuler.clear()
-        moteur = self.f.moteur if (opts["upscale"] or opts["arriere_plan"]) else None
+        moteur = self.f.moteur if (opts["upscale"] or opts["arriere_plan"] or action_ia) else None
 
         def travail():
             erreurs = []

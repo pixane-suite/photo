@@ -2572,5 +2572,13 @@
  "objet dynamique ({n} filtres)": "smart object ({n} filters)",
  "« {nom} » est un objet dynamique : Image > Réglages et Filtres restent modifiables (Calque > Objet dynamique > Filtres modifiables…).": "“{nom}” is a smart object: Image > Adjustments and Filters stay editable (Layer > Smart object > Editable filters…).",
  "« {nom} » est un objet dynamique : ses réglages et filtres s'appliquent à tout le calque et restent modifiables. Dans la sélection seulement, le calque devient une image ordinaire.\n\nOui : sur tout le calque (modifiable)\nNon : dans la sélection (le calque devient une image)": "“{nom}” is a smart object: its adjustments and filters apply to the whole layer and stay editable. In the selection only, the layer becomes an ordinary image.\n\nYes: on the whole layer (editable)\nNo: in the selection (the layer becomes an image)",
- "sur tout le calque, modifiable ensuite (objet dynamique)": "on the whole layer, editable later (smart object)"
+ "sur tout le calque, modifiable ensuite (objet dynamique)": "on the whole layer, editable later (smart object)",
+ "Cette action a besoin de {liste}, qui n'est pas installé. Menu IA > Installer le moteur IA permet de l'ajouter.": "This action needs {liste}, which is not installed. AI menu > Install the AI engine lets you add it.",
+ "Cette action a une étape d'IA : le moteur IA doit être prêt.": "This action has an AI step: the AI engine must be ready.",
+ "L'upscale, la suppression de l'arrière-plan et les étapes d'IA des actions utilisent le moteur IA, qui n'est pas encore prêt. Attends « Moteur IA prêt » en bas à gauche, ou décoche ces options.": "Upscale, background removal and the AI steps of actions use the AI engine, which is not ready yet. Wait for “AI engine ready” at the bottom left, or untick these options.",
+ "L'étape « {etape} » utilise le moteur IA, qui n'est pas encore prêt. Attends « Moteur IA prêt » en bas à gauche, puis rejoue l'action.": "The step “{etape}” uses the AI engine, which is not ready yet. Wait for “AI engine ready” at the bottom left, then play the action again.",
+ "Supprimer l'arrière-plan (IA)": "Remove background (AI)",
+ "Upscale (IA) × {f}": "Upscale (AI) × {f}",
+ "le modèle SCUNet (réduire le bruit)": "the SCUNet model (reduce noise)",
+ "le modèle de détourage (BiRefNet)": "the cut-out model (BiRefNet)"
 }

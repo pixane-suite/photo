@@ -1683,6 +1683,12 @@ Comme dans Photoshop : **enregistrer** une suite d'opérations, puis la **rejoue
   **filtres**, la **taille de l'image** (gardée en pourcentage si les proportions ne changent pas : elle marche sur
   des photos de toutes tailles), les **rotations** et les **retournements** s'ajoutent à l'action. **■ Arrêter**
   termine.
+- S'enregistrent aussi : la **sélection** (*Tout sélectionner*, *Désélectionner*, *Inverser*), les **calques**
+  (*Nouveau*, *Dupliquer*, *Fusionner avec celui du dessous*, *Aplatir*) et des **outils IA** : *Sélectionner le
+  sujet*, *Supprimer l'arrière-plan*, *Upscale* de toute l'image et *Réduire le bruit*. Exemple : Sélectionner le
+  sujet, puis un flou après Inverser la sélection = un fond flou sur chaque photo. Les outils IA prennent la
+  première proposition et ont besoin du moteur IA prêt (une fenêtre montre l'avancement, Annuler l'arrête sans rien
+  changer). Les **coups de pinceau** ne s'enregistrent pas : ils dépendent de chaque photo.
 - **▶ Jouer** (ou double-clic) : l'action se rejoue sur la photo ouverte, sans fenêtre, avec les mêmes réglages ;
   **une seule étape** dans Annuler.
 - **…** : *Renommer*, *Supprimer l'action ou l'étape*, *Exporter* / *Importer* les actions (.json, pour les
