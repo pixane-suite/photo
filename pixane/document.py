@@ -468,11 +468,12 @@ def _sans_fond(rgb: np.ndarray, alpha: np.ndarray, fond: int, orig: np.ndarray) 
     return np.where(partiel, np.clip(melange + 0.5, 0, 255), rgb).astype(np.uint8)
 
 
-def trous_a_remplir(rgba: np.ndarray, zone: np.ndarray | None) -> np.ndarray | None:
+def trous_a_remplir(rgba: np.ndarray, zone: np.ndarray | None, tout: bool = False) -> np.ndarray | None:
     """Effacer / Remplir : pixels transparents de la sélection qui sont des « trous » dans l'image (entourés de
     pixels opaques, par exemple un texte coupé : ses lettres ont laissé des trous). L'IA les remplit, opaques.
     Le transparent qui continue hors de la sélection (fond d'un détourage, bord de la feuille) reste transparent.
-    None : aucun trou."""
+    tout (Remplir) : tout le transparent de la sélection est rempli, même s'il continue hors d'elle (espace vide entre
+    deux images d'un même calque : 09/12/2026, il restait vide). None : aucun trou."""
     if zone is None:
         return None
     alpha = rgba[:, :, 3]
@@ -480,6 +481,8 @@ def trous_a_remplir(rgba: np.ndarray, zone: np.ndarray | None) -> np.ndarray | N
     dedans = zone > 0
     if not (vide & dedans).any():
         return None
+    if tout:
+        return vide & dedans
     from .selection_auto import etiquettes
     lab, _ = etiquettes(vide)
     dehors = np.unique(lab[vide & ~dedans])            # zones transparentes qui sortent de la sélection

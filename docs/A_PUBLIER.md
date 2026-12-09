@@ -39,6 +39,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
   - Récupérer le fond : un grand objet tenu (une guitare en travers) est enlevé avec la personne (il restait flotter seul).
   - Récupérer le fond sans sélection : ce qui prolonge une personne (ailes, flèches, accessoires vus par le détourage) part avec elle (des morceaux restaient flotter).
   - Récupérer le fond sans sélection : un texte posé sur un fond uni (noir, blanc, aplat) est remplacé par le fond prolongé, sans IA (l'IA y inventait de faux mots ou des photos).
+  - Remplir (IA) : l'espace vide entre deux images d'un même calque, sélectionné, est maintenant rempli (il restait transparent).
   - Réduire le bruit : proposition « Naturel » en premier (un peu du grain gardé : plus de peau cireuse).
   - Netteté (IA) : la photo devient vraiment plus nette (avant, RealESRGAN la nettoyait sans gagner de détail).
 - Mémoire : le moteur IA décharge les gros modèles quand on passe de l'un à l'autre (Effacer puis Récupérer le fond, par exemple) ; avant, il les gardait tous et un PC de 32 Go pouvait saturer.

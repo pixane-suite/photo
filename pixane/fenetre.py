@@ -4083,7 +4083,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 coupees = self._lettres_coupees()
                 if coupees is not None:
                     plus["base"] = coupees
-            self._lancer(tr("Remplir"), True, lambda nom: recettes.remplir(nom, texte), remplir_trous=True,
+            self._lancer(tr("Remplir"), True, lambda nom: recettes.remplir(nom, texte), remplir_trous="tout",
                          variante=lambda nom, force: recettes.variante(nom, force, texte), **plus)
 
     def ia_agrandir(self):
@@ -4515,7 +4515,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
     def _lancer(self, titre: str, avec_selection: bool, fabriquer, apres=None, png: bytes | None = None,
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
-                remplir_trous: bool = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
+                remplir_trous: bool | str = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
                 devant: bool = False, controler=None):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
@@ -4537,7 +4537,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         original = doc.base_ia(zone) if base is None else base        # le calque choisi seul (voir source_ia)
         if png is None:
             png = doc.png_pour_ia(avec_selection, original, zone)
-        trous = (trous_a_remplir(tableau(original.convertToFormat(FORMAT_IMAGE)), zone)
+        trous = (trous_a_remplir(tableau(original.convertToFormat(FORMAT_IMAGE)), zone, tout=remplir_trous == "tout")
                  if remplir_trous and placer is None else None)
         choix = ChoixResultat(titre, original, self)
         if vue is not None:                      # montré tel qu'il sera posé (action qui pose elle-même)
