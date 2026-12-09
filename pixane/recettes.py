@@ -153,7 +153,17 @@ def configurer(infos: dict) -> str | None:
             and FOND_TEXTE in _options(infos, "CLIPLoader", "clip_name")
             and FOND_VAE in _options(infos, "VAELoader", "vae_name")
             and FOND_LORA in _options(infos, "LoraLoaderModelOnly", "lora_name")):
-        _fond["modele"] = FOND_MODELE if FOND_MODELE in qwen_edit else qwen_edit[-1]
+        legers = [f for f in qwen_edit if "q3_k_m" in f.lower()]
+        normaux = [f for f in qwen_edit if f not in legers]
+        try:                                       # version choisie (Préférences ; auto : légère sous 24 Go)
+            from .installation_moteur import fond_leger_voulu
+            leger = fond_leger_voulu(legers[0] if legers and not normaux else None)
+        except Exception:
+            leger = False
+        if leger and legers:
+            _fond["modele"] = legers[0]
+        else:
+            _fond["modele"] = FOND_MODELE if FOND_MODELE in qwen_edit else (normaux or legers)[-1]
     kontext_gguf = sorted(f for f in _options(infos, "UnetLoaderGGUF", "unet_name") if "kontext" in f.lower())
     if "ReferenceLatent" not in infos:
         _kontext.update(type=None, fichier=None)

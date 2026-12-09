@@ -66,6 +66,20 @@ def python_comfyui(d: Path) -> Path | None:
     return None
 
 
+def options_memoire(dossier: Path) -> list[str]:
+    """Mode « mémoire réduite » (PC avec peu de mémoire vive, ou choisi dans les Préférences) : options de ComfyUI,
+    seulement celles que ce ComfyUI connaît (une option inconnue l'empêcherait de démarrer)."""
+    try:
+        from PySide6.QtCore import QSettings
+        from . import memoire
+        if not memoire.memoire_reduite(QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane"))):
+            return []
+        connues = (Path(dossier) / "comfy" / "cli_args.py").read_text(encoding="utf-8", errors="replace")
+        return [o for o in memoire.OPTIONS_REDUITE if f'"{o}"' in connues]
+    except Exception:                      # réglages ou ComfyUI illisibles : démarrage normal
+        return []
+
+
 def candidats_comfyui() -> list[Path]:
     """Endroits où chercher ComfyUI, du plus sûr au moins sûr."""
     candidats = []
@@ -184,6 +198,7 @@ class Moteur:
                     "--disable-auto-launch"]
         if install["chemins_modeles"]:
             commande += ["--extra-model-paths-config", install["chemins_modeles"]]
+        commande += options_memoire(Path(install["dir"]))
         self.processus = subprocess.Popen(commande, cwd=install["dir"], stdout=journal, stderr=subprocess.STDOUT,
                                           stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         self.url = f"http://127.0.0.1:{PORT_INTERNE}"

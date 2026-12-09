@@ -80,8 +80,11 @@ def _comfyui(pilote_recent: bool) -> Element:
 
 def catalogue(pilote_recent: bool = True, schnell: bool = False, kontext: bool = False,
               profondeur: bool = False, description: bool = False, visages: bool = False,
-              fond: bool = False) -> list[Element]:
-    """Tout ce qu'il faut, dans l'ordre d'installation (ComfyUI d'abord : le reste va dedans)."""
+              fond: bool = False, fond_leger: bool | None = None) -> list[Element]:
+    """Tout ce qu'il faut, dans l'ordre d'installation (ComfyUI d'abord : le reste va dedans).
+    fond_leger : version légère de Qwen-Image-Edit ; None = selon les Préférences (auto : légère sous 24 Go)."""
+    if fond_leger is None:
+        fond_leger = fond_leger_voulu()
     noeuds = "ComfyUI/custom_nodes/"
     modeles = "ComfyUI/models/"
     liste = [
@@ -173,7 +176,7 @@ def catalogue(pilote_recent: bool = True, schnell: bool = False, kontext: bool =
                              TAILLE_VISAGES, "e2cd4703ab14f4d01fd1383a8a8b266f9a5833dacee8e6a79d3bf21a1b6be5ad",
                              "Apache-2.0", "modele", modeles + "upscale_models/GFPGANv1.4.pth", facultatif=True))
     if fond:
-        for cle, nom, depot, chemin, taille, sha, dest in ELEMENTS_FOND:
+        for cle, nom, depot, chemin, taille, sha, dest in elements_fond(fond_leger):
             liste.append(Element(cle, tr(nom), HF.format(depot, chemin), taille, sha, "Apache-2.0", "modele",
                                  modeles + dest, facultatif=True))
     return liste
@@ -195,6 +198,58 @@ ELEMENTS_FOND = [
      "loras/Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"),
 ]
 TAILLE_FOND = sum(e[4] for e in ELEMENTS_FOND)
+# version légère (PC avec 16 Go de mémoire vive) : Q3_K_M, 9,9 Go au lieu de 15,4 (même dépôt, même licence)
+FOND_LEGER = ("fond", "Qwen-Image-Edit-2511 version légère (récupérer le fond, facultatif)",
+              "unsloth/Qwen-Image-Edit-2511-GGUF", "qwen-image-edit-2511-Q3_K_M.gguf", 9920805472,
+              "5631fd3a407880e1fb541dc47696628633c898565136c128d5a2741d4b84e9e9",
+              "diffusion_models/qwen-image-edit-2511-Q3_K_M.gguf")
+TAILLE_FOND_LEGER = TAILLE_FOND - ELEMENTS_FOND[0][4] + FOND_LEGER[4]
+
+
+def _reglages():
+    return QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane"))
+
+
+def fond_leger_voulu(installe: str | None = None) -> bool:
+    """Version de Qwen-Image-Edit voulue : celle choisie dans les Préférences ; en automatique, celle déjà installée
+    (installe : son fichier), sinon la légère sous 24 Go de mémoire vive."""
+    from . import memoire
+    try:
+        r = _reglages()
+        choix = str(r.value(memoire.CLE_FOND, "auto") or "auto")
+    except Exception:
+        r, choix = None, "auto"
+    if choix == "auto" and installe:
+        return "q3_k_m" in installe.lower()
+    return memoire.fond_leger(r)
+
+
+def case_fond_leger(case_fond: QCheckBox, leger: bool | None = None) -> QCheckBox:
+    """Case « version légère » de Qwen-Image-Edit, sous la case de Récupérer le fond (active seulement avec elle).
+    Cochée d'office sous 24 Go de mémoire vive."""
+    from . import memoire
+    ram = memoire.ram_go()
+    c = QCheckBox(tr("Version légère ({leger} au lieu de {normal}) : pour les PC avec 16 Go de mémoire vive, un peu "
+                     "moins précise (ce PC : {ram} Go)", leger=go(TAILLE_FOND_LEGER), normal=go(TAILLE_FOND),
+                     ram=round(ram) if ram else "?"))
+    c.setChecked(fond_leger_voulu() if leger is None else leger)
+    c.setStyleSheet("margin-left: 22px;")
+    c.setEnabled(case_fond.isChecked())
+    case_fond.toggled.connect(c.setEnabled)
+    return c
+
+
+def retenir_fond_leger(leger: bool):
+    """Version choisie à l'installation : retenue dans les Préférences (Récupérer le fond s'en sert)."""
+    from . import memoire
+    try:
+        _reglages().setValue(memoire.CLE_FOND, "legere" if leger else "normale")
+    except Exception:
+        pass
+
+
+def elements_fond(leger: bool) -> list[tuple]:
+    return [FOND_LEGER] + ELEMENTS_FOND[1:] if leger else list(ELEMENTS_FOND)
 
 
 TAILLE_VISAGES = 348632874
@@ -329,7 +384,8 @@ def elements_installes(dossier: Path, pilote_recent: bool = True) -> list[Elemen
     description = "description" in infos.get("elements", []) or "description" in infos.get("versions", {})
     visages = "visages" in infos.get("elements", []) or "visages" in infos.get("versions", {})
     fond = "fond" in infos.get("elements", []) or "fond" in infos.get("versions", {})
-    return catalogue(pilote_recent, schnell, kontext, profondeur, description, visages, fond)
+    leger = fond_leger_voulu(((infos.get("versions") or {}).get("fond") or {}).get("dest"))
+    return catalogue(pilote_recent, schnell, kontext, profondeur, description, visages, fond, leger)
 
 
 def mises_a_jour_moteur(dossier: Path, pilote_recent: bool = True) -> list[Element]:
@@ -645,7 +701,7 @@ class FenetreInstallation(QDialog):
 
     def __init__(self, parent=None, dossier: str | None = None, schnell: bool = False, accepte: bool = False,
                  kontext: bool = False, profondeur: bool = True, description: bool = False,
-                 visages: bool = True, fond: bool = False):
+                 visages: bool = True, fond: bool = False, fond_leger: bool | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Installer le moteur IA"))
         self.setMinimumSize(760, 600)
@@ -707,6 +763,9 @@ class FenetreInstallation(QDialog):
         self.c_fond.setChecked(fond)
         self.c_fond.toggled.connect(self._actualiser)
         lay.addWidget(self.c_fond)
+        self.c_fond_leger = case_fond_leger(self.c_fond, fond_leger)
+        self.c_fond_leger.toggled.connect(self._actualiser)
+        lay.addWidget(self.c_fond_leger)
         self.c_description = QCheckBox(tr("Ajouter Qwen3.5 2B ({taille}) pour la description automatique d'Agrandir "
                                           "l'image (facultatif)", taille=go(TAILLE_DESCRIPTION)))
         self.c_description.setChecked(description)
@@ -778,7 +837,7 @@ class FenetreInstallation(QDialog):
         recent = self.pilote is None or self.pilote >= PILOTE_CUDA13
         liste = catalogue(recent, self.c_schnell.isChecked(), self.c_kontext.isChecked(),
                           self.c_profondeur.isChecked(), self.c_description.isChecked(), self.c_visages.isChecked(),
-                          self.c_fond.isChecked())
+                          self.c_fond.isChecked(), self.c_fond_leger.isChecked())
         if self.c_traducteur.isChecked():
             from . import traduction
             if not traduction.installe():
@@ -853,12 +912,14 @@ class FenetreInstallation(QDialog):
     def commencer(self):
         if not self.b_lancer.isEnabled():
             return
+        if self.c_fond.isChecked():
+            retenir_fond_leger(self.c_fond_leger.isChecked())
         self.travail = Installation(Path(self.dossier.text()), self.elements())
         self.travail.etat.connect(self._etat)
         self.travail.progres.connect(self._progres)
         self.travail.fini.connect(self._fini)
         for w in (self.b_lancer, self.dossier, self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond,
-                  self.c_description, self.c_traducteur,
+                  self.c_fond_leger, self.c_description, self.c_traducteur,
                   self.c_licence, self.dossier_trad):
             w.setEnabled(False)
         self.b_arreter.setEnabled(True)
@@ -936,6 +997,8 @@ def main():
     a.add_argument("--sans-visages", action="store_true", help="restaurer les visages refusé dans l'installateur")
     a.add_argument("--description", action="store_true", help="description automatique choisie dans l'installateur")
     a.add_argument("--fond", action="store_true", help="récupérer le fond choisi dans l'installateur")
+    a.add_argument("--fond-leger", action="store_true", help="version légère de Qwen-Image-Edit (16 Go de mémoire)")
+    a.add_argument("--fond-normal", action="store_true", help="version normale de Qwen-Image-Edit")
     args = a.parse_args()
 
     from PySide6.QtGui import QIcon
@@ -949,7 +1012,8 @@ def main():
     theme.appliquer(app, reglages.value("theme", theme.AUTO))
     f = FenetreInstallation(dossier=args.dossier, schnell=args.schnell, accepte=args.accepte, kontext=args.kontext,
                             profondeur=not args.sans_profondeur, description=args.description,
-                            visages=not args.sans_visages, fond=args.fond)
+                            visages=not args.sans_visages, fond=args.fond,
+                            fond_leger=True if args.fond_leger else False if args.fond_normal else None)
     if args.sans_traducteur:
         f.c_traducteur.setChecked(False)
     f.show()

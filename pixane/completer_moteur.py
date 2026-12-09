@@ -36,9 +36,15 @@ def _modele_vu(infos: dict, cle: str) -> bool:
         return any("depth_anything_3" in f.lower() for f in o("LoadDA3Model", "model_name"))
     if cle == "description":
         return any("qwen3.5" in f.lower() for f in o("CLIPLoader", "clip_name"))
-    if cle == "fond":
-        return any("qwen-image-edit-2511" in x.lower() or "qwen_image_edit_2511" in x.lower()
-                   for x in o("UnetLoaderGGUF", "unet_name") + o("UNETLoader", "unet_name"))
+    if cle == "fond":                      # la version voulue (normale ou légère, voir les Préférences)
+        from .installation_moteur import fond_leger_voulu
+        f = [x.lower() for x in o("UnetLoaderGGUF", "unet_name") + o("UNETLoader", "unet_name")
+             if "qwen-image-edit-2511" in x.lower() or "qwen_image_edit_2511" in x.lower()]
+        if not f:
+            return False
+        legers = [x for x in f if "q3_k_m" in x]
+        leger = fond_leger_voulu(legers[0] if legers else f[0])
+        return bool(legers) if leger else len(legers) < len(f)
     if cle == "fond_texte":
         return recettes.FOND_TEXTE in o("CLIPLoader", "clip_name")
     if cle == "fond_vae":
@@ -79,7 +85,8 @@ NOEUD_COEUR = {"birefnet": "RemoveBackground", "sam": "SAM3_Detect", "kontext": 
 
 def manquants(infos: dict, dossiers: dict[str, list[str]], dossier_comfyui: Path, schnell: bool = False,
               kontext: bool = False, profondeur: bool = False,
-              description: bool = False, visages: bool = False, fond: bool = False) -> tuple[list[Element], list[str]]:
+              description: bool = False, visages: bool = False, fond: bool = False,
+              fond_leger: bool | None = None) -> tuple[list[Element], list[str]]:
     """-> (éléments à télécharger, avec leur chemin complet ; remarques à montrer : ComfyUI trop ancien pour une
     fonction, extension présente mais pas encore chargée).
     infos : /object_info ; dossiers : /experiment/models ({type: [dossiers]}) ; dossier_comfyui : celui de main.py."""
@@ -87,7 +94,7 @@ def manquants(infos: dict, dossiers: dict[str, list[str]], dossier_comfyui: Path
     base_modeles = Path(dossiers["checkpoints"][0]).parent if dossiers.get("checkpoints") else \
         Path(dossier_comfyui) / "models"
     liste, trop_ancien, pas_chargees = [], [], []
-    for e in catalogue(True, schnell, kontext, profondeur, description, visages, fond):
+    for e in catalogue(True, schnell, kontext, profondeur, description, visages, fond, fond_leger):
         if e.genre in ("outil", "7z"):
             continue
         if e.genre == "zip":
@@ -209,6 +216,11 @@ class FenetreCompleter(QDialog):
                 c.setEnabled(False)
             c.toggled.connect(self._actualiser)
             lay.addWidget(c)
+        from .installation_moteur import case_fond_leger
+        self.c_fond_leger = case_fond_leger(self.c_fond)
+        self.c_fond_leger.toggled.connect(self._actualiser)
+        self.c_fond_leger.setVisible(not self._deja[self.c_fond])     # installé : se change dans les Préférences
+        lay.insertWidget(lay.indexOf(self.c_fond) + 1, self.c_fond_leger)
         from .installation_traducteur import ChoixDossier
         self.dossier_trad = ChoixDossier()
         self.dossier_trad.change.connect(self._actualiser)
@@ -261,7 +273,8 @@ class FenetreCompleter(QDialog):
         elements, notes = manquants(self.infos, self.dossiers, self.install["dir"], self.c_schnell.isChecked(),
                                     self.c_kontext.isChecked(), self.c_profondeur.isChecked(),
                                     self.c_description.isChecked(), self.c_visages.isChecked(),
-                                    self.c_fond.isChecked())
+                                    self.c_fond.isChecked(),
+                                    None if self.c_fond_leger.isHidden() else self.c_fond_leger.isChecked())
         if self.c_traducteur.isChecked() and not traduction.installe():
             elements += traduction.elements()
         return elements, notes
@@ -304,6 +317,9 @@ class FenetreCompleter(QDialog):
     def commencer(self):
         if not self.b_lancer.isEnabled():
             return
+        if self.c_fond.isChecked() and not self.c_fond_leger.isHidden():
+            from .installation_moteur import retenir_fond_leger
+            retenir_fond_leger(self.c_fond_leger.isChecked())
         self.travail = Installation(DOSSIER_TRAVAIL, self.elements(), complement=True, python=self.install["python"])
         self.travail.etat.connect(lambda cle, t: cle in self._lignes and self._lignes[cle].setText(5, t))
         self.travail.progres.connect(lambda fait, total, _v: (self.barre.setValue(int(1000 * fait / max(total, 1))),
@@ -311,7 +327,7 @@ class FenetreCompleter(QDialog):
                                                                                       fait=go(fait),
                                                                                       total=go(total)))))
         self.travail.fini.connect(self._fini)
-        for w in (self.b_lancer, self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_description,
+        for w in (self.b_lancer, self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_fond_leger, self.c_description,
                   self.c_traducteur,
                   self.c_licence, self.dossier_trad):
             w.setEnabled(False)
@@ -335,7 +351,7 @@ class FenetreCompleter(QDialog):
             self.accept()
         else:
             self.statut.setText(message)
-            for w in (self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_description,
+            for w in (self.c_schnell, self.c_kontext, self.c_profondeur, self.c_visages, self.c_fond, self.c_fond_leger, self.c_description,
                       self.c_traducteur, self.c_licence):
                 w.setEnabled(not self._deja.get(w, False))
             self.dossier_trad.setEnabled(self.c_traducteur.isChecked())

@@ -2087,6 +2087,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.barre_agrandir.pleine.setChecked(v["pleine"])
         self.reglages.setValue("analyse_effacer", v["analyse"])
         self.reglages.setValue(CLE_ASTUCES, v["astuces"])
+        from . import memoire
+        self.reglages.setValue(memoire.CLE_PREVENIR, v["prevenir"])
+        moteur_change = (v["memoire"] != self.reglages.value(memoire.CLE_MODE, "auto")
+                         or v["fond_version"] != self.reglages.value(memoire.CLE_FOND, "auto"))
+        self.reglages.setValue(memoire.CLE_MODE, v["memoire"])
+        self.reglages.setValue(memoire.CLE_FOND, v["fond_version"])
+        if moteur_change:
+            QMessageBox.information(self, tr("Préférences"), tr(
+                "Le réglage de mémoire ou de version de « Récupérer le fond » servira au prochain démarrage du moteur "
+                "IA (fermez puis rouvrez Pixane Photo). Si la version choisie n'est pas installée, utilisez « Installer "
+                "ou compléter le moteur IA »."))
         if v["grille"] != self.canevas.pas_grille:
             self.canevas.pas_grille = v["grille"]
             self.reglages.setValue("pas_grille", v["grille"])

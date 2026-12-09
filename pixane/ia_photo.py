@@ -620,11 +620,45 @@ class ActionsPhotoIA:
     # ---------------------------------------------------------- récupérer le fond (Qwen-Image-Edit)
     def _fond_present(self, titre: str) -> bool:
         if recettes.fond_disponible() and recettes.description_disponible():
-            return True
+            return self._prevenir_memoire(titre)
         QMessageBox.information(self, titre, tr(
             "Cette action a besoin de Qwen-Image-Edit (environ 26 Go avec Qwen3.5 2B), qui n'est pas installé. "
             "Menu IA > Installer le moteur IA permet de l'ajouter (case « Récupérer le fond »)."))
         return False
+
+    def _prevenir_memoire(self, titre: str) -> bool:
+        """PC avec moins de 24 Go de mémoire vive : prévient une fois par séance (sauf « Ne plus prévenir ») que
+        Récupérer le fond peut être très lent, avec des conseils. -> False si l'utilisateur renonce."""
+        from PySide6.QtWidgets import QCheckBox
+        from . import memoire
+        if (not memoire.peu_de_memoire() or getattr(self, "_memoire_prevenu", False)
+                or not self.reglages.value(memoire.CLE_PREVENIR, True, type=bool)):
+            return True
+        leger = "q3_k_m" in str(recettes._fond["modele"] or "").lower()
+        texte = tr("Ce PC a {ram} Go de mémoire vive. Récupérer le fond utilise un très gros modèle d'IA : avec "
+                   "moins de 24 Go, une proposition peut prendre de 10 à 30 minutes au lieu de 2 ou 3, et le moteur "
+                   "IA peut s'arrêter s'il manque de mémoire.", ram=round(memoire.ram_go()))
+        conseils = [tr("Fermez les autres programmes (navigateur, jeux, montage vidéo…) avant de commencer.")]
+        if not memoire.memoire_reduite(self.reglages):
+            conseils.append(tr("Activez le mode « mémoire réduite » du moteur IA (Édition > Préférences > "
+                               "Intelligence artificielle)."))
+        if not leger:
+            conseils.append(tr("Choisissez la version légère de Qwen-Image-Edit (Édition > Préférences > "
+                               "Intelligence artificielle, « Récupérer le fond » : Légère), puis « Installer ou "
+                               "compléter le moteur IA » : 5 Go de moins, un peu moins précise."))
+        b = QMessageBox(QMessageBox.Warning, titre, texte, QMessageBox.Ok | QMessageBox.Cancel, self)
+        b.setInformativeText("\n".join("• " + c for c in conseils))
+        b.button(QMessageBox.Ok).setText(tr("Continuer"))
+        b.button(QMessageBox.Cancel).setText(tr("Annuler"))
+        case = QCheckBox(tr("Ne plus prévenir"))
+        b.setCheckBox(case)
+        rep = b.exec()
+        if case.isChecked():
+            self.reglages.setValue(memoire.CLE_PREVENIR, False)
+        if rep != QMessageBox.Ok:
+            return False
+        self._memoire_prevenu = True
+        return True
 
     def ia_recuperer_fond(self):
         """IA > Récupérer le fond : la sélection (un objet, une personne…) est enlevée et le fond qu'elle cachait est

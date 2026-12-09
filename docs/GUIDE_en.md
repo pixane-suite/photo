@@ -43,13 +43,24 @@ For **Create an image**, **Edit with an instruction** and **Restore**, Pixane Ph
 |---|---|---|
 | **System** | Windows 10 or 11, 64-bit | Windows 11, 64-bit |
 | **Graphics card** | NVIDIA, **8 GB** of memory (for example RTX 3060 Ti, 3070, 4060) | NVIDIA RTX, **12 GB or more** (for example RTX 3060 12 GB, 4070, 4080, 4090) |
-| **RAM** | 16 GB (Flux actions are then slow) | **32 GB** |
+| **RAM** | 16 GB (Flux actions are then slow; see "PCs with 16 GB" below) | **32 GB** |
 | **Disk** | 35 GB free for the AI engine | 60 GB free (with Flux Schnell and Flux Kontext), on an SSD |
 | **Processor** | recent 4-core | 6 cores or more |
 
 Pixane Photo has been tested on an **RTX 3060 Ti (8 GB) with 32 GB of RAM**. The minimum is an estimate: it has not been
 tried on other PCs. **Without an NVIDIA card** (AMD or Intel card, laptop without a graphics card), Pixane Photo opens and
 edits normally (layers, text, adjustments, filters, export…), but the AI actions do not work.
+
+**PCs with 16 GB of RAM.** The large AI models (Flux, and above all Qwen-Image-Edit for "Recover the background") do not
+all fit in the graphics card: the rest goes through the RAM. Under 24 GB, Pixane Photo adapts on its own:
+- the AI engine starts in **"reduced memory" mode**: it does not keep the models loaded between two calculations (a
+  little slower, but it does not fill the memory);
+- the installation offers the **light version** of Qwen-Image-Edit (about 5 GB smaller, slightly less accurate);
+- before "Recover the background", a message warns that the calculation can be long (10 to 30 minutes instead of 2 or
+  3) and gives advice (close other programs…), with a "Don't warn me again" box.
+
+These choices can be changed in **Edit > Preferences > Artificial intelligence**. They could not be tried on a real
+16 GB PC: the durations are estimates.
 
 ---
 
@@ -89,8 +100,10 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   interface size change at the next start (Pixane Photo offers to restart); the rest right away.
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
-- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*; the AI engine
-  folder and the *Install or complete the AI engine…* button.
+- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*;
+  **AI engine memory** (automatic, normal or reduced: reduced is meant for PCs with 16 GB of RAM); **Recover the
+  background** (automatic, normal or light version); *Warn when this PC has little RAM*; the AI engine folder and the
+  *Install or complete the AI engine…* button. Memory and version are used the next time the AI engine starts.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
   folder** offered to open and save; **Undo (Ctrl+Z)**: number of steps that can be undone per image (**100** at
   first, from 10 to 1000; the more there are, the more memory Pixane keeps).
@@ -795,7 +808,8 @@ light is often part of the scenery:
   with Pixane Video).
 
 - Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
-  the background" box); 32 GB of RAM recommended. The mode without a selection also uses **SAM 3.1** (already
+  the background" box); 32 GB of RAM recommended. With 16 GB, choose the **light version** (box under "Recover the
+  background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
   in the AI engine).
 
 ### Remove people (AI menu)

@@ -150,6 +150,34 @@ class DialoguePreferences(QDialog):
         self.astuces.setChecked(fenetre.reglages.value(astuces.CLE, True, type=bool))
         self.astuces.setToolTip(tr("Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre."))
         form.addRow("", self.astuces)
+        # mémoire vive : PC avec 16 Go (09/12/2026)
+        from . import memoire
+        ram = memoire.ram_go()
+        peu = memoire.peu_de_memoire()
+        self.memoire = QComboBox()
+        self.memoire.addItem(tr("Automatique (ce PC : {ram} Go → {mode})", ram=round(ram) if ram else "?",
+                                mode=tr("réduite") if peu else tr("normale")), "auto")
+        self.memoire.addItem(tr("Normale (les modèles restent chargés : plus rapide)"), "normale")
+        self.memoire.addItem(tr("Réduite (pour les PC avec 16 Go de mémoire vive)"), "reduite")
+        self.memoire.setCurrentIndex(max(0, self.memoire.findData(fenetre.reglages.value(memoire.CLE_MODE, "auto"))))
+        self.memoire.setToolTip(tr("En mode réduit, le moteur IA ne garde pas les modèles en mémoire entre deux "
+                                   "calculs : un peu plus lent, mais il ne remplit pas la mémoire vive. Change au "
+                                   "prochain démarrage du moteur IA."))
+        form.addRow(tr("Mémoire du moteur IA"), self.memoire)
+        self.fond_version = QComboBox()
+        self.fond_version.addItem(tr("Automatique (légère sous 24 Go de mémoire vive)"), "auto")
+        from .installation_moteur import ELEMENTS_FOND, FOND_LEGER, go
+        self.fond_version.addItem(tr("Normale ({taille}, la plus précise)", taille=go(ELEMENTS_FOND[0][4])), "normale")
+        self.fond_version.addItem(tr("Légère ({taille}, pour les PC avec 16 Go)", taille=go(FOND_LEGER[4])), "legere")
+        self.fond_version.setCurrentIndex(max(0, self.fond_version.findData(
+            fenetre.reglages.value(memoire.CLE_FOND, "auto"))))
+        self.fond_version.setToolTip(tr("Version de Qwen-Image-Edit utilisée par « Récupérer le fond » et « Supprimer "
+                                        "les personnes ». Si elle n'est pas encore installée, « Installer ou compléter "
+                                        "le moteur IA » la propose."))
+        form.addRow(tr("Récupérer le fond"), self.fond_version)
+        self.prevenir = QCheckBox(tr("Prévenir quand ce PC a peu de mémoire vive"))
+        self.prevenir.setChecked(fenetre.reglages.value(memoire.CLE_PREVENIR, True, type=bool))
+        form.addRow("", self.prevenir)
         d = dossier_moteur()
         moteur = QLabel(d or tr("pas trouvé"))
         moteur.setWordWrap(True)
@@ -232,6 +260,8 @@ class DialoguePreferences(QDialog):
                 "google": self.google.isChecked(),
                 "nouveau_calque": self.nouveau_calque.isChecked(), "pleine": self.pleine.isChecked(),
                 "analyse": self.analyse.isChecked(), "astuces": self.astuces.isChecked(),
+                "memoire": self.memoire.currentData(), "fond_version": self.fond_version.currentData(),
+                "prevenir": self.prevenir.isChecked(),
                 "recuperation": self.recuperation.currentData(), "dossier": self.dossier.text().strip(),
                 "annulations": self.annulations.value(),
                 "maj": self.maj.isChecked()}

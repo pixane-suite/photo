@@ -16,6 +16,7 @@ la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 - **Effacer sur du texte** posé sur une image : si Récupérer le fond est installé, les lettres sont bouchées avec les couleurs voisines puis Qwen-Image-Edit repeint les taches (plus de lettres ni de fantôme).
 - **Récupérer le fond sans sélection** : le sujet principal est toujours proposé, et le dictionnaire des objets cherchés passe de 15 à 118 mots (véhicules, bateaux, animaux, mobilier urbain, plage, Noël, meubles non cochés au départ…) ; la fenêtre d'attente prévient que ce repérage prend 2 à 3 minutes.
 - **Aperçus zoomables** : les aperçus d'image des fenêtres (choix des éléments, filigrane, impression, redresser, document…) se zooment à la molette, se déplacent en glissant, double-clic pour l'image entière.
+- **PC avec 16 Go de mémoire vive** : sous 24 Go, le moteur IA démarre en mode « mémoire réduite », l'installation propose la version légère de Qwen-Image-Edit pour Récupérer le fond (Q3_K_M, 5 Go de moins) et un message prévient avant Récupérer le fond que le calcul peut être long ; réglages dans Édition > Préférences > Intelligence artificielle (mémoire, version, prévenir) et case dans l'installateur.
 
 ## Corrections
 

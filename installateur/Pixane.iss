@@ -149,6 +149,7 @@ french.MoteurDossier=Dossier du moteur IA :
 french.MoteurListe=ComfyUI portable 0.44 (le moteur) — 1,9 Go — GitHub — GPL-3.0%nExtensions Inpaint nodes, Crop and Stitch, Ultimate SD Upscale, GGUF — moins de 5 Mo — GitHub — GPL-3.0, Apache-2.0%nFlux Fill, version GGUF Q8 (effacer, remplir, agrandir) — 11,9 Go — Hugging Face — FLUX.1 [dev] non commerciale%nEncodeurs de texte T5 et CLIP — 5,0 Go — Hugging Face — Apache-2.0%nDécodeur d'image (VAE) — 0,3 Go — Hugging Face — Apache-2.0%nLaMa (effacer) — 0,2 Go — GitHub — Apache-2.0%nBiRefNet (sujet, arrière-plan) — 0,4 Go — Hugging Face — MIT%nSAM 3.1 (sélection d'objet, sélection rapide) — 1,6 Go — Hugging Face — SAM License (Meta)%nRealESRGAN x4 (upscale) — 64 Mo — GitHub — BSD-3-Clause%nSCUNet (réduire le bruit) — 72 Mo — GitHub — Apache-2.0%n7-Zip (pour décompresser) — 0,6 Mo — GitHub — LGPL-2.1%nTotal : 21,5 Go à télécharger, environ 31 Go sur le disque.
 french.MoteurProfondeur=Ajouter Depth Anything 3 pour « Flou selon la profondeur » (137 Mo, Apache-2.0, facultatif)
 french.MoteurVisages=Ajouter GFPGAN pour « Restaurer les visages flous » (349 Mo, Apache-2.0, facultatif)
+french.MoteurFondLeger=    Version légère de Qwen-Image-Edit (5 Go de moins à télécharger, un peu moins précise) : conseillée avec 16 Go de mémoire vive
 french.MoteurFond=Ajouter Qwen-Image-Edit pour « Récupérer le fond » (26 Go avec Qwen3.5 2B, Apache-2.0, facultatif ; 32 Go de mémoire vive conseillés)
 french.MoteurDescription=Ajouter Qwen3.5 2B pour la description automatique d'« Agrandir l'image » (4,2 Go, Apache-2.0, facultatif)
 french.MoteurSchnell=Ajouter Flux Schnell pour « Upscale net » (11,8 Go de plus, facultatif ; l'upscale simple marche sans)
@@ -210,6 +211,7 @@ english.MoteurDossier=AI engine folder:
 english.MoteurListe=ComfyUI portable 0.44 (the engine) — 1.9 GB — GitHub — GPL-3.0%nExtensions Inpaint nodes, Crop and Stitch, Ultimate SD Upscale, GGUF — under 5 MB — GitHub — GPL-3.0, Apache-2.0%nFlux Fill, GGUF Q8 version (erase, fill, expand) — 11.9 GB — Hugging Face — FLUX.1 [dev] non-commercial%nT5 and CLIP text encoders — 5.0 GB — Hugging Face — Apache-2.0%nImage decoder (VAE) — 0.3 GB — Hugging Face — Apache-2.0%nLaMa (erase) — 0.2 GB — GitHub — Apache-2.0%nBiRefNet (subject, background) — 0.4 GB — Hugging Face — MIT%nSAM 3.1 (object selection, quick selection) — 1.6 GB — Hugging Face — SAM License (Meta)%nRealESRGAN x4 (upscale) — 64 MB — GitHub — BSD-3-Clause%nSCUNet (noise reduction) — 72 MB — GitHub — Apache-2.0%n7-Zip (to unpack) — 0.6 MB — GitHub — LGPL-2.1%nTotal: 21.5 GB to download, about 31 GB on disk.
 english.MoteurProfondeur=Add Depth Anything 3 for "Depth blur" (137 MB, Apache-2.0, optional)
 english.MoteurVisages=Add GFPGAN for "Restore blurry faces" (349 MB, Apache-2.0, optional)
+english.MoteurFondLeger=    Light version of Qwen-Image-Edit (5 GB smaller download, slightly less accurate): recommended with 16 GB of RAM
 english.MoteurFond=Add Qwen-Image-Edit for "Recover the background" (26 GB with Qwen3.5 2B, Apache-2.0, optional; 32 GB of RAM recommended)
 english.MoteurDescription=Add Qwen3.5 2B for the automatic description of "Expand image" (4.2 GB, Apache-2.0, optional)
 english.MoteurSchnell=Add Flux Schnell for "Sharp upscale" (11.8 GB more, optional; the simple upscale works without it)
@@ -328,6 +330,27 @@ Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\pixane"
 
 [Code]
+type
+  TEtatMemoire = record
+    dwLength, dwMemoryLoad: DWORD;
+    ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual,
+    ullAvailExtendedVirtual: Int64;
+  end;
+
+function GlobalMemoryStatusEx(var Etat: TEtatMemoire): BOOL;
+  external 'GlobalMemoryStatusEx@kernel32.dll stdcall';
+
+{ Mémoire vive du PC en Go (0 si illisible) : sous 24 Go, la version légère de Qwen-Image-Edit est cochée d'office }
+function MemoireGo: Integer;
+var
+  Etat: TEtatMemoire;
+begin
+  Result := 0;
+  Etat.dwLength := 64;
+  if GlobalMemoryStatusEx(Etat) then
+    Result := Integer(Etat.ullTotalPhys div 1073741824);
+end;
+
 const
   { Couleurs au format Inno Setup ($BBGGRR). }
   BannerColor = $33241D;      { bleu nuit du logo, RGB 29, 36, 51 }
@@ -345,7 +368,7 @@ var
   CarteAutre: String;           { carte qui n'est pas NVIDIA (AMD, Intel…), pour le message }
   PageMoteur: TWizardPage;
   PageQualite: TOutputMsgWizardPage;
-  CaseMoteur, CaseSchnell, CaseProfondeur, CaseVisages, CaseDescription, CaseFond, CaseLicence: TNewCheckBox;
+  CaseMoteur, CaseSchnell, CaseProfondeur, CaseVisages, CaseDescription, CaseFond, CaseFondLeger, CaseLicence: TNewCheckBox;
   EditMoteur: TNewEdit;
   MoteurAbsent: Boolean;        { ComfyUI introuvable au moment de la page Moteur IA }
   PageTrad: TWizardPage;
@@ -815,6 +838,7 @@ begin
   CaseVisages.Enabled := CaseMoteur.Checked;
   CaseDescription.Enabled := CaseMoteur.Checked;
   CaseFond.Enabled := CaseMoteur.Checked;
+  CaseFondLeger.Enabled := CaseMoteur.Checked and CaseFond.Checked;
   CaseLicence.Enabled := CaseMoteur.Checked;
 end;
 
@@ -927,8 +951,18 @@ begin
   CaseFond.Height := ScaleY(18);
   CaseFond.Caption := CustomMessage('MoteurFond');
   CaseFond.Checked := False;                     { 26 Go : proposé, pas coché d'office }
+  CaseFond.OnClick := @MoteurCaseClic;
 
-  Licence := Texte(PageMoteur, CaseFond.Top + CaseFond.Height + ScaleY(6));
+  CaseFondLeger := TNewCheckBox.Create(PageMoteur);
+  CaseFondLeger.Parent := PageMoteur.Surface;
+  CaseFondLeger.Top := CaseFond.Top + CaseFond.Height + ScaleY(2);
+  CaseFondLeger.Width := PageMoteur.SurfaceWidth;
+  CaseFondLeger.Height := ScaleY(18);
+  CaseFondLeger.Caption := CustomMessage('MoteurFondLeger');
+  CaseFondLeger.Checked := (MemoireGo > 0) and (MemoireGo < 24);   { 16 Go : légère cochée d'office }
+  CaseFondLeger.Enabled := False;                { active quand la case « Récupérer le fond » est cochée }
+
+  Licence := Texte(PageMoteur, CaseFondLeger.Top + CaseFondLeger.Height + ScaleY(6));
   Licence.Caption := CustomMessage('MoteurLicence');
   Licence.Height := ScaleY(30);
   Lien := TNewStaticText.Create(PageMoteur);
@@ -1087,6 +1121,8 @@ begin
   if not CaseVisages.Checked then Result := Result + ' --sans-visages';
   if CaseDescription.Checked then Result := Result + ' --description';
   if CaseFond.Checked then Result := Result + ' --fond';
+  if CaseFond.Checked and CaseFondLeger.Checked then Result := Result + ' --fond-leger';
+  if CaseFond.Checked and not CaseFondLeger.Checked then Result := Result + ' --fond-normal';
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;

@@ -44,7 +44,7 @@ Pour **Créer une image**, **Modifier avec une consigne** et **Restaurer**, Pixa
 |---|---|---|
 | **Système** | Windows 10 ou 11, 64 bits | Windows 11, 64 bits |
 | **Carte graphique** | NVIDIA, **8 Go** de mémoire (par exemple RTX 3060 Ti, 3070, 4060) | NVIDIA RTX, **12 Go ou plus** (par exemple RTX 3060 12 Go, 4070, 4080, 4090) |
-| **Mémoire vive** | 16 Go (les actions Flux sont alors lentes) | **32 Go** |
+| **Mémoire vive** | 16 Go (les actions Flux sont alors lentes ; voir « PC avec 16 Go » plus bas) | **32 Go** |
 | **Disque** | 35 Go libres pour le moteur IA | 60 Go libres (avec Flux Schnell et Flux Kontext), sur un SSD |
 | **Processeur** | 4 cœurs récent | 6 cœurs ou plus |
 
@@ -52,6 +52,18 @@ Pixane Photo a été testé sur une **RTX 3060 Ti (8 Go) avec 32 Go de mémoire 
 n'a pas été essayé sur d'autres PC. **Sans carte NVIDIA** (carte AMD ou Intel, PC portable sans carte graphique),
 Pixane Photo s'ouvre et retouche normalement (calques, texte, réglages, filtres, export…), mais les actions IA ne
 marchent pas.
+
+**PC avec 16 Go de mémoire vive.** Les gros modèles d'IA (Flux, et surtout Qwen-Image-Edit de « Récupérer le fond »)
+ne tiennent pas tous dans la carte graphique : le reste passe par la mémoire vive. Sous 24 Go, Pixane Photo s'adapte
+tout seul :
+- le moteur IA démarre en **mode « mémoire réduite »** : il ne garde pas les modèles chargés entre deux calculs (un peu
+  plus lent, mais il ne remplit pas la mémoire) ;
+- l'installation propose la **version légère** de Qwen-Image-Edit (environ 5 Go de moins, un peu moins précise) ;
+- avant « Récupérer le fond », un message prévient que le calcul peut être long (de 10 à 30 minutes au lieu de 2 ou 3)
+  et donne des conseils (fermer les autres programmes…), avec une case « Ne plus prévenir ».
+
+Ces choix se changent dans **Édition > Préférences > Intelligence artificielle**. Ces réglages n'ont pas pu être
+essayés sur un vrai PC à 16 Go : les durées sont des estimations.
 
 ---
 
@@ -94,7 +106,10 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
-  définition*, *Astuces pendant les calculs* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
+  définition*, *Astuces pendant les calculs* ; **Mémoire du moteur IA** (automatique, normale ou réduite : la réduite
+  est faite pour les PC avec 16 Go de mémoire vive) ; **Récupérer le fond** (version automatique, normale ou légère) ;
+  *Prévenir quand ce PC a peu de mémoire vive* ; le dossier du moteur IA et le bouton *Installer ou compléter le
+  moteur IA…*. La mémoire et la version servent au prochain démarrage du moteur IA.
 - **Enregistrement** : fréquence de la **copie de récupération** (toutes les 1, 3, 5 ou 10 minutes, ou jamais) et
   **dossier des images** proposé pour ouvrir et enregistrer ; **Annuler (Ctrl+Z)** : nombre d'étapes que l'on peut
   annuler par image (**100** au départ, de 10 à 1000 ; plus il y en a, plus Pixane garde de mémoire).
@@ -821,7 +836,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   utilisation (il est partagé avec Pixane Video).
 
 - Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
-  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Avec 16 Go, choisissez la **version légère** (case sous
+  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
   dans le moteur IA).
 
 ### Supprimer les personnes (menu IA)
