@@ -129,6 +129,7 @@ doc.appliquer_etat(doc.etat_taille(400, 300))
 # étoile et flèche
 fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("etoile"))
 verifier(fen.opt_cotes.isVisible(), "étoile : nombre de branches")
+fen.opt_cotes.setValue(5)
 glisser(200, 150, 300, 250)
 verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == 10, "étoile dessinée (10 points)")
 fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("fleche"))
@@ -202,6 +203,80 @@ from pixane.document import masque
 m = masque(doc.selection)
 verifier(m[50, 90] > 200 and m[90, 30] == 0 and fen.historique.undoText() == "Tracé vers sélection",
          "mode Sélection : le tracé fermé devient une sélection")
+# 4. modifier une forme après coup (09/12/2026) : paramètres, points ajoutés / enlevés / convertis, outil Formes
+fen.opt_mode_plume.setCurrentIndex(0)
+doc.selection.fill(0)
+fen._choisir_outil(FORMES)
+fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("etoile"))
+fen.opt_cotes.setValue(5)
+fen.opt_creux.setValue(45)
+fen.opt_remplir.setChecked(True)
+doc.actif = 0
+glisser(220, 120, 320, 220)
+fo = cf.valide(doc.calque_actif)
+verifier(fo is not None and fo.params and fo.params["genre"] == "etoile", "étoile : paramètres gardés")
+fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("rectangle"))      # autre genre pour la prochaine forme
+verifier(fen.opt_cotes.isVisible() and fen.opt_creux.isVisible(), "étoile choisie : côtés et creux restent visibles")
+fen.opt_cotes.setValue(7)
+fo = cf.valide(doc.calque_actif)
+verifier(len(fo.traces[0][1]) == 14 and fen.historique.undoText() == "Modifier la forme", "côtés 5 -> 7 : 14 points")
+fen.opt_creux.setValue(20)
+fo = cf.valide(doc.calque_actif)
+cx, cy = 270, 170
+r_in = min(abs(complex(p[0] - cx, p[1] - cy)) for p in fo.traces[0][1])
+verifier(abs(r_in - 10) < 0.6, f"creux 20 % : branches plus fines (rayon intérieur {r_in:.1f})")
+doc.appliquer_etat(doc.etat_forme(doc.actif, fo.deplace(30, 0)))
+fen.opt_cotes.setValue(6)
+fo = cf.valide(doc.calque_actif)
+xs = [p[0] for p in fo.traces[0][1]]
+verifier(len(fo.traces[0][1]) == 12 and abs((min(xs) + max(xs)) / 2 - 300) < 2, "déplacée puis 6 branches : reste à sa place")
+g = cf.Forme.depuis_dict(fo.vers_dict())
+verifier(g.params == fo.params, "paramètres enregistrés dans le fichier")
+# rectangle arrondi
+fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("arrondi"))
+doc.actif = 0
+glisser(20, 180, 120, 260)
+verifier(fen.opt_arrondi.isVisible(), "rectangle arrondi : réglage Arrondi")
+fen.opt_arrondi.setValue(0)
+verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == 4, "arrondi 0 % : coins vifs (4 points)")
+fen.opt_arrondi.setValue(40)
+fo = cf.valide(doc.calque_actif)
+verifier(len(fo.traces[0][1]) > 4 and px()[181, 21, 3] == 0, "arrondi 40 % : coins ronds")
+# points : ajouter sur le contour, convertir, enlever (outil Formes)
+fen.opt_arrondi.setValue(0)
+n0 = len(cf.valide(doc.calque_actif).traces[0][1])
+glisser(70, 180, 70, 160)                      # milieu du bord du haut : un point ajouté puis tiré
+fo = cf.valide(doc.calque_actif)
+verifier(len(fo.traces[0][1]) == n0 + 1 and any(abs(p[0] - 70) < 0.6 and abs(p[1] - 160) < 0.6 for p in fo.traces[0][1]),
+         "clic sur le contour : un point de plus, tiré à la souris")
+verifier(fo.params is None and fen.historique.undoText() == "Modifier le tracé", "points changés : forme libre")
+fen.opt_genre.setCurrentIndex(fen.opt_genre.findData("rectangle"))
+verifier(not fen.opt_arrondi.isVisible(), "forme libre : plus de réglage Arrondi")
+clic(70, 160, Qt.AltModifier)
+fo = cf.valide(doc.calque_actif)
+p = [q for q in fo.traces[0][1] if abs(q[0] - 70) < 0.6 and abs(q[1] - 160) < 0.6][0]
+verifier(p[2:4] != p[:2] and fen.historique.undoText() == "Convertir le point", "Alt+clic : angle -> courbe")
+clic(70, 160, Qt.AltModifier)
+p = [q for q in cf.valide(doc.calque_actif).traces[0][1] if abs(q[0] - 70) < 0.6 and abs(q[1] - 160) < 0.6][0]
+verifier(p[2:4] == p[:2] and p[4:] == p[:2], "Alt+clic de nouveau : courbe -> angle")
+clic(70, 160, Qt.ControlModifier)
+fo = cf.valide(doc.calque_actif)
+verifier(len(fo.traces[0][1]) == n0 and fen.historique.undoText() == "Supprimer le point", "Ctrl+clic : point enlevé")
+clic(120, 260)                                 # coin bas droit touché, puis Suppr (raccourci de la fenêtre)
+fen.supprimer_selection()
+verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == n0 - 1, "Suppr : le point touché est enlevé")
+fen.historique.undo()
+verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == n0, "Annuler : le point revient")
+# la Plume fait pareil
+fen._choisir_outil(PLUME)
+clic(20, 260, Qt.ControlModifier)
+verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == n0 - 1 and c.plume_points is None,
+         "Plume : Ctrl+clic enlève aussi un point (pas de nouveau tracé)")
+nc = len(doc.calques)
+clic(70, 220)                                  # milieu de la diagonale qui remplace le coin enlevé
+verifier(len(cf.valide(doc.calque_actif).traces[0][1]) == n0 and len(doc.calques) == nc and c.plume_points is None,
+         "Plume : clic sur le contour ajoute un point")
+
 fen.grab().save(str(sortie / "formes_plume.png"))
 
 print("ERREURS :", erreurs if erreurs else "aucune")

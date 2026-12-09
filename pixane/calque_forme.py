@@ -1,7 +1,12 @@
 """Calque de forme (comme les calques de forme de Photoshop) : le calque garde le tracé de la forme (points et
 poignées de courbe), son remplissage et son contour, pas seulement les pixels. Changer la couleur, le contour ou son
 épaisseur redessine la forme ; la déplacer, la redimensionner ou la tourner la garde nette et modifiable ; la Plume
-peut en déplacer les points.
+(et l'outil Formes) peut en déplacer les points, en ajouter (clic sur le contour), en supprimer (Ctrl+clic, Suppr)
+et passer un point d'angle en courbe ou l'inverse (Alt+clic).
+
+Les formes dessinées d'un glissé (rectangle, rectangle arrondi, ellipse, étoile, polygone) gardent leurs paramètres
+(`params` : genre, coins a et b, côtés, arrondi, creux, transformation) : côtés, arrondi des coins et creux de
+l'étoile se changent après coup. Une fois ses points modifiés à la main, la forme devient libre (params oubliés).
 
 Comme le calque de pinceau : le calque n'est un calque de forme que tant que son image est celle dessinée ici (même
 objet) ; une gomme, un filtre, l'IA… en font un calque d'image ordinaire.
@@ -43,6 +48,7 @@ class Forme:
     fleche: bool = False            # pointe de flèche au bout des tracés ouverts
     genre: str = "plume"            # d'où vient la forme (nom du calque, rien d'autre)
     rendu: QImage | None = None     # l'image du calque dessinée d'après cette forme (même objet que Calque.image)
+    params: dict | None = None      # forme d'un glissé : {genre, a, b, cotes, arrondi, creux, t} (voir plus haut)
 
     def avec(self, **changements) -> "Forme":
         return replace(self, rendu=None, **changements)
@@ -57,7 +63,10 @@ class Forme:
             return q.x(), q.y()
         traces = tuple((ferme, tuple(m(x, y) + m(ax, ay) + m(bx, by) for (x, y, ax, ay, bx, by) in pts))
                        for ferme, pts in self.traces)
-        return replace(self, rendu=None, traces=traces, epaisseur=max(0.5, self.epaisseur * k))
+        params = self.params
+        if params:                                 # la transformation s'ajoute à celle déjà retenue
+            params = dict(params, t=_vers_liste(_depuis_liste(params.get("t")) * t))
+        return replace(self, rendu=None, traces=traces, epaisseur=max(0.5, self.epaisseur * k), params=params)
 
     def deplace(self, dx: float, dy: float) -> "Forme":
         return self.transforme(QTransform.fromTranslate(dx, dy))
@@ -86,9 +95,12 @@ class Forme:
 
     # ---------------------------------------------------------- fichier
     def vers_dict(self) -> dict:
-        return {"traces": [{"f": ferme, "p": [[round(v, 2) for v in p] for p in pts]} for ferme, pts in self.traces],
-                "remplissage": self.remplissage, "contour": self.contour, "epaisseur": self.epaisseur,
-                "fleche": self.fleche, "genre": self.genre}
+        d = {"traces": [{"f": ferme, "p": [[round(v, 2) for v in p] for p in pts]} for ferme, pts in self.traces],
+             "remplissage": self.remplissage, "contour": self.contour, "epaisseur": self.epaisseur,
+             "fleche": self.fleche, "genre": self.genre}
+        if self.params:
+            d["params"] = self.params
+        return d
 
     @classmethod
     def depuis_dict(cls, d: dict) -> "Forme":
@@ -96,7 +108,16 @@ class Forme:
                        for t in d.get("traces", []))
         return cls(traces=traces, remplissage=str(d.get("remplissage", "")), contour=str(d.get("contour", "")),
                    epaisseur=float(d.get("epaisseur", 4)), fleche=bool(d.get("fleche", False)),
-                   genre=str(d.get("genre", "plume")))
+                   genre=str(d.get("genre", "plume")),
+                   params=d["params"] if isinstance(d.get("params"), dict) else None)
+
+
+def _depuis_liste(v) -> QTransform:
+    return QTransform(*v[:4], 0, 0) * QTransform.fromTranslate(v[4], v[5]) if v and len(v) == 6 else QTransform()
+
+
+def _vers_liste(t: QTransform) -> list:
+    return [t.m11(), t.m12(), t.m21(), t.m22(), t.dx(), t.dy()]
 
 
 def valide(c) -> Forme | None:
@@ -141,14 +162,23 @@ def traces_depuis_chemin(ch: QPainterPath) -> tuple:
     return tuple(traces)
 
 
-def chemin_genre(genre: str, a: QPointF, b: QPointF, cotes: int = 5) -> QPainterPath:
+ARRONDI, CREUX = 18, 45           # % par défaut : rayon des coins (part du petit côté), creux de l'étoile
+PARAMETRES = {"arrondi": ("arrondi",), "etoile": ("cotes", "creux"), "polygone": ("cotes",)}
+
+
+def chemin_genre(genre: str, a: QPointF, b: QPointF, cotes: int = 5, arrondi: float = ARRONDI,
+                 creux: float = CREUX) -> QPainterPath:
+    """arrondi : rayon des coins en % du petit côté (0 à 50) ; creux : rayon intérieur de l'étoile en %."""
     r = QRectF(a, b).normalized()
     ch = QPainterPath()
     if genre == "rectangle":
         ch.addRect(r)
     elif genre == "arrondi":
-        k = min(r.width(), r.height()) * 0.18
-        ch.addRoundedRect(r, k, k)
+        k = min(r.width(), r.height()) * max(0.0, min(50.0, arrondi)) / 100
+        if k > 0:
+            ch.addRoundedRect(r, k, k)
+        else:
+            ch.addRect(r)
     elif genre == "ellipse":
         ch.addEllipse(r)
     elif genre in ("etoile", "polygone"):
@@ -158,7 +188,7 @@ def chemin_genre(genre: str, a: QPointF, b: QPointF, cotes: int = 5) -> QPainter
         poly = QPolygonF()
         for i in range(sommets):
             ang = -math.pi / 2 + i * 2 * math.pi / sommets
-            k = 0.45 if genre == "etoile" and i % 2 else 1.0
+            k = max(5.0, min(95.0, creux)) / 100 if genre == "etoile" and i % 2 else 1.0
             poly.append(QPointF(c.x() + math.cos(ang) * rx * k, c.y() + math.sin(ang) * ry * k))
         ch.addPolygon(poly)
         ch.closeSubpath()
@@ -166,6 +196,26 @@ def chemin_genre(genre: str, a: QPointF, b: QPointF, cotes: int = 5) -> QPainter
         ch.moveTo(a)
         ch.lineTo(b)
     return ch
+
+
+def params_genre(genre: str, a: QPointF, b: QPointF, cotes: int = 5, arrondi: float = ARRONDI,
+                 creux: float = CREUX) -> dict | None:
+    """Paramètres gardés d'une forme dessinée d'un glissé (None : ligne, flèche, points, main levée)."""
+    if genre not in ("rectangle", "arrondi", "ellipse", "etoile", "polygone"):
+        return None
+    return {"genre": genre, "a": [a.x(), a.y()], "b": [b.x(), b.y()], "cotes": int(cotes), "arrondi": float(arrondi),
+            "creux": float(creux), "t": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}
+
+
+def avec_parametres(f: Forme, **changements) -> Forme:
+    """La forme redessinée avec d'autres paramètres (cotes, arrondi, creux), à la même place."""
+    if not f.params:
+        return f
+    p = dict(f.params, **changements)
+    ch = chemin_genre(p["genre"], QPointF(*p["a"]), QPointF(*p["b"]), int(p.get("cotes", 5)),
+                      float(p.get("arrondi", ARRONDI)), float(p.get("creux", CREUX)))
+    ch = _depuis_liste(p.get("t")).map(ch)
+    return replace(f, rendu=None, traces=traces_depuis_chemin(ch), params=p)
 
 
 def depuis_genre(genre: str, a: QPointF, b: QPointF, couleur: QColor, remplir: bool, epaisseur: float,
@@ -284,4 +334,91 @@ def deplacer_point(f: Forme, i: int, j: int, quoi: str, x: float, y: float, syme
             ax, ay = 2 * px - x, 2 * py - y
         pts[j] = (px, py, ax, ay, x, y)
     traces[i] = (ferme, tuple(pts))
-    return replace(f, rendu=None, traces=tuple(tuple(t) for t in traces))
+    return replace(f, rendu=None, traces=tuple(tuple(t) for t in traces), params=None)
+
+
+def _bezier(p0, p1, p2, p3, t):
+    u = 1 - t
+    return (u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+            u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1])
+
+
+def _segments(f: Forme):
+    """(i, j, p0, p1, p2, p3) : segment du point j au suivant dans le sous-tracé i (courbe de Bézier)."""
+    for i, (ferme, pts) in enumerate(f.traces):
+        n = len(pts)
+        for j in range(n if ferme and n > 1 else n - 1):
+            a, b = pts[j], pts[(j + 1) % n]
+            yield i, j, (a[0], a[1]), (a[4], a[5]), (b[2], b[3]), (b[0], b[1])
+
+
+def point_sur_contour(f: Forme, x: float, y: float, tolerance: float):
+    """(i, j, t) : le contour passe à moins de `tolerance` px de (x, y), sur le segment j du sous-tracé i, à t."""
+    mieux = None
+    for i, j, p0, p1, p2, p3 in _segments(f):
+        for k in range(1, 60):
+            t = k / 60
+            qx, qy = _bezier(p0, p1, p2, p3, t)
+            d = math.hypot(qx - x, qy - y)
+            if d <= tolerance and (mieux is None or d < mieux[0]):
+                mieux = (d, i, j, t)
+    return None if mieux is None else mieux[1:]
+
+
+def inserer_point(f: Forme, i: int, j: int, t: float) -> tuple[Forme, int]:
+    """Nouveau point sur le segment j du sous-tracé i, à t (courbe coupée sans changer de forme). -> (forme, index)."""
+    ferme, pts = f.traces[i]
+    pts = list(pts)
+    n = len(pts)
+    a, b = pts[j], pts[(j + 1) % n]
+    p0, p1, p2, p3 = (a[0], a[1]), (a[4], a[5]), (b[2], b[3]), (b[0], b[1])
+    lin = lambda u, v: (u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t)
+    q0, q1, q2 = lin(p0, p1), lin(p1, p2), lin(p2, p3)          # de Casteljau
+    r0, r1 = lin(q0, q1), lin(q1, q2)
+    m = lin(r0, r1)
+    droit = p1 == p0 and p2 == p3
+    pts[j] = a if droit else (a[0], a[1], a[2], a[3], q0[0], q0[1])
+    nb = b if droit else (b[0], b[1], q2[0], q2[1], b[4], b[5])
+    nouveau = _point(m[0], m[1]) if droit else _point(m[0], m[1], r0[0], r0[1], r1[0], r1[1])
+    pts.insert(j + 1, nouveau)
+    pts[(j + 2) % len(pts)] = nb
+    traces = list(f.traces)
+    traces[i] = (ferme, tuple(pts))
+    return replace(f, rendu=None, traces=tuple(traces), params=None), j + 1
+
+
+def supprimer_point(f: Forme, i: int, j: int) -> Forme | None:
+    """Le point j du sous-tracé i enlevé. None : il ne resterait plus assez de points (la forme est à effacer)."""
+    traces = list(f.traces)
+    ferme, pts = traces[i]
+    pts = list(pts)
+    del pts[j]
+    if len(pts) < (3 if ferme else 2):
+        del traces[i]
+    else:
+        traces[i] = (ferme, tuple(pts))
+    if not traces:
+        return None
+    return replace(f, rendu=None, traces=tuple(traces), params=None)
+
+
+def convertir_point(f: Forme, i: int, j: int) -> Forme:
+    """Point en courbe -> angle vif (poignées rentrées) ; angle -> courbe douce (poignées vers ses voisins)."""
+    traces = list(f.traces)
+    ferme, pts = traces[i]
+    pts = list(pts)
+    x, y, ax, ay, bx, by = pts[j]
+    if (ax, ay) != (x, y) or (bx, by) != (x, y):
+        pts[j] = _point(x, y)
+    else:
+        n = len(pts)
+        prec = pts[j - 1] if (j > 0 or ferme) else None
+        suiv = pts[(j + 1) % n] if (j < n - 1 or ferme) else None
+        if prec is None and suiv is None:
+            return f
+        px, py = (prec[0], prec[1]) if prec is not None else (2 * x - suiv[0], 2 * y - suiv[1])
+        sx, sy = (suiv[0], suiv[1]) if suiv is not None else (2 * x - px, 2 * y - py)
+        dx, dy = (sx - px) / 6, (sy - py) / 6                     # tangente : de voisin à voisin
+        pts[j] = _point(x, y, x - dx, y - dy, x + dx, y + dy)
+    traces[i] = (ferme, tuple(pts))
+    return replace(f, rendu=None, traces=tuple(traces), params=None)

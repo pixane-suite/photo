@@ -227,6 +227,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.forme_couleur_contour = QColor(0, 0, 0)
         self.forme_epaisseur = 6
         self.forme_cotes = 5
+        self.forme_arrondi = 18       # % du petit côté (rectangle arrondi)
+        self.forme_creux = 45         # % (rayon intérieur de l'étoile)
         self._glisse_dessin = None   # dégradé / forme en cours : [début, fin, Maj]
         self.grille_visible = False
         self.pas_grille = 100
@@ -460,7 +462,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             return
         self._dessiner_cadre_deplacer(p)
         self._dessiner_plus(p)
-        if self.outil == PLUME:
+        if self.outil in (PLUME, FORMES):
             self._dessiner_plume(p)
         if self.outil == RECADRER and self.recadre is not None:
             self._dessiner_recadre(p)
@@ -1583,10 +1585,12 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         ouvert = self.forme in cf.OUVERTS
         remplir = self.forme_remplie and not ouvert
         contour = ouvert or self.forme_contour or not remplir
-        f = cf.Forme(cf.traces_depuis_chemin(cf.chemin_genre(self.forme, a, b, self.forme_cotes)),
+        f = cf.Forme(cf.traces_depuis_chemin(cf.chemin_genre(self.forme, a, b, self.forme_cotes, self.forme_arrondi,
+                                                             self.forme_creux)),
                      self.forme_couleur.name(QColor.HexArgb) if remplir else "",
                      self.forme_couleur_contour.name(QColor.HexArgb) if contour else "",
-                     float(self.forme_epaisseur), self.forme == "fleche", self.forme)
+                     float(self.forme_epaisseur), self.forme == "fleche", self.forme,
+                     params=cf.params_genre(self.forme, a, b, self.forme_cotes, self.forme_arrondi, self.forme_creux))
         etat = self.doc.etat_nouvelle_forme(f, cf.noms_genres()[self.forme])
         self.doc.appliquer_etat(etat)
         self.selection_modifiee.emit(avant, tr("Forme"))
@@ -1606,7 +1610,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                     p.drawEllipse(A, r, r)
             else:
                 from .calque_forme import _pointe, chemin_genre
-                p.drawPath(chemin_genre(self.forme, A, B, self.forme_cotes))
+                p.drawPath(chemin_genre(self.forme, A, B, self.forme_cotes, self.forme_arrondi, self.forme_creux))
                 if self.forme == "fleche":
                     p.drawPolygon(_pointe(A, B, self.forme_epaisseur * self.zoom))
 
@@ -2501,6 +2505,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         if self.outil == PLUME:
             self._presser_plume(pos, e.modifiers())
             return
+        if self.outil == FORMES and self._forme_points is None and self._presser_edition_forme(pos, e.modifiers()):
+            return                                     # point, poignée ou contour du calque de forme choisi
         if self.outil == FORMES and (self.forme == "points" or self._forme_points is not None):
             self._presser_forme_points(e, pos)
             return
@@ -2619,6 +2625,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
                 self.update()
             return
         if self.outil == PLUME and self.doc is not None and self._glisser_plume(pos, e.modifiers()):
+            return
+        if self.outil == FORMES and self.doc is not None and self._glisser_edition_forme(pos, e.modifiers()):
             return
         if self._lettres_glisse is not None:
             from .texte import index_lettre
@@ -2861,6 +2869,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             self.comparaison_finie.emit()
             return
         if self.outil == PLUME and self.touche_plume(e):
+            return
+        if self.outil in (PLUME, FORMES) and self.touche_edition_forme(e):
             return
         if self.outil == LASSO_MAG and self.magnetique_en_cours():
             if e.key() in (Qt.Key_Return, Qt.Key_Enter):

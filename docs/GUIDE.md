@@ -1488,13 +1488,25 @@ une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite).
 - **Main levée** : dessinez le tour comme avec le lasso, la forme se ferme au relâchement.
 
 **Côtés** : nombre de branches de l'étoile ou
-de côtés du polygone. Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
+de côtés du polygone ; **Creux** : profondeur des branches de l'étoile (petit = branches fines) ; **Arrondi** : rayon des
+coins du rectangle arrondi (0 % = coins vifs). Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
 couleur pour la changer) et l'**épaisseur** du contour.
 
 Chaque forme va dans un **calque de forme** (« forme modifiable » dans Calques), comme dans Photoshop : choisissez ce
 calque avec l'outil Formes ou la Plume, et la barre du haut montre ses réglages ; les changer redessine la forme (une
 étape d'Annuler). Déplacée, redimensionnée, tournée (Ctrl+T), ou l'image agrandie : la forme est redessinée nette et
-reste modifiable ; elle est gardée dans le fichier .piximg. La gomme, un filtre ou l'IA en font une image ordinaire
+reste modifiable ; elle est gardée dans le fichier .piximg.
+
+**Modifier une forme déjà faite** (outil Formes ou Plume, son calque choisi) :
+- **Côtés, Creux, Arrondi** : changez-les dans la barre du haut, la forme se redessine à la même place (même après
+  un déplacement ou une rotation). Valable pour les formes dessinées d'un glissé, tant que leurs points n'ont pas été
+  déplacés à la main (elles deviennent alors des formes libres).
+- **Tirer un point** pour le déplacer, ou une **poignée** pour changer la courbe.
+- **Clic sur le contour** : un **point de plus** à cet endroit (la forme ne bouge pas), que l'on peut tirer tout de suite.
+- **Ctrl+clic sur un point**, ou **Suppr** après l'avoir touché : le point est **enlevé** (il en faut au moins 3, ou 2
+  pour un trait).
+- **Alt+clic sur un point** : un **angle** devient une **courbe** douce, et l'inverse.
+Chaque modification est une étape d'Annuler. La gomme, un filtre ou l'IA en font une image ordinaire
 (un message le dit ; Ctrl+Z pour revenir) ; Calque > clic droit > **Convertir en image** aussi.
 
 ### Plume (A)
@@ -1507,7 +1519,8 @@ Pour dessiner des formes libres, en lignes droites et en courbes, point par poin
 barre) ou **Sélection** (le tracé fermé devient la sélection ; Maj en finissant : ajoutée, Alt : retirée).
 
 Avec un calque de forme choisi, la Plume montre ses points : tirez un **point** pour le déplacer, ou une **poignée**
-pour changer la courbe (l'autre poignée suit ; **Alt** : la poignée bouge seule et fait un angle).
+pour changer la courbe (l'autre poignée suit ; **Alt** : la poignée bouge seule et fait un angle). Clic sur le
+contour, Ctrl+clic, Suppr et Alt+clic sur un point : comme avec l'outil Formes (voir plus haut).
 
 Un **texte** retouché au pinceau ou au tampon devient une image (un message le rappelle ; Ctrl+Z pour revenir).
 Les groupes et calques de réglage n'ont pas de pixels : un message invite à choisir un calque d'image ou un masque.

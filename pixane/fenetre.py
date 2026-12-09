@@ -1654,10 +1654,14 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                             "par point, clic sur le premier (ou Entrée) pour fermer ; « Main levée » : dessine le "
                             "tour. Chaque forme va dans "
                             "un calque de forme, qui reste modifiable : choisis-le et change en haut son remplissage, "
-                            "son contour, son épaisseur."),
+                            "son contour, son épaisseur, ses côtés, son arrondi ; tire ses points, clic sur son "
+                            "contour pour ajouter un point, Ctrl+clic ou Suppr pour en enlever un, Alt+clic : angle "
+                            "ou courbe."),
                  PLUME: tr("Plume : clic = point d'angle, cliquer-glisser = courbe ; clic sur le premier point pour "
                            "fermer, Entrée ou double-clic pour finir ouvert, Échap pour abandonner. Sur un calque de "
-                           "forme : tire ses points ou leurs poignées (Alt : une poignée seule)."),
+                           "forme : tire ses points ou leurs poignées (Alt : une poignée seule) ; clic sur le "
+                           "contour : un point de plus ; Ctrl+clic ou Suppr : point enlevé ; Alt+clic sur un point : "
+                           "angle ou courbe."),
                  DENSITE_MOINS: tr("Densité − : peins pour éclaircir ; choisis en haut les tons touchés (ombres, tons "
                                    "moyens, hautes lumières) et la force."),
                  DENSITE_PLUS: tr("Densité + : peins pour assombrir ; choisis en haut les tons touchés et la force."),
@@ -2772,6 +2776,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                             h=img.height()), 6000)
 
     def supprimer_selection(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QKeyEvent
+        if self.doc and self.canevas.outil in ("plume", "formes") and self.canevas.touche_edition_forme(
+                QKeyEvent(QEvent.KeyPress, Qt.Key_Delete, Qt.NoModifier)):
+            return                                  # Suppr : le point de forme touché en dernier est enlevé
         if not self.doc or not self._verifier_selection_simple() or \
                 not self._verifier_verrou(tr("Supprimer la sélection")):
             return

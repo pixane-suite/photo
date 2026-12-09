@@ -1419,7 +1419,8 @@ end, without blur. With a selection, only the selected area changes. The whole L
 
 ### Shapes (U)
 Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **polygon**, **line** or **arrow**
-(**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon. Top bar:
+(**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon; **Depth**: depth of the star's points (small = thin
+points); **Roundness**: corner radius of the rounded rectangle (0% = sharp corners). Top bar:
 **Fill** and **Outline** (boxes, each with its colour: click the colour to change it) and the outline **thickness**.
 
 - **Point by point**: one click per point; click the first point (or press **Enter**) to close; **Esc** cancels.
@@ -1428,7 +1429,18 @@ Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **po
 Each shape goes on a **shape layer** ("editable shape" in Layers), as in Photoshop: choose that layer with the Shapes
 tool or the Pen, and the top bar shows its settings; changing them redraws the shape (one Undo step). Moved, resized,
 rotated (Ctrl+T), or the image enlarged: the shape is redrawn sharp and stays editable; it is kept in the .piximg
-file. The eraser, a filter or the AI turn it into an ordinary image (a message says so; Ctrl+Z to go back); Layer >
+file.
+
+**Editing a finished shape** (Shapes tool or Pen, with its layer selected):
+- **Sides, Depth, Roundness**: change them in the top bar, the shape is redrawn in the same place (even after being
+  moved or rotated). This works for shapes drawn by dragging, as long as their points have not been moved by hand
+  (they then become free shapes).
+- **Drag a point** to move it, or a **handle** to change the curve.
+- **Click the outline**: **one more point** there (the shape does not move), which you can drag right away.
+- **Ctrl+click a point**, or **Delete** after touching it: the point is **removed** (at least 3 must remain, or 2 for
+  a line).
+- **Alt+click a point**: a **corner** becomes a smooth **curve**, and the other way round.
+Each change is one Undo step. The eraser, a filter or the AI turn it into an ordinary image (a message says so; Ctrl+Z to go back); Layer >
 right-click > **Convert to image** too.
 
 ### Pen (A)
@@ -1441,7 +1453,8 @@ To draw free shapes, with straight lines and curves, point by point (like Photos
 (the closed path becomes the selection; Shift when finishing: added, Alt: removed).
 
 With a shape layer chosen, the Pen shows its points: drag a **point** to move it, or a **handle** to change the curve
-(the other handle follows; **Alt**: the handle moves alone and makes a corner).
+(the other handle follows; **Alt**: the handle moves alone and makes a corner). Clicking the outline, Ctrl+click,
+Delete and Alt+click on a point: as with the Shapes tool (see above).
 
 A **text** retouched with the brush or the stamp becomes an image (a message reminds you; Ctrl+Z to go back).
 Groups and adjustment layers have no pixels: a message asks you to choose an image layer or a mask.

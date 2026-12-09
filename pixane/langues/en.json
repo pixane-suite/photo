@@ -1547,7 +1547,7 @@
  "Modifier le tracé": "Edit path",
  "Nombre de côtés du polygone, ou de branches de l'étoile": "Number of sides of the polygon, or points of the star",
  "Plume": "Pen",
- "Plume : clic = point d'angle, cliquer-glisser = courbe ; clic sur le premier point pour fermer, Entrée ou double-clic pour finir ouvert, Échap pour abandonner. Sur un calque de forme : tire ses points ou leurs poignées (Alt : une poignée seule).": "Pen: click = corner point, click and drag = curve; click the first point to close, Enter or double-click to finish open, Esc to drop. On a shape layer: drag its points or their handles (Alt: one handle alone).",
+ "Plume : clic = point d'angle, cliquer-glisser = courbe ; clic sur le premier point pour fermer, Entrée ou double-clic pour finir ouvert, Échap pour abandonner. Sur un calque de forme : tire ses points ou leurs poignées (Alt : une poignée seule) ; clic sur le contour : un point de plus ; Ctrl+clic ou Suppr : point enlevé ; Alt+clic sur un point : angle ou courbe.": "Pen: click = corner point, click and drag = curve; click the first point to close, Enter or double-click to finish open, Esc to drop. On a shape layer: drag its points or their handles (Alt: one handle alone); click the outline: one more point; Ctrl+click or Delete: point removed; Alt+click a point: corner or curve.",
  "Plume : tracés en lignes et en courbes, point par point (calque de forme ou sélection)": "Pen: paths of lines and curves, point by point (shape layer or selection)",
  "Polygone": "Polygon",
  "Pour une sélection, le tracé doit entourer une zone (au moins 3 points).": "For a selection, the path must surround an area (at least 3 points).",
@@ -2357,7 +2357,7 @@
  "Taille du texte": "Text size",
  "Le texte « {nom} » devient une image (Ctrl+Z pour revenir).": "The text “{nom}” becomes an image (Ctrl+Z to undo).",
  "Fond uni (sans IA)": "Plain background (no AI)",
- "Formes : glisse pour dessiner (Maj : carré, cercle, ligne droite) ; « Par points » : un clic par point, clic sur le premier (ou Entrée) pour fermer ; « Main levée » : dessine le tour. Chaque forme va dans un calque de forme, qui reste modifiable : choisis-le et change en haut son remplissage, son contour, son épaisseur.": "Shapes: drag to draw (Shift: square, circle, straight line); “Point by point”: one click per point, click the first one (or Enter) to close; “Freehand”: draw the outline. Each shape goes into a shape layer, which stays editable: select it and change its fill, stroke and thickness at the top.",
+ "Formes : glisse pour dessiner (Maj : carré, cercle, ligne droite) ; « Par points » : un clic par point, clic sur le premier (ou Entrée) pour fermer ; « Main levée » : dessine le tour. Chaque forme va dans un calque de forme, qui reste modifiable : choisis-le et change en haut son remplissage, son contour, son épaisseur, ses côtés, son arrondi ; tire ses points, clic sur son contour pour ajouter un point, Ctrl+clic ou Suppr pour en enlever un, Alt+clic : angle ou courbe.": "Shapes: drag to draw (Shift: square, circle, straight line); “Point by point”: one click per point, click the first one (or Enter) to close; “Freehand”: draw the outline. Each shape goes into a shape layer, which stays editable: select it and change its fill, stroke, thickness, sides and roundness at the top; drag its points, click its outline to add a point, Ctrl+click or Delete to remove one, Alt+click: corner or curve.",
  "Résultat mis dans un nouveau calque : le calque choisi ne peut pas le recevoir (texte, groupe, réglage, caché ou verrouillé).": "Result placed in a new layer: the selected layer cannot receive it (text, group, adjustment, hidden or locked).",
  "Aucune photo (JPG, PNG, TIFF, WebP, AVIF, BMP, RAW) dans ce dossier.": "No photo (JPG, PNG, TIFF, WebP, AVIF, BMP, RAW) in this folder.",
  "Ce dessin est vectoriel : il est net à toutes les tailles. Pixane Photo l'ouvre en pixels, choisissez à quelle taille.": "This drawing is vector: it is sharp at any size. Pixane Photo opens it in pixels, choose the size.",
@@ -2542,5 +2542,11 @@
  "Version de Qwen-Image-Edit utilisée par « Récupérer le fond » et « Supprimer les personnes ». Si elle n'est pas encore installée, « Installer ou compléter le moteur IA » la propose.": "Version of Qwen-Image-Edit used by “Recover the background” and “Remove people”. If it is not installed yet, “Install or complete the AI engine” offers it.",
  "Version légère ({leger} au lieu de {normal}) : pour les PC avec 16 Go de mémoire vive, un peu moins précise (ce PC : {ram} Go)": "Light version ({leger} instead of {normal}): for PCs with 16 GB of RAM, slightly less accurate (this PC: {ram} GB)",
  "normale": "normal",
- "réduite": "reduced"
+ "réduite": "reduced",
+ "Creux": "Depth",
+ "Rayon des coins du rectangle arrondi, en part du petit côté": "Corner radius of the rounded rectangle, as a share of the short side",
+ "Profondeur des branches de l'étoile : petit = branches fines et longues": "Depth of the star's points: small = thin, long points",
+ "Convertir le point": "Convert point",
+ "Supprimer le point": "Delete point",
+ "Il faut garder au moins 3 points (2 pour un trait). Pour enlever la forme, supprimez son calque.": "At least 3 points must remain (2 for a line). To remove the shape, delete its layer."
 }

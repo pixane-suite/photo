@@ -1,6 +1,7 @@
 """Barre du haut des outils Formes (U) et Plume (P) : genre de forme, remplissage, contour, épaisseur, côtés ; mode de
 la Plume (calque de forme ou sélection). Calque de forme choisi : la barre montre ses réglages et les lui applique
-(comme le calque de pinceau)."""
+(comme le calque de pinceau) : aussi ses côtés, l'arrondi des coins et le creux de l'étoile, si elle a été dessinée d'un
+glissé et que ses points n'ont pas été changés à la main."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize
@@ -43,6 +44,22 @@ class OptionsForme:
         self.opt_cotes.setValue(int(r.value("forme_cotes", 5)))
         self.opt_cotes.setToolTip(tr("Nombre de côtés du polygone, ou de branches de l'étoile"))
         lay.addWidget(self.opt_cotes)
+        self.opt_arrondi_label = QLabel(tr("Arrondi"))
+        lay.addWidget(self.opt_arrondi_label)
+        self.opt_arrondi = QSpinBox()
+        self.opt_arrondi.setRange(0, 50)
+        self.opt_arrondi.setSuffix(" %")
+        self.opt_arrondi.setValue(int(r.value("forme_arrondi", calque_forme.ARRONDI)))
+        self.opt_arrondi.setToolTip(tr("Rayon des coins du rectangle arrondi, en part du petit côté"))
+        lay.addWidget(self.opt_arrondi)
+        self.opt_creux_label = QLabel(tr("Creux"))
+        lay.addWidget(self.opt_creux_label)
+        self.opt_creux = QSpinBox()
+        self.opt_creux.setRange(5, 95)
+        self.opt_creux.setSuffix(" %")
+        self.opt_creux.setValue(int(r.value("forme_creux", calque_forme.CREUX)))
+        self.opt_creux.setToolTip(tr("Profondeur des branches de l'étoile : petit = branches fines et longues"))
+        lay.addWidget(self.opt_creux)
         self.opt_remplir = QCheckBox(tr("Remplissage"))
         self.opt_remplir.setChecked(r.value("forme_remplie", "true") == "true")
         lay.addWidget(self.opt_remplir)
@@ -65,7 +82,7 @@ class OptionsForme:
         lay.addWidget(self.opt_epaisseur)
         for w in (self.opt_genre, self.opt_mode_plume):
             w.currentIndexChanged.connect(self._forme_barre_change)
-        for w in (self.opt_cotes, self.opt_epaisseur):
+        for w in (self.opt_cotes, self.opt_arrondi, self.opt_creux, self.opt_epaisseur):
             w.valueChanged.connect(self._forme_barre_change)
         for w in (self.opt_remplir, self.opt_contour):
             w.toggled.connect(self._forme_barre_change)
@@ -88,9 +105,16 @@ class OptionsForme:
     def _maj_visibles_forme(self):
         plume = self.canevas.outil == PLUME_OUTIL
         genre = self.opt_genre.currentData()
-        cotes = not plume and genre in ("etoile", "polygone")
+        f = calque_forme.valide(self.doc.calque_actif) if getattr(self, "doc", None) else None
+        du_calque = (f.params or {}).get("genre") if f is not None else None     # forme choisie (paramètres)
+        voir = lambda g: (not plume and genre == g) or du_calque == g
+        cotes = voir("etoile") or voir("polygone")
         self.opt_cotes_label.setVisible(cotes)
         self.opt_cotes.setVisible(cotes)
+        for w in (self.opt_arrondi_label, self.opt_arrondi):
+            w.setVisible(voir("arrondi"))
+        for w in (self.opt_creux_label, self.opt_creux):
+            w.setVisible(voir("etoile"))
         ouvert = not plume and genre in calque_forme.OUVERTS
         selection = plume and self.opt_mode_plume.currentData() == "selection"
         for w in (self.opt_remplir, self.opt_couleur_forme):
@@ -106,6 +130,8 @@ class OptionsForme:
             c.annuler_forme_points()
         c.forme = self.opt_genre.currentData()
         c.forme_cotes = self.opt_cotes.value()
+        c.forme_arrondi = self.opt_arrondi.value()
+        c.forme_creux = self.opt_creux.value()
         c.forme_remplie = self.opt_remplir.isChecked()
         c.forme_contour = self.opt_contour.isChecked()
         c.forme_couleur = QColor(self.opt_couleur_forme.valeur)
@@ -116,6 +142,7 @@ class OptionsForme:
         if self._sync_forme:
             return
         for cle, v in (("forme", c.forme), ("forme_cotes", c.forme_cotes), ("plume_mode", c.plume_mode),
+                       ("forme_arrondi", c.forme_arrondi), ("forme_creux", c.forme_creux),
                        ("forme_remplie", "true" if c.forme_remplie else "false"),
                        ("forme_contour", "true" if c.forme_contour else "false"),
                        ("forme_couleur", self.opt_couleur_forme.valeur),
@@ -134,6 +161,7 @@ class OptionsForme:
         if f is None or f is self._forme_montree:
             if f is None:
                 self._forme_montree = None
+                self._maj_visibles_forme()
             return
         self._forme_montree = f
         self._sync_forme = True
@@ -149,6 +177,10 @@ class OptionsForme:
                 self.opt_couleur_contour.valeur = QColor(f.contour).name()
                 self.opt_couleur_contour._peindre()
             self.opt_epaisseur.setValue(round(f.epaisseur))
+            if f.params:
+                self.opt_cotes.setValue(int(f.params.get("cotes", 5)))
+                self.opt_arrondi.setValue(round(float(f.params.get("arrondi", calque_forme.ARRONDI))))
+                self.opt_creux.setValue(round(float(f.params.get("creux", calque_forme.CREUX))))
             self._forme_barre_change()
         finally:
             self._sync_forme = False
@@ -174,7 +206,14 @@ class OptionsForme:
                 trait = True
             n = f.avec(remplissage=couleur if remplir else "", contour=contour if trait else "",
                        epaisseur=float(self.opt_epaisseur.value()))
-        if (n.remplissage, n.contour, n.epaisseur) == (f.remplissage, f.contour, f.epaisseur):
+        if f.params:                            # côtés, arrondi, creux : selon le genre de la forme
+            valeurs = {"cotes": self.opt_cotes.value(), "arrondi": float(self.opt_arrondi.value()),
+                       "creux": float(self.opt_creux.value())}
+            change = {k: valeurs[k] for k in calque_forme.PARAMETRES.get(f.params.get("genre"), ())
+                      if valeurs[k] != f.params.get(k)}
+            if change:
+                n = calque_forme.avec_parametres(n, **change)
+        if (n.remplissage, n.contour, n.epaisseur, n.traces) == (f.remplissage, f.contour, f.epaisseur, f.traces):
             return
         avant = doc.etat()
         apres = doc.etat_forme(doc.actif, n)
