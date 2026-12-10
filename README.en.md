@@ -33,6 +33,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Sky**: select, replace (6 skies, edge refined between branches); **Colourise**; **Change the light** (8 lights); chosen from example thumbnails
 - **Depth blur**: one click on what stays sharp, brushes to correct the AI
 - **Remove people** (the AI finds them, you tick the ones to erase), **Portrait retouch** (skin smoothed while keeping its grain, eyes, teeth)
+- **Recover the background** (Qwen-Image-Edit, optional module): removes an object or a person and recovers what it hid, ground shadow included; **without a selection**: the AI finds the text, people and objects, you tick what to remove
 - **Faces**: **restore blurry faces** (GFPGAN), **face liquify** (eyes, face, nose, smile), **face retouch** (smile, gaze, age…) and **make-up**
 - **Change clothes**, **new background** (12 settings or your description, or another photo), **suggested crop** (rule of thirds, square, 4:5, 16:9)
 - Time of each calculation **measured on your PC** and shown
@@ -50,6 +51,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **17 blend modes**, **layer masks**, **clipping mask** (a photo inside the letters of a text), **groups**, **adjustment layers** and **fill layers** (colour, gradient, pattern) editable at any time
 - **Harmonize with the background**: a pasted object takes on the light of the photo
 - Non-destructive **layer styles**: drop shadow (including a realistic shadow), perspective ground shadow, inner shadow, glows, multiple outlines, bevel, colour, gradient (several colours) and pattern overlays; 24 ready-made styles (including **3D text**), saved styles
+- **Smart object**: adjustments and filters editable afterwards on a layer, original pixels kept when moving, resizing or rotating it
 
 **Tools**
 - Crop, colour brush, **pencil**, **mixer brush**, **symmetry** painting, clone stamp, **healing brush**, **patch tool**, **red eye**, layer eraser, move (also with the arrow keys)
@@ -57,7 +59,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Shaped brushes** as in Photoshop and Krita: 235 brushes and 87 patterns included, **17 ready-made styles** (pencil, charcoal, watercolour, oil, spray…), import of Photoshop (.abr), GIMP and Krita brushes; size up to 5000 px, rotation, full settings (spacing, angle, scattering, texture, dual brush…) and **tablet pressure**
 - **Multi-colour gradient** with a **Photoshop-like editor** (colour and opacity stops, ready-made and saved gradients), shown **live** while you drag; on a text, it goes on the letters (the text stays editable)
 - **Patterns**: paint bucket, Fill with a pattern, **pattern stamp**, Pattern overlay style (Photoshop .pat, GIMP, Krita patterns, images)
-- **Paint bucket**, **editable shapes** (rectangle, ellipse, line, arrow, star, polygon, **point by point**, **freehand**)
+- **Paint bucket**, **editable shapes** (rectangle, ellipse, line, arrow, star, polygon, **point by point**, **freehand**); sides, star depth, rounding and points **editable afterwards**
 - **Editable brush layer**: colour, size, opacity, brush shape changed afterwards, all strokes are redrawn
 - **Retouching brushes**: Dodge / Burn, Sponge, Blur, Sharpen, Smudge, History brush
 - **Editable text, as in Photoshop**: font, size, colour, outline, shadow, background, rotation, kerning, case, superscript, ligatures, text in a frame (justified, hyphenation), vertical text, **warp** (arc, flag, wave…), **text on a path**, **per-letter style**, glyphs, text styles
@@ -71,7 +73,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - Filters: Gaussian blur, motion blur, **radial blur**, **lens blur**, **surface blur**, noise reduction, sharpen, vignette, **Liquify**, **lens correction**
 - **Creative effects**: retro (halftone, VHS, film, pixel art), painting (watercolour, oil, pencil, comic book), light (lens flare, sun rays, light leaks), miniature effect, borders and frames; **colours from another image**
 - Image size, **canvas size**, rotate, flip, straighten, **content-aware scale** (change the proportions without squashing the subject); transform a layer (size, rotation, **perspective**, **distort**, **warp**), **lossless** when shrinking then enlarging again (like a smart object); **perspective crop**
-- **Actions**: record a series of adjustments and filters, replay it in one click, also on a whole folder
+- **Actions**: record a series of adjustments and filters, replay it in one click, also on a whole folder; they also record the selection, layers and AI tools
 - **RGB colour** or **greyscale** mode
 - **16 bits per channel** (65,536 shades per colour: gradients and strong adjustments without banding), with **dithering** when going back to 8 bits; **32 bits per channel (HDR)**: colours brighter than white, preview exposure, **HDR toning**; brushes work in the image's depth
 
@@ -93,11 +95,12 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 
 **Comfort**
 - Interface in **French** and **English** (Windows language by default)
+- **Customizable quick access bar**; **zoomable** window previews; **log** to find the cause of a problem (nothing is sent); settings suited to **16 GB PCs**
 - **Interface size** from 75 % to 200 % (small screens, 4K screens), also in the installer; tool icon size
 - Light or dark theme, Windows accent colour; built-in guide with search (F1); **Preferences** (Ctrl+,)
 - **Movable panels** and **workspaces**, **Navigator**, **Info** and **Second image** panels, start screen, **full screen** (F11)
 - **Search a command** (Ctrl+F), customizable **keyboard shortcuts**, **contextual bar**, **quick menu** (right-click), adjust by dragging a name, **before / after comparison**
-- **One-click updates** (on request or at startup): downloaded, checked, installed in the same folder
+- **One-click updates** (on request or at startup): downloaded, checked, installed in the same folder; **signed by the author** and checked before being installed
 - Installer that checks the PC and downloads the AI engine itself (ComfyUI and the models), resuming after an interruption; with a ComfyUI already installed, only what it is missing
 
 ![Pixane Photo: curved text on a landscape, Artificial intelligence panel on the right](docs/screenshots/pixane-2k-en.png)
@@ -196,8 +199,10 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   interface size change at the next start (Pixane Photo offers to restart); the rest right away.
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
-- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*; the AI engine
-  folder and the *Install or complete the AI engine…* button.
+- **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*;
+  **AI engine memory** (automatic, normal or reduced: reduced is meant for PCs with 16 GB of RAM); **Recover the
+  background** (automatic, normal or light version); *Warn when this PC has little RAM*; the AI engine folder and the
+  *Install or complete the AI engine…* button. Memory and version are used the next time the AI engine starts.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
   folder** offered to open and save; **Undo (Ctrl+Z)**: number of steps that can be undone per image (**100** at
   first, from 10 to 1000; the more there are, the more memory Pixane keeps).
@@ -291,6 +296,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   The copies are deleted when the photo is saved or closed, and when Pixane Photo closes normally.
 - **If an error occurs**: when a command fails, Pixane Photo shows it and writes it to
   `%LOCALAPPDATA%\Pixane\erreurs.log` (useful to report the problem).
+- **Log** (**Help > Open the logs folder**, `%LOCALAPPDATA%\Pixane\logs`): one file per program of the Suite and
+  per day. Startup (version, Windows, processor, memory, graphics cards), photos opened and saved, menu actions,
+  warnings and errors. If Pixane Photo **crashes**, or if its window **stops responding** for 10 seconds, it writes
+  there what each of its threads was doing. If you have a problem, attach this file to your message. Kept 14 days;
+  **nothing is sent** anywhere.
 - **File > Export as…** (Ctrl+Alt+Shift+W): a copy **for a normal send** (printer, friend, USB stick): full size,
   full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF, WebP, AVIF or SVG.
   The open photo does not change (it still needs saving if it was modified); Pixane Photo never offers to overwrite the
@@ -624,6 +634,9 @@ only that one**, even if other layers are visible: so choose the photo's layer b
 - **Zoom in to see the details**: **mouse wheel** (zooms under the mouse), **drag** to move around,
   **double-click** to switch between the whole image and actual size (100 %) and back. **Fit** and **100 %** buttons
   at the bottom; keys **+** / **-**, **0** (fit) and **1** (100 %). The zoom level is shown at the bottom left.
+- The **other image previews** can be zoomed too (items to remove in Recover the background, watermark, printing,
+  straighten, canvas, document, collage…): **wheel** to zoom under the mouse, **drag** to move, **double-click** to
+  go back to the whole image. A simple click keeps its effect (ticking an item).
 - The zoom and the spot you are looking at **stay the same** when you switch thumbnails or hold "see the original":
   you compare exactly the same detail (even after an Upscale, where the original is smaller).
 - **Hold to see the original**: while the button is held down, the photo from before is shown.
@@ -653,6 +666,11 @@ Removes what is painted in red and rebuilds the background.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
 - Typical time: about 2 minutes (8 GB graphics card).
+- **Text over a picture** (a selected title, name or sign, for example with Text selection): if **Recover the
+  background** is installed, Pixane Photo first **fills the letters** with the colours around them, then the AI
+  (Qwen-Image-Edit) **repaints these patches** so the dress, the curtain, the scenery… are continued: no letters and
+  no ghost remain. 2 options, about 2 minutes each. On a clean background (plain, gradient), the method below is
+  used, with its "Plain background (no AI)" option.
 - **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
   first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
   letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
@@ -665,7 +683,9 @@ Removes what is painted in red and rebuilds the background.
 ### Fill (Shift+R)
 Redraws the area painted in red.
 - **Without text** (recommended): the AI invents something that fits the rest of the photo. It starts from the
-  background cleaned by LaMa: even next to a title, it does not invent letters again.
+  background cleaned by LaMa: even next to a title, it does not invent letters again. If the area cuts through a
+  title, the pieces of letters inside the area are first filled with the surrounding colours (no fake words); the
+  rest of the title does not change. The same goes for **Erase**.
 - **With text** ("Optional text" field, preferably in English): describes what you want to see instead.
 - 3 options, about 1 minute each.
 
@@ -759,7 +779,9 @@ Two frames appear on the photo:
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
-  edge (it would be stretched). *Start from this one* and *Full resolution* do not apply to it (it is already at
+  edge (it would be stretched); a title near the edge does not prevent it.
+- **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as
+  it was. The AI no longer extends it into fake words in the addition. *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
 - **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
   photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1
@@ -846,12 +868,61 @@ To change a word on a cover while keeping the same style.
    then the new text is placed **in the same place and at the same height**, in its colour, as an **editable Text
    layer**.
 
+### Recover the background (Shift+F, AI menu)
+Removes an object or a person and **brings back what was behind it**: the bench, the wall, the pavement, the
+grass… are continued naturally, with their lines and their light. For large areas (a person, a bin, a car), it is
+more realistic than **Erase**.
+- Paint or select the object (a little wide is better), then **AI > Recover the background**.
+- The AI first looks at what is outlined and **names** it (Qwen3.5), then **Qwen-Image-Edit** rebuilds the
+  surroundings (2 proposals).
+- Pixane Photo then puts the result back **exactly in place** (the AI sometimes shifts the image by a few pixels),
+  removes the **shadow** the object left on the ground, lays the photo's **grain** back and changes **nothing
+  outside** the area.
+- Approximate duration: 1 to 2 minutes per proposal (8 GB graphics card).
+
+**Without a selection: the AI finds, you choose.** If nothing is selected, the AI spots everything that could be
+removed: **text** written on the image (titles, names, signs), **people**, the **main subject** (even without a name:
+a concept car, a sailing boat) and more than 110 kinds of **objects** (vehicles, boats, planes, animals, bins, signs,
+poles, street lights, cables, cranes, umbrellas, suitcases, flags, logos, furniture…). A window shows them on the
+image and in a list; what is **ticked** (in red) will be removed. At first, only the **text**, **people**,
+**vehicles**, **animals** and **building-site** items are ticked; the other objects found (poles, street lights,
+furniture, suitcases…) are offered **unticked**: the search sometimes sees things that are not there, and a street
+light is often part of the scenery:
+- **Keep only the background** ticks everything, main person included: for an album cover, a poster or a studio
+  photo where you only want the backdrop;
+- **I'll choose** unticks everything: then click in the image (or in the list) on what should be removed, for
+  example the tourist or the car in a landscape. Another click unticks;
+- **Remove what is ticked**: the AI rebuilds the background behind it; what is not ticked is **protected** and does
+  not move. An object held by a removed person (guitar, bag, umbrella) goes with them. If the AI kept (or redrew) a
+  ticked person or object, Pixane Photo notices and makes another attempt by itself (a little longer);
+- **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
+  the background again.
+- **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,
+  vehicles, animals, street objects, furniture…), plus the text and the main subject. Allow **2 to 3 minutes** before
+  the choice window opens (the waiting window says so), then 1 to 2 minutes per proposal. That is the price for
+  missing nothing; with a selection, this step is skipped.
+- **What a person holds** (guitar, bag, phone, bottle…) and touches is removed with them, so it is not left floating
+  on its own. Furniture, the rug and the television stay.
+- **Item by item**: items far from each other are each redone in their own, more detailed piece of the picture, then
+  put back in place. The recovered background is sharper, especially on a small picture or when there is a lot to
+  remove; the computation takes a little longer (one pass per group of items).
+- When the text **is** the design (decorated letters on a white background, a logo), select the text and use
+  **Erase** instead. Small, isolated and widely spaced letters may not be found.
+- Text detection (PP-OCRv4, 4.7 MB, Apache-2.0 licence) is downloaded automatically the first time (it is shared
+  with Pixane Video).
+
+- Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
+  the background" box); 32 GB of RAM recommended. With 16 GB, choose the **light version** (box under "Recover the
+  background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
+  in the AI engine).
+
 ### Remove people (AI menu)
 The AI (**SAM 3.1**) finds **each person** in the photo. A window shows them: **ticked** people (in red) will be
 erased; **click a person** in the image (or their box) to tick or untick them. At first everyone is ticked except
 the **main subject** (the person clearly larger than the others).
 - **Erase the ticked people**: they are selected (with a small margin for shadows and hair), then **Erase**
-  rebuilds the background behind them (the usual result window).
+  rebuilds the background behind them (the usual result window); **Recover the background** is used instead when
+  it is installed. The people **kept** are not touched at all, even right next to an erased person.
 - **Only select**: to complete the selection, for example a person the AI missed (**Object selection** tool,
   Shift + click), before running **AI > Erase**.
 
@@ -860,7 +931,8 @@ The AI (**SAM 3.1**) finds the face, neck, eyes, eyebrows, lips and teeth (a few
 window opens, with a **live preview** on the photo:
 - **Smooth skin**: softens spots, redness and fine lines; outlines (nose, eyes), eyelashes and strands of hair stay
   sharp.
-- **Keep skin texture**: puts the fine grain back, to avoid a "plastic" look.
+- **Keep skin texture**: puts the grain and pores back, to avoid a "plastic" look (80 % at the start: the skin
+  stays natural).
 - **Brighten eyes**: more sparkle and sharpness in the eyes.
 - **Whiten teeth**: less yellow, a little brighter.
 Applies to the chosen layer (inside the selection if there is one); every face found is retouched.
@@ -869,10 +941,12 @@ Applies to the chosen layer (inside the selection if there is one); every face f
 These three actions work on the visible image; if there is a **selection**, only its inside changes. Like the other
 AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
 - **Reduce noise (AI)**: removes grain (night or phone photos) and JPEG compression artefacts while keeping detail.
-  **SCUNet** model (Apache-2.0, 72 MB). A few seconds.
-- **Sharpen (AI)**: makes a slight blur sharper (edges, text, details): the photo is enlarged ×4 by RealESRGAN
-  then brought back to its size. It also smooths grain: on a very textured photo, the *Sharpen* filter (Filters
-  menu) may be better. 15 to 20 seconds.
+  **SCUNet** model (Apache-2.0, 72 MB). A few seconds. Two proposals: **Natural** (offered first: a little of the
+  original grain is kept, so skin does not look waxy) and **Noise reduced** (all the noise removed).
+- **Sharpen (AI)**: makes a slight blur sharper (edges, text, details): the photo is enlarged ×4 by RealESRGAN,
+  which cleans it, then brought back to its size; Pixane Photo then gently enhances the edges (no halo, and the
+  noise does not come back). On a very textured photo, the *Sharpen* filter (Filters menu) may be better. 15 to
+  20 seconds.
 - **Restore an old photo…**: the AI **redraws** the whole photo, removing scratches, stains, dust, creases and
   grain, and making contrast and faces sharper. The photo keeps **exactly its size and proportions**.
   - **Restore** keeps the **original colours**: a black & white or sepia photo stays so, a colour photo keeps its
@@ -896,17 +970,20 @@ AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
   tree, the AI may leave a small shifted remnant: choose the best proposal, or retouch it (stamp, Erase). The sky
   stays selected: to match it, a colour adjustment on the rest of the photo (Select > Invert) often helps.
 - **AI > Colorize**: adds natural colours to a black & white photo (without restoring it); with a selection, only
-  inside it. Flux Kontext, two proposals, about 2 minutes each.
+  inside it. Flux Kontext, two proposals, about 2 minutes each. The AI only provides the **colour**: the light and
+  the details stay those of the photo (no face or detail changed), and the colour is applied to the whole image.
+- **Select the sky**, **Replace the sky**: a title placed on the sky (cover) is not part of it: it stays sharp and whole, and the inside of its letters (O, A…) gets the new sky.
 - **AI > Change the lighting…**: golden late-day light, soft studio light, strong light from the left or the right,
   backlight, night lit by street lamps, coloured neon lights, overcast; an example thumbnail for each (double-click:
   choose and start). With a selection, only inside it. Flux Kontext redraws the photo with that
-  lighting, keeping the people and objects. Compare carefully: the AI may change small details.
+  lighting, keeping the people and objects. Compare carefully: the AI may change small details. A proposal where
+  the AI recomposed the image (reframed, title lost) is discarded automatically, for Colorize too.
 - **Filters > Depth blur (AI)…**: like a camera's background blur. The AI computes the distance of each point (a few
   seconds); a window shows that map (light = near, dark = far): **click what must stay sharp** (at first: the
   nearest thing). **Blur** sets the strength, **Sharp zone** the depth kept sharp around the point. **Keep the
   whole subject sharp** (ticked at first): subject detection fixes what the map wrongly puts far away, for example a
   grey jacket in front of a grey wall. **Do not blur what is nearer than the sharp point**: only useful when you
-  click something far away (otherwise nothing is in front, the box changes nothing). **If the AI gets it wrong**: choose *Brush: keep sharp* or *Brush: make blurred* and paint on the map
+  click something far away (otherwise nothing is in front, the box changes nothing). **Titles placed on the photo** (cover) stay sharp. **If the AI gets it wrong**: choose *Brush: keep sharp* or *Brush: make blurred* and paint on the map
   (green = sharp, red = blurred; *Brush size*; *Clear the brush strokes*). Live preview on the photo; applies to the chosen layer (inside the
   selection if there is one). **Depth Anything 3 Small** model (137 MB, Apache-2.0), optional: *Depth blur* box when
   installing Pixane Photo, or in **AI > Install the AI engine…**.
@@ -992,7 +1069,7 @@ group an opacity, a blend mode and a mask that apply to everything inside.
   (image, shape…) has a frame showing where it is, with any tool, even when it is not chosen: grey for the other
   layers, in colour for the chosen layer.
 - **Layer > Rasterize** (also on right-click): *Text*, *Shape, brush, fill*, *Layer style* (the effects become
-  pixels), *Smart object* (its best version is forgotten) or *Entire layer* (all at once). The layer becomes an
+  pixels), *Smart object* (its best version and its editable filters are forgotten) or *Entire layer* (all at once). The layer becomes an
   ordinary image; Undo goes back.
 - The arrow left of the group **collapses** or **expands** it. Layers inside a group are indented.
 - Move up / down takes a layer into an open group, or out of it.
@@ -1002,6 +1079,11 @@ A 2nd row of buttons under the top bar, always there whatever the tool: Transfor
 left / right, flip the whole image, Group / Ungroup, flip layer, Align (6) and Distribute (2). Each button's tooltip
 says what it does. **View > Quick access bar** hides or shows it (hidden: Align and Distribute come back in the Move
 tool bar).
+
+**To your liking**: **View > Customize the quick access bar…** (or right-click the bar): on the left all the menu
+commands, on the right those of the bar in order. **Add →** (or double-click) puts the chosen command in it,
+**← Remove** takes it away, **Move up / Move down** changes its place, **Add a separator** separates groups,
+**Default** brings back the original bar. The choice is kept, even when changing language.
 
 ### Align, distribute, flip layers
 In the **Layer** menu and in the **quick access bar**. Pixane Photo uses
@@ -1182,6 +1264,24 @@ afterwards take the style of the one before them.
 - **Find and replace** (**Ctrl+H**, Edit menu): in all the texts of the image. *Next* chooses the text and selects
   the word in the panel; *Replace*, *Replace all* (a single Undo step); *Match case*, *Whole word*. Letters with
   their own style keep it. Locked texts are not changed.
+
+### Smart object: editable filters and adjustments
+To be able to change a filter or an adjustment **later** without damaging the photo:
+1. Choose the layer, then **Layer > Smart object > Convert to smart object** (nothing changes on screen; in Layers,
+   the layer is marked "smart object").
+2. Use **Image > Adjustments** and **Filters** as usual, without a selection: each one is added to the layer's list
+   instead of changing its pixels.
+3. **Layer > Smart object > Editable filters…** shows the list, in the order they apply:
+   - **untick** to hide a filter (the photo is recalculated at once);
+   - **double-click** or **Edit…** reopens its settings with their values, with a live preview of the whole object;
+   - **Move up / Move down** changes the order; **Delete** removes it.
+   Each change is one Undo step.
+
+Moved, resized, rotated, flipped or the image enlarged: the **original pixels** follow (without loss, even when
+reduced then enlarged again), then the filters are recalculated. With a **selection**, Pixane Photo asks: *Yes* = on
+the whole layer (editable), *No* = in the selection only (the layer becomes an image). A brush stroke, the eraser or
+the AI also turn it into an ordinary image (a message says so; Ctrl+Z to go back); **Layer > Smart object > Convert
+to image** too. The smart object is kept in the **.piximg** file.
 
 ### A photo inside the letters (clipping mask)
 As in Photoshop: put the photo (or a texture, a gradient…) **on a layer just above the text**, then **Ctrl+Alt+G**
@@ -1446,7 +1546,8 @@ end, without blur. With a selection, only the selected area changes. The whole L
 
 ### Shapes (U)
 Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **polygon**, **line** or **arrow**
-(**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon. Top bar:
+(**Shift**: square, circle, straight line). **Sides**: number of points of the star or sides of the polygon; **Depth**: depth of the star's points (small = thin
+points); **Roundness**: corner radius of the rounded rectangle (0% = sharp corners). Top bar:
 **Fill** and **Outline** (boxes, each with its colour: click the colour to change it) and the outline **thickness**.
 
 - **Point by point**: one click per point; click the first point (or press **Enter**) to close; **Esc** cancels.
@@ -1455,7 +1556,18 @@ Drag to draw a **rectangle**, **rounded rectangle**, **ellipse**, **star**, **po
 Each shape goes on a **shape layer** ("editable shape" in Layers), as in Photoshop: choose that layer with the Shapes
 tool or the Pen, and the top bar shows its settings; changing them redraws the shape (one Undo step). Moved, resized,
 rotated (Ctrl+T), or the image enlarged: the shape is redrawn sharp and stays editable; it is kept in the .piximg
-file. The eraser, a filter or the AI turn it into an ordinary image (a message says so; Ctrl+Z to go back); Layer >
+file.
+
+**Editing a finished shape** (Shapes tool or Pen, with its layer selected):
+- **Sides, Depth, Roundness**: change them in the top bar, the shape is redrawn in the same place (even after being
+  moved or rotated). This works for shapes drawn by dragging, as long as their points have not been moved by hand
+  (they then become free shapes).
+- **Drag a point** to move it, or a **handle** to change the curve.
+- **Click the outline**: **one more point** there (the shape does not move), which you can drag right away.
+- **Ctrl+click a point**, or **Delete** after touching it: the point is **removed** (at least 3 must remain, or 2 for
+  a line).
+- **Alt+click a point**: a **corner** becomes a smooth **curve**, and the other way round.
+Each change is one Undo step. The eraser, a filter or the AI turn it into an ordinary image (a message says so; Ctrl+Z to go back); Layer >
 right-click > **Convert to image** too.
 
 ### Pen (A)
@@ -1468,7 +1580,8 @@ To draw free shapes, with straight lines and curves, point by point (like Photos
 (the closed path becomes the selection; Shift when finishing: added, Alt: removed).
 
 With a shape layer chosen, the Pen shows its points: drag a **point** to move it, or a **handle** to change the curve
-(the other handle follows; **Alt**: the handle moves alone and makes a corner).
+(the other handle follows; **Alt**: the handle moves alone and makes a corner). Clicking the outline, Ctrl+click,
+Delete and Alt+click on a point: as with the Shapes tool (see above).
 
 A **text** retouched with the brush or the stamp becomes an image (a message reminds you; Ctrl+Z to go back).
 Groups and adjustment layers have no pixels: a message asks you to choose an image layer or a mask.
@@ -1500,15 +1613,18 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
   double-click goes back to it (Ctrl+Z undoes that). They last while the image is open.
 - **AI > Face retouch (AI)…**: check *Natural smile*, *Eyes wide open*, *Looking at the camera*, *Smoother skin*,
   *No dark circles*, *Younger*, *Older*, *Whiter teeth*. **AI > Make-up (AI)…**: *Natural make-up*, *Lipstick*,
-  *Eyeshadow* (with a colour), *Eyeliner and mascara*, *Blush*, *Evening make-up*. The person, the pose and the
-  background stay the same; with a selection, only that area changes. Same engine as *Edit with an instruction*
+  *Eyeshadow* (with a colour), *Eyeliner and mascara*, *Blush*, *Evening make-up*. The person, the pose, the
+  background and the **skin tone** stay the same (only the make-up colours are added; a black and white photo stays
+  black and white); with a selection, only that area changes. Same engine as *Edit with an instruction*
   (Flux Kontext, about 1 minute per option).
 
 ### Faces, background, clothes, framing, document, puppet
 - **AI > Restore blurry faces (AI)…**: the AI finds each face, straightens it and makes it sharp again with
   **GFPGAN** (old photo, blurry or too small photo), then puts it back with blended edges. *Strength* slider: 100% =
-  the redone face, less = blended with the photo (more natural; GFPGAN may slightly change the eye colour). GFPGAN
-  v1.4 model (349 MB, Apache-2.0), *Restore blurry faces* box when installing the AI engine.
+  the redone face, less = blended with the photo (more natural; GFPGAN may slightly change the eye colour). Only
+  faces **seen from the front** (both eyes visible) are redone: a profile is left as it is (GFPGAN invented a beard
+  and eyes there). A face the AI cannot redo faithfully (too small, too blurry, or a blurred patch taken for a face)
+  is also left as it is: it would have invented eyes and a mouth there. GFPGAN v1.4 model (349 MB, Apache-2.0), *Restore blurry faces* box when installing the AI engine.
 - **AI > Face liquify (AI)…**: *Bigger eyes*, *Slimmer face*, *Slimmer nose*, *Smile*, *Wider mouth* sliders (left of
   the middle: the opposite), with a live preview, for all faces in the photo.
 - **AI > Change clothes (AI)…**: T-shirt, shirt, suit and tie, leather jacket, sweater, evening dress, sportswear or
@@ -1518,6 +1634,8 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
   black studio, beach, city at night, forest, blurred office, sunset, mountains, concert stage, neon, bricks) or
   your description; several options as with *Fill*. Or *Another photo*: it becomes the background, and the subject
   goes into its own layer with a mask (*Layer > Harmonize with the background* matches its colours).
+  A title placed on the photo (cover) goes away with the old background: it is not taken for the subject (no more
+  fake words).
 - **Image > Suggested crop (AI)…**: the AI finds the subject and suggests framings (rule of thirds, centred subject,
   square, portrait 4:5, landscape 16:9) as thumbnails; double-click to crop, Ctrl+Z to go back.
 - **Image > Clean a photographed document…**: a sheet, a receipt, a page photographed at an angle is found,
@@ -1605,6 +1723,11 @@ As in Photoshop: **record** a series of operations, then **replay** it in one cl
 - **● Record**: give a name, then do your work: **adjustments** (Image > Adjustments), **filters**, **image size**
   (kept as a percentage when the proportions do not change: it works on photos of any size), **rotations** and
   **flips** are added to the action. **■ Stop** ends it.
+- Also recorded: the **selection** (*Select all*, *Deselect*, *Inverse*), **layers** (*New*, *Duplicate*, *Merge
+  down*, *Flatten*) and **AI tools**: *Select subject*, *Remove background*, *Upscale* of the whole image and
+  *Reduce noise*. Example: Select subject, then a blur after Inverse selection = a blurred background on every photo.
+  AI tools take the first proposal and need the AI engine ready (a window shows the progress, Cancel stops it without
+  changing anything). **Brush strokes** are not recorded: they depend on each photo.
 - **▶ Play** (or double-click): the action replays on the open photo, with no window, with the same settings;
   **a single step** in Undo.
 - **…**: *Rename*, *Delete the action or step*, *Export* / *Import* actions (.json, to keep or share them).
@@ -1756,6 +1879,7 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 | Shift / Alt (when starting a rectangle or a lasso) | Add / Remove |
 | Alt (held, selection brush) | Remove for one stroke |
 | Shift+E, Shift+R, Shift+A, Shift+U | Erase, Fill, Expand, Upscale |
+| Shift+F | Recover the background |
 | Ctrl+Z, Ctrl+Y | Undo, Redo |
 | Ctrl+A, Ctrl+D, Ctrl+Shift+I | Select all, Deselect, Invert |
 | Ctrl+X, Ctrl+C, Ctrl+V, Del | Cut, Copy, Paste (new layer), Delete selection |

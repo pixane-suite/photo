@@ -33,6 +33,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Ciel** : sélectionner, remplacer (6 ciels, bord affiné entre les branches) ; **Coloriser** ; **Changer la lumière** (8 lumières) ; choix sur des vignettes d'exemple
 - **Flou selon la profondeur** : un clic sur ce qui reste net, pinceaux pour corriger l'IA
 - **Supprimer les personnes** (l'IA les trouve, vous cochez celles à effacer), **Retouche portrait** (peau lissée en gardant le grain, yeux, dents)
+- **Récupérer le fond** (Qwen-Image-Edit, module facultatif) : enlève un objet ou une personne et retrouve ce qu'il cachait, ombre au sol comprise ; **sans sélection** : l'IA repère le texte, les personnes et les objets, vous cochez ce qu'il faut enlever
 - **Visages** : **restaurer les visages flous** (GFPGAN), **fluidité des visages** (yeux, visage, nez, sourire), **retouche du visage** (sourire, regard, âge…) et **maquillage**
 - **Changer les vêtements**, **nouveau fond** (12 décors ou votre description, ou une autre photo), **recadrage conseillé** (règle des tiers, carré, 4:5, 16:9)
 - Durée de chaque calcul **mesurée sur votre PC** et affichée
@@ -50,6 +51,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **17 modes de fusion**, **masques de calque**, **masque d'écrêtage** (une photo dans les lettres d'un texte), **groupes**, **calques de réglage** et **calques de remplissage** (couleur, dégradé, motif) modifiables à tout moment
 - **Harmoniser avec l'arrière-plan** : un objet collé prend la lumière de la photo
 - **Styles de calque** non destructifs : ombre portée (dont ombre réaliste), ombre au sol en perspective, ombre interne, lueurs, contours multiples, biseau, incrustations couleur, dégradé (plusieurs couleurs) et motif ; 24 styles tout prêts (dont **texte 3D**), styles enregistrés
+- **Objet dynamique** : réglages et filtres modifiables après coup sur un calque, pixels d'origine gardés quand on le déplace, l'agrandit ou le tourne
 
 **Outils**
 - Recadrer, pinceau de couleur, **crayon**, **pinceau mélangeur**, peinture en **symétrie**, tampon, **pinceau correcteur**, **outil Pièce**, **yeux rouges**, gomme de calque, déplacer (aussi aux flèches du clavier)
@@ -57,7 +59,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Pinceaux à forme** comme dans Photoshop et Krita : 235 pinceaux et 87 motifs livrés, **17 styles prêts** (crayon, fusain, aquarelle, huile, bombe…), import des pinceaux Photoshop (.abr), GIMP et Krita ; taille jusqu'à 5000 px, rotation, réglages complets (espacement, angle, dispersion, texture, double pinceau…) et **pression de la tablette**
 - **Dégradé à plusieurs couleurs** avec un **éditeur comme Photoshop** (points de couleur et d'opacité, dégradés tout prêts et enregistrés), vu **en direct** pendant qu'on le tire ; sur un texte, il se pose sur les lettres (le texte reste modifiable)
 - **Motifs** : pot de peinture, Remplir avec un motif, **tampon de motif**, style Incrustation de motif (motifs Photoshop .pat, GIMP, Krita, images)
-- **Pot de peinture**, **formes modifiables** (rectangle, ellipse, ligne, flèche, étoile, polygone, **par points**, **main levée**)
+- **Pot de peinture**, **formes modifiables** (rectangle, ellipse, ligne, flèche, étoile, polygone, **par points**, **main levée**) ; côtés, creux de l'étoile, arrondi et points **modifiables après coup**
 - **Calque de pinceau modifiable** : couleur, taille, opacité, forme du pinceau changées après coup, tous les traits sont redessinés
 - **Pinceaux de retouche** : Densité − / +, Éponge, Goutte d'eau, Netteté, Doigt, Pinceau d'historique
 - **Texte modifiable, comme dans Photoshop** : police, taille, couleur, contour, ombre, fond, rotation, crénage, casse, exposant, ligatures, texte en cadre (justifié, césure), texte vertical, **déformation** (arc, drapeau, vague…), **texte sur un tracé**, **style par lettre**, glyphes, styles de texte
@@ -71,7 +73,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Filtres : flou gaussien, flou de mouvement, **flou radial**, **flou de l'objectif**, **flou de surface**, réduction du bruit, netteté, vignette, **Fluidité**, **correction de l'objectif**
 - **Effets créatifs** : rétro (demi-teinte, VHS, pellicule, pixel art), peinture (aquarelle, huile, crayon, bande dessinée), lumière (reflet d'objectif, rayons, fuites de lumière), effet miniature, bordures et cadres ; **couleurs d'une autre image**
 - Taille de l'image, **taille de la zone de travail**, pivoter, retourner, redresser, **mise à l'échelle d'après le contenu** (changer les proportions sans écraser le sujet) ; transformer un calque (taille, rotation, **perspective**, **distordre**, **déformation**), **sans perte** en réduisant puis réagrandissant (comme un objet dynamique) ; **recadrage en perspective**
-- **Actions** : enregistrer une suite de réglages et de filtres, la rejouer d'un clic, aussi sur tout un dossier
+- **Actions** : enregistrer une suite de réglages et de filtres, la rejouer d'un clic, aussi sur tout un dossier ; elles enregistrent aussi la sélection, les calques et des outils IA
 - Mode **couleurs RVB** ou **niveaux de gris**
 - **16 bits par couche** (65 536 nuances par couleur : dégradés et réglages forts sans cassures), avec **tramage** au retour en 8 bits ; **32 bits par couche (HDR)** : couleurs plus claires que le blanc, exposition de l'aperçu, **Virage HDR** ; les pinceaux travaillent dans la profondeur de l'image
 
@@ -93,11 +95,12 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 **Confort**
 - Interface en **français** et en **anglais** (langue de Windows par défaut)
+- **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de bord** pour trouver la cause d'un problème (rien n'est envoyé) ; réglages adaptés aux **PC de 16 Go**
 - **Taille de l'interface** réglable de 75 % à 200 % (petits écrans, écrans 4K), aussi dans l'installateur ; taille des icônes des outils
 - Thème clair ou sombre, couleur d'accent de Windows ; guide intégré avec recherche (F1) ; **Préférences** (Ctrl+,)
 - **Panneaux déplaçables** et **espaces de travail**, panneaux **Navigateur**, **Info** et **Deuxième image**, écran d'accueil, **plein écran** (F11)
 - **Rechercher une commande** (Ctrl+F), **raccourcis clavier** personnalisables, **barre contextuelle**, **menu rapide** (clic droit), réglage en glissant sur un nom, **comparer avant / après**
-- **Mises à jour en un clic** (sur demande ou au démarrage) : téléchargées, vérifiées, installées dans le même dossier
+- **Mises à jour en un clic** (sur demande ou au démarrage) : téléchargées, vérifiées, installées dans le même dossier ; **signées par l'auteur** et vérifiées avant d'être installées
 - Installateur qui vérifie le PC et télécharge lui-même le moteur IA (ComfyUI et les modèles), avec reprise après coupure ; avec un ComfyUI déjà installé, seulement ce qui lui manque
 
 ![Pixane Photo : texte en arc sur un paysage, panneau Intelligence artificielle à droite](docs/screenshots/pixane-2k-fr.png)
@@ -199,7 +202,10 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
-  définition*, *Astuces pendant les calculs* ; le dossier du moteur IA et le bouton *Installer ou compléter le moteur IA…*.
+  définition*, *Astuces pendant les calculs* ; **Mémoire du moteur IA** (automatique, normale ou réduite : la réduite
+  est faite pour les PC avec 16 Go de mémoire vive) ; **Récupérer le fond** (version automatique, normale ou légère) ;
+  *Prévenir quand ce PC a peu de mémoire vive* ; le dossier du moteur IA et le bouton *Installer ou compléter le
+  moteur IA…*. La mémoire et la version servent au prochain démarrage du moteur IA.
 - **Enregistrement** : fréquence de la **copie de récupération** (toutes les 1, 3, 5 ou 10 minutes, ou jamais) et
   **dossier des images** proposé pour ouvrir et enregistrer ; **Annuler (Ctrl+Z)** : nombre d'étapes que l'on peut
   annuler par image (**100** au départ, de 10 à 1000 ; plus il y en a, plus Pixane garde de mémoire).
@@ -296,6 +302,11 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   fermée, et quand Pixane Photo se ferme normalement.
 - **En cas d'erreur** : si une commande échoue, Pixane Photo l'affiche et la note dans
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
+- **Journal de bord** (**Aide > Ouvrir le dossier des journaux**, `%LOCALAPPDATA%\Pixane\logs`) : un fichier par
+  logiciel de la Suite et par jour. Démarrage (version, Windows, processeur, mémoire, cartes graphiques), photos
+  ouvertes et enregistrées, actions des menus, avertissements et erreurs. Si Pixane Photo **plante**, ou si sa
+  fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de calcul. En cas de
+  problème, c'est ce fichier qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
 - **Fichier > Exporter sous…** (Ctrl+Alt+Maj+W) : une copie **pour un envoi normal** (imprimeur, ami, clé USB) :
   pleine taille, pleine qualité, résolution, profil de couleur et informations de l'appareil photo gardés. JPEG, PNG
   (avec la transparence), TIFF, WebP, AVIF ou SVG. La photo ouverte ne change pas (elle reste à enregistrer si elle a été
@@ -642,6 +653,9 @@ avant de lancer.
 - **Zoomer pour voir les détails** : **molette** (le zoom se fait sous la souris), **glisser** pour se déplacer,
   **double-clic** pour passer de l'image entière à la taille réelle (100 %) et revenir. Boutons **Ajuster** et
   **100 %** en bas ; touches **+** / **-**, **0** (ajuster) et **1** (100 %). Le zoom est affiché en bas à gauche.
+- Les **autres aperçus d'image** se zooment aussi (choix des éléments de Récupérer le fond, filigrane, impression,
+  redresser, zone de travail, document, collage…) : **molette** pour zoomer sous la souris, **glisser** pour se
+  déplacer, **double-clic** pour revenir à l'image entière. Un simple clic garde son effet (cocher un élément).
 - Le zoom et l'endroit regardé **restent les mêmes** quand on passe d'une vignette à l'autre ou qu'on maintient
   « voir l'original » : on compare exactement le même détail (même après un Upscale, où l'original est plus petit).
 - **Maintenir pour voir l'original** : tant que le bouton est enfoncé, la photo d'avant s'affiche.
@@ -670,6 +684,11 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
 - Durée indicative : environ 2 minutes (carte graphique 8 Go).
+- **Texte posé sur une image** (titre, nom, panneau sélectionné, par exemple avec la Sélection de texte) : si
+  **Récupérer le fond** est installé, Pixane Photo **bouche d'abord les lettres** avec les couleurs qui les entourent,
+  puis l'IA (Qwen-Image-Edit) **repeint ces taches** pour que la robe, le rideau, le décor… soient continués : il ne
+  reste ni lettres ni fantôme. 2 propositions, environ 2 minutes chacune. Sur un fond propre (uni, dégradé), c'est
+  la méthode ci-dessous qui sert, avec sa proposition « Fond uni (sans IA) ».
 - **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
   premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
   trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
@@ -681,7 +700,9 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
 - **Sans texte** (recommandé) : l'IA invente ce qui va bien avec le reste de la photo. Elle part du fond nettoyé
-  par LaMa : même près d'un titre, elle ne réinvente pas de lettres.
+  par LaMa : même près d'un titre, elle ne réinvente pas de lettres. Si la zone coupe un titre, les morceaux de
+  lettres pris dans la zone sont d'abord bouchés avec les couleurs voisines (pas de faux mots) ; le reste du titre
+  ne change pas. Pareil pour **Effacer**.
 - **Avec un texte** (champ « Texte facultatif », en anglais de préférence) : décrit ce qu'on veut voir à la place.
 - 3 propositions, environ 1 minute chacune.
 
@@ -779,7 +800,9 @@ Deux cadres apparaissent sur la photo :
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
-  si un objet touche le bord (il serait étiré). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
+  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
+- **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
+  L'IA ne le prolonge plus en faux mots dans l'ajout. *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
   photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image
@@ -870,12 +893,62 @@ Pour changer un mot d'une pochette en gardant le même style.
    des propositions), puis le nouveau texte est posé **à la même place et à la même hauteur**, dans sa couleur, en
    **calque Texte modifiable**.
 
+### Récupérer le fond (Maj+F, menu IA)
+Enlève un objet ou une personne et **retrouve ce qu'il cachait** : le banc, le mur, le trottoir, l'herbe… sont
+continués naturellement, avec leurs lignes et leur lumière. Pour les grandes zones (une personne, une poubelle, une
+voiture), c'est plus réaliste qu'**Effacer**.
+- Peignez ou sélectionnez l'objet (un peu large, c'est mieux), puis **IA > Récupérer le fond**.
+- L'IA regarde d'abord ce qui est entouré et le **nomme** (Qwen3.5), puis **Qwen-Image-Edit** refait le décor
+  autour (2 propositions).
+- Pixane Photo remet ensuite le résultat **exactement en place** (l'IA décale parfois l'image de quelques pixels),
+  enlève **l'ombre** que l'objet laissait au sol, repose le **grain** de la photo et ne change **rien en dehors** de
+  la zone.
+- Durée indicative : 1 à 2 minutes par proposition (carte graphique 8 Go).
+
+**Sans sélection : l'IA trouve, vous choisissez.** Si rien n'est sélectionné, l'IA repère tout ce qui pourrait
+être enlevé : le **texte** écrit sur l'image (titres, noms, panneaux), les **personnes**, le **sujet principal** (même s'il n'a
+pas de nom : une voiture de salon, un voilier) et plus de 110 sortes d'**objets** (véhicules, bateaux, avions,
+animaux, poubelles, panneaux, poteaux, lampadaires, câbles, grues, parapluies, valises, drapeaux, logos, meubles…).
+Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (en rouge) sera enlevé. Au départ, seuls
+le **texte**, les **personnes**, les **véhicules**, les **animaux** et le **chantier** sont cochés ; les autres objets
+trouvés (poteaux, lampadaires, meubles, valises…) sont proposés **sans être cochés** : la recherche en voit parfois
+qui n'existent pas, et un lampadaire fait souvent partie du décor :
+- **Garder seulement le fond** coche tout, personne principale comprise : pour une pochette, une affiche ou une
+  photo de studio dont on ne veut que le décor ;
+- **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par
+  exemple le touriste ou la voiture d'un paysage. Un nouveau clic décoche ;
+- **Enlever ce qui est coché** : l'IA reconstruit le fond derrière ; ce qui n'est pas coché est **protégé** et ne
+  bouge pas. Un objet tenu par une personne enlevée (guitare, sac, parapluie) part avec elle. Si l'IA a gardé (ou
+  redessiné) une personne ou un objet coché, Pixane Photo le voit et refait un essai tout seul (un peu plus long) ;
+- **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
+  puis relancez Récupérer le fond.
+- **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :
+  personnes, véhicules, animaux, objets de la rue, meubles…), plus le texte et le sujet principal. Comptez **2 à 3
+  minutes** avant que la fenêtre de choix s'ouvre (la fenêtre d'attente le rappelle), puis 1 à 2 minutes par
+  proposition. C'est le prix pour ne rien oublier ; avec une sélection, ce repérage est sauté.
+- **Ce qu'une personne tient** (guitare, sac, téléphone, bouteille…) et qui la touche est enlevé avec elle, pour ne
+  pas rester à flotter seul. Les meubles, le tapis, la télévision restent.
+- **Élément par élément** : les éléments éloignés les uns des autres sont refaits chacun dans leur propre morceau
+  d'image, plus détaillé, puis remis à leur place. Le fond refait est donc plus net, surtout sur une petite image ou
+  quand il y a beaucoup de choses à enlever ; le calcul est un peu plus long (une passe par groupe d'éléments).
+- Quand le texte **est** le dessin (lettres décorées sur fond blanc, logo), sélectionnez plutôt le texte et
+  utilisez **Effacer**. De petites lettres isolées et très espacées peuvent ne pas être trouvées.
+- Le repérage du texte (PP-OCRv4, 4,7 Mo, licence Apache-2.0) est téléchargé automatiquement à la première
+  utilisation (il est partagé avec Pixane Video).
+
+- Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Avec 16 Go, choisissez la **version légère** (case sous
+  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  dans le moteur IA).
+
 ### Supprimer les personnes (menu IA)
 L'IA (**SAM 3.1**) trouve **chaque personne** de la photo. Une fenêtre les montre : les personnes **cochées** (en
 rouge) seront effacées ; **cliquez sur une personne** dans l'image (ou sur sa case) pour la cocher ou la décocher.
 Au départ, tout est coché sauf le **sujet principal** (la personne nettement plus grande que les autres).
 - **Effacer les personnes cochées** : elles sont sélectionnées (avec une petite marge pour les ombres et les
-  cheveux), puis **Effacer** reconstruit le fond derrière elles (fenêtre de choix du résultat habituelle).
+  cheveux), puis **Récupérer le fond** (ou **Effacer** s'il n'est pas installé) reconstruit le fond derrière elles
+  (fenêtre de choix du résultat habituelle). Les personnes **gardées** ne sont pas touchées du tout, même collées
+  à une personne effacée.
 - **Seulement sélectionner** : pour compléter la sélection, par exemple une personne oubliée par l'IA (outil
   **Sélection d'objet**, Maj + clic), avant de lancer **IA > Effacer**.
 
@@ -884,7 +957,8 @@ L'IA (**SAM 3.1**) trouve le visage, le cou, les yeux, les sourcils, les lèvres
 puis une fenêtre de réglage s'ouvre, avec **aperçu en direct** sur la photo :
 - **Lisser la peau** : atténue boutons, rougeurs et petites rides ; les contours (nez, yeux), les cils et les mèches
   de cheveux restent nets.
-- **Garder le grain de la peau** : remet le grain fin, pour éviter l'effet « plastique ».
+- **Garder le grain de la peau** : remet le grain et les pores, pour éviter l'effet « plastique » (80 % au départ :
+  la peau reste naturelle).
 - **Éclaircir les yeux** : plus d'éclat et de netteté dans les yeux.
 - **Blanchir les dents** : moins jaunes, un peu plus claires.
 S'applique au calque choisi (dans la sélection s'il y en a une) ; tous les visages trouvés sont retouchés.
@@ -893,10 +967,13 @@ S'applique au calque choisi (dans la sélection s'il y en a une) ; tous les visa
 Ces trois actions travaillent sur l'image visible ; s'il y a une **sélection**, le résultat ne change que
 l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi (Ctrl+Z annule).
 - **Réduire le bruit (IA)** : enlève le grain (photo de nuit, téléphone) et les défauts de compression JPEG en
-  gardant les détails. Modèle **SCUNet** (Apache-2.0, 72 Mo). Quelques secondes.
+  gardant les détails. Modèle **SCUNet** (Apache-2.0, 72 Mo). Quelques secondes. Deux propositions : **Naturel**
+  (proposée d'abord : un peu du grain d'origine est gardé, la peau ne devient pas lisse comme de la cire) et
+  **Bruit réduit** (tout le bruit enlevé).
 - **Netteté (IA)** : rend un flou léger plus net (contours, textes, détails) : la photo est agrandie ×4 par
-  RealESRGAN puis ramenée à sa taille. Elle lisse aussi le grain : sur une photo très texturée, le filtre
-  *Netteté* (menu Filtres) peut être préférable. 15 à 20 secondes.
+  RealESRGAN, qui la nettoie, puis ramenée à sa taille ; Pixane Photo accentue ensuite doucement les contours
+  (sans halo et sans faire ressortir le bruit). Sur une photo très texturée, le filtre *Netteté* (menu Filtres)
+  peut être préférable. 15 à 20 secondes.
 - **Restaurer une vieille photo…** : l'IA **redessine** toute la photo en enlevant rayures, taches, poussières,
   plis et grain, et en rendant le contraste et les visages plus nets. La photo garde **exactement sa taille et ses
   proportions**.
@@ -925,19 +1002,23 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
   meilleure proposition, ou retouchez (tampon, Effacer). Le ciel reste sélectionné : pour l'harmoniser, un réglage de
   couleur sur le reste de la photo (Sélection > Inverser) aide souvent.
 - **IA > Coloriser** : met des couleurs naturelles à une photo en noir et blanc (sans la restaurer) ; avec une
-  sélection, seulement dedans. Flux Kontext, deux propositions, environ 2 minutes chacune.
+  sélection, seulement dedans. Flux Kontext, deux propositions, environ 2 minutes chacune. L'IA ne fournit que la
+  **couleur** : la lumière et les détails restent ceux de la photo (aucun visage ni détail changé), et la couleur
+  est posée sur toute l'image.
+- **Sélectionner le ciel**, **Remplacer le ciel** : un titre posé sur le ciel (pochette) n'en fait pas partie : il reste net et entier, et le creux de ses lettres (O, A…) prend le nouveau ciel.
 - **IA > Changer la lumière…** : lumière dorée de fin de journée, lumière douce de studio, lumière marquée venant
   de la gauche ou de la droite, contre-jour, nuit éclairée par des lampadaires, néons colorés, temps couvert ; une
   vignette d'exemple pour chacune (double-clic : choisir et lancer). Avec une sélection, seulement dedans. Flux
   Kontext redessine la photo avec cette lumière, en gardant les personnes et les objets. Comparez bien : l'IA peut
-  changer de petits détails.
+  changer de petits détails. Une proposition où l'IA a recomposé l'image (recadrée, titre perdu) est écartée
+  d'office, pour Coloriser aussi.
 - **Filtres > Flou selon la profondeur (IA)…** : comme le flou d'arrière-plan d'un appareil photo. L'IA calcule la
   distance de chaque point (quelques secondes) ; une fenêtre montre cette carte (clair = proche, foncé = loin) :
   **cliquez sur ce qui doit rester net** (au départ : ce qui est le plus proche). **Flou** règle la force, **Zone
   nette** la profondeur gardée nette autour du point. **Garder net tout le sujet** (cochée au départ) : le
   détourage rattrape ce que la carte met à tort au loin, par exemple une veste grise devant un mur gris. **Ne pas
   flouter ce qui est plus proche que le point net** : utile seulement quand vous cliquez sur quelque chose au loin
-  (sinon rien n'est devant, la case ne change rien). **Si l'IA se trompe** : choisissez *Pinceau : garder net* ou *Pinceau : rendre flou* et peignez sur la carte
+  (sinon rien n'est devant, la case ne change rien). Les **titres posés sur la photo** (pochette) restent nets. **Si l'IA se trompe** : choisissez *Pinceau : garder net* ou *Pinceau : rendre flou* et peignez sur la carte
   (vert = net, rouge = flou ; *Taille du pinceau* ; *Effacer les coups de pinceau*). Aperçu en direct sur la photo ; s'applique au calque choisi (dans la sélection s'il y en a une). Modèle
   **Depth Anything 3 Small** (137 Mo, Apache-2.0), facultatif : case *Flou selon la profondeur* à l'installation de
   Pixane Photo, ou dans **IA > Installer le moteur IA…**.
@@ -1027,7 +1108,7 @@ supprimer d'un coup, et donner au groupe une opacité, un mode de fusion et un m
   l'image** (image, forme…) a un cadre qui montre où il est, avec n'importe quel outil, même quand il n'est pas
   choisi : gris pour les autres calques, en couleur pour le calque choisi.
 - **Calque > Pixelliser** (aussi au clic droit) : *Texte*, *Forme, pinceau, remplissage*, *Style du calque* (les
-  effets deviennent des pixels), *Objet dynamique* (sa meilleure version est oubliée) ou *Calque entier* (tout à la
+  effets deviennent des pixels), *Objet dynamique* (sa meilleure version et ses filtres modifiables sont oubliés) ou *Calque entier* (tout à la
   fois). Le calque devient une image ordinaire ; Annuler revient en arrière.
 - La flèche à gauche du groupe le **replie** ou le **déplie**. Les calques d'un groupe sont décalés vers la droite.
 - Monter / Descendre fait entrer un calque dans un groupe ouvert, ou l'en fait sortir.
@@ -1037,6 +1118,11 @@ Une 2e ligne de boutons sous la barre du haut, toujours là quel que soit l'outi
 l'image de 90° à gauche / à droite, retourner l'image entière, Grouper / Dégrouper, retourner le calque (symétries),
 Aligner (6) et Répartir (2). La bulle de chaque bouton dit ce qu'il fait. **Affichage > Barre d'accès rapide** la
 masque ou la remet (masquée : Aligner et Répartir reviennent dans la barre de l'outil Déplacer).
+
+**À son goût** : **Affichage > Personnaliser la barre d'accès rapide…** (ou clic droit sur la barre) : à gauche toutes
+les commandes des menus, à droite celles de la barre dans l'ordre. **Ajouter →** (ou double-clic) y met la commande
+choisie, **← Retirer** l'enlève, **Monter / Descendre** change sa place, **Ajouter un séparateur** sépare des groupes,
+**Par défaut** remet la barre d'origine. Le choix est gardé, même en changeant de langue.
 
 ### Aligner, répartir, retourner les calques
 Dans le menu **Calque** et dans la **barre d'accès rapide**. Pixane Photo prend ce que les calques contiennent vraiment (sans le vide transparent autour). Un groupe choisi
@@ -1222,6 +1308,24 @@ prennent le style de celle qui les précède.
   texte et sélectionne le mot dans le panneau ; *Remplacer*, *Tout remplacer* (une seule étape d'Annuler) ;
   *Respecter les majuscules*, *Mot entier*. Les lettres à style propre gardent leur style. Les textes verrouillés
   ne sont pas modifiés.
+
+### Objet dynamique : filtres et réglages modifiables
+Pour pouvoir changer un filtre ou un réglage **après coup** sans abîmer la photo :
+1. Choisissez le calque, puis **Calque > Objet dynamique > Convertir en objet dynamique** (rien ne change à
+   l'écran ; dans Calques, le calque est marqué « objet dynamique »).
+2. Utilisez **Image > Réglages** et **Filtres** comme d'habitude, sans sélection : chacun s'ajoute à la liste du
+   calque au lieu de changer ses pixels.
+3. **Calque > Objet dynamique > Filtres modifiables…** montre la liste, dans l'ordre où ils s'appliquent :
+   - **décocher** cache un filtre (la photo se recalcule tout de suite) ;
+   - **double-clic** ou **Modifier…** rouvre ses réglages avec leurs valeurs, aperçu de tout l'objet en direct ;
+   - **Monter / Descendre** change l'ordre ; **Supprimer** l'enlève.
+   Chaque changement est une étape d'Annuler.
+
+Déplacé, redimensionné, tourné, retourné ou l'image agrandie : ce sont les **pixels d'origine** qui suivent (sans
+perte, même réduits puis réagrandis), puis les filtres sont recalculés. Avec une **sélection**, Pixane Photo demande :
+*Oui* = sur tout le calque (modifiable), *Non* = dans la sélection seulement (le calque devient une image). Un coup
+de pinceau, la gomme ou l'IA en font aussi une image ordinaire (un message le dit ; Ctrl+Z pour revenir) ; **Calque >
+Objet dynamique > Convertir en image** aussi. L'objet dynamique est gardé dans le fichier **.piximg**.
 
 ### Une photo dans les lettres (masque d'écrêtage)
 Comme dans Photoshop : posez la photo (ou une texture, un dégradé…) **sur un calque juste au-dessus du texte**, puis
@@ -1508,13 +1612,25 @@ une **ligne** ou une **flèche** (**Maj** : carré, cercle, ligne droite).
 - **Main levée** : dessinez le tour comme avec le lasso, la forme se ferme au relâchement.
 
 **Côtés** : nombre de branches de l'étoile ou
-de côtés du polygone. Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
+de côtés du polygone ; **Creux** : profondeur des branches de l'étoile (petit = branches fines) ; **Arrondi** : rayon des
+coins du rectangle arrondi (0 % = coins vifs). Barre du haut : **Remplissage** et **Contour** (cases, chacun avec sa couleur : clic sur la
 couleur pour la changer) et l'**épaisseur** du contour.
 
 Chaque forme va dans un **calque de forme** (« forme modifiable » dans Calques), comme dans Photoshop : choisissez ce
 calque avec l'outil Formes ou la Plume, et la barre du haut montre ses réglages ; les changer redessine la forme (une
 étape d'Annuler). Déplacée, redimensionnée, tournée (Ctrl+T), ou l'image agrandie : la forme est redessinée nette et
-reste modifiable ; elle est gardée dans le fichier .piximg. La gomme, un filtre ou l'IA en font une image ordinaire
+reste modifiable ; elle est gardée dans le fichier .piximg.
+
+**Modifier une forme déjà faite** (outil Formes ou Plume, son calque choisi) :
+- **Côtés, Creux, Arrondi** : changez-les dans la barre du haut, la forme se redessine à la même place (même après
+  un déplacement ou une rotation). Valable pour les formes dessinées d'un glissé, tant que leurs points n'ont pas été
+  déplacés à la main (elles deviennent alors des formes libres).
+- **Tirer un point** pour le déplacer, ou une **poignée** pour changer la courbe.
+- **Clic sur le contour** : un **point de plus** à cet endroit (la forme ne bouge pas), que l'on peut tirer tout de suite.
+- **Ctrl+clic sur un point**, ou **Suppr** après l'avoir touché : le point est **enlevé** (il en faut au moins 3, ou 2
+  pour un trait).
+- **Alt+clic sur un point** : un **angle** devient une **courbe** douce, et l'inverse.
+Chaque modification est une étape d'Annuler. La gomme, un filtre ou l'IA en font une image ordinaire
 (un message le dit ; Ctrl+Z pour revenir) ; Calque > clic droit > **Convertir en image** aussi.
 
 ### Plume (A)
@@ -1527,7 +1643,8 @@ Pour dessiner des formes libres, en lignes droites et en courbes, point par poin
 barre) ou **Sélection** (le tracé fermé devient la sélection ; Maj en finissant : ajoutée, Alt : retirée).
 
 Avec un calque de forme choisi, la Plume montre ses points : tirez un **point** pour le déplacer, ou une **poignée**
-pour changer la courbe (l'autre poignée suit ; **Alt** : la poignée bouge seule et fait un angle).
+pour changer la courbe (l'autre poignée suit ; **Alt** : la poignée bouge seule et fait un angle). Clic sur le
+contour, Ctrl+clic, Suppr et Alt+clic sur un point : comme avec l'outil Formes (voir plus haut).
 
 Un **texte** retouché au pinceau ou au tampon devient une image (un message le rappelle ; Ctrl+Z pour revenir).
 Les groupes et calques de réglage n'ont pas de pixels : un message invite à choisir un calque d'image ou un masque.
@@ -1561,14 +1678,17 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
 - **IA > Retouche du visage (IA)…** : cochez *Sourire naturel*, *Yeux bien ouverts*, *Regard vers l'objectif*,
   *Peau plus lisse*, *Sans cernes*, *Plus jeune*, *Plus âgé*, *Dents plus blanches*. **IA > Maquillage (IA)…** :
   *Maquillage naturel*, *Rouge à lèvres*, *Fard à paupières* (avec une couleur), *Eye-liner et mascara*, *Blush*,
-  *Maquillage de soirée*. La personne, la pose et le fond restent les mêmes ; avec une sélection, seule cette zone
+  *Maquillage de soirée*. La personne, la pose, le fond et le **teint de la peau** restent les mêmes (seules les
+  couleurs du maquillage sont posées ; une photo en noir et blanc le reste) ; avec une sélection, seule cette zone
   change. Même moteur que *Modifier avec une consigne* (Flux Kontext, environ 1 minute par proposition).
 
 ### Visages, fond, vêtements, cadrage, document, marionnette
 - **IA > Restaurer les visages flous (IA)…** : l'IA trouve chaque visage, le redresse et le refait net avec
   **GFPGAN** (vieille photo, photo floue ou trop petite), puis le remet en place, bords fondus. Curseur *Force* :
   100 % = le visage refait, moins = mélangé avec la photo (plus naturel ; GFPGAN peut changer un peu la couleur des
-  yeux). Modèle GFPGAN v1.4 (349 Mo, Apache-2.0), case *Restaurer les visages flous* à l'installation du moteur IA.
+  yeux). Seuls les visages **vus de face** (les deux yeux visibles) sont refaits : un profil est laissé tel quel
+  (GFPGAN y inventait une barbe et des yeux). Un visage que l'IA ne refait pas fidèlement (trop petit, trop flou, ou
+  une tache floue prise pour un visage) est aussi laissé tel quel : elle y aurait inventé des yeux et une bouche. Modèle GFPGAN v1.4 (349 Mo, Apache-2.0), case *Restaurer les visages flous* à l'installation du moteur IA.
 - **IA > Fluidité des visages (IA)…** : curseurs *Yeux plus grands*, *Visage plus fin*, *Nez plus fin*, *Sourire*,
   *Bouche plus large* (à gauche du milieu : l'inverse), avec l'aperçu en direct, pour tous les visages de la photo.
 - **IA > Changer les vêtements (IA)…** : T-shirt, chemise, costume et cravate, veste en cuir, pull, robe de soirée,
@@ -1578,6 +1698,8 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
   noir, plage, ville la nuit, forêt, bureau flou, coucher de soleil, montagnes, scène de concert, néons, briques)
   ou votre description ; plusieurs propositions comme *Remplir*. Ou *Une autre photo* : elle devient le fond, et le
   sujet va dans son propre calque avec un masque (*Calque > Harmoniser avec l'arrière-plan* accorde ses couleurs).
+  Un titre posé sur la photo (pochette) part avec l'ancien fond : il n'est pas pris pour le sujet (plus de faux
+  mots).
 - **Image > Recadrage conseillé (IA)…** : l'IA trouve le sujet et propose des cadrages (règle des tiers, sujet
   centré, carré, portrait 4:5, paysage 16:9) en vignettes ; double-clic pour recadrer, Ctrl+Z pour revenir.
 - **Image > Nettoyer un document photographié…** : une feuille, un ticket, une page photographiés de biais sont
@@ -1667,6 +1789,12 @@ Comme dans Photoshop : **enregistrer** une suite d'opérations, puis la **rejoue
   **filtres**, la **taille de l'image** (gardée en pourcentage si les proportions ne changent pas : elle marche sur
   des photos de toutes tailles), les **rotations** et les **retournements** s'ajoutent à l'action. **■ Arrêter**
   termine.
+- S'enregistrent aussi : la **sélection** (*Tout sélectionner*, *Désélectionner*, *Inverser*), les **calques**
+  (*Nouveau*, *Dupliquer*, *Fusionner avec celui du dessous*, *Aplatir*) et des **outils IA** : *Sélectionner le
+  sujet*, *Supprimer l'arrière-plan*, *Upscale* de toute l'image et *Réduire le bruit*. Exemple : Sélectionner le
+  sujet, puis un flou après Inverser la sélection = un fond flou sur chaque photo. Les outils IA prennent la
+  première proposition et ont besoin du moteur IA prêt (une fenêtre montre l'avancement, Annuler l'arrête sans rien
+  changer). Les **coups de pinceau** ne s'enregistrent pas : ils dépendent de chaque photo.
 - **▶ Jouer** (ou double-clic) : l'action se rejoue sur la photo ouverte, sans fenêtre, avec les mêmes réglages ;
   **une seule étape** dans Annuler.
 - **…** : *Renommer*, *Supprimer l'action ou l'étape*, *Exporter* / *Importer* les actions (.json, pour les
@@ -1828,6 +1956,7 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 | Maj / Alt (en commençant un rectangle ou un lasso) | Ajouter / Retirer |
 | Alt (maintenu, pinceau de sélection) | Retirer le temps d'un geste |
 | Maj+E, Maj+R, Maj+A, Maj+U | Effacer, Remplir, Agrandir, Upscale |
+| Maj+F | Récupérer le fond |
 | Ctrl+Z, Ctrl+Y | Annuler, Rétablir |
 | Ctrl+A, Ctrl+D, Ctrl+Maj+I | Tout sélectionner, Désélectionner, Inverser |
 | Ctrl+X, Ctrl+C, Ctrl+V, Suppr | Couper, Copier, Coller (nouveau calque), Supprimer la sélection |
