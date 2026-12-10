@@ -1023,6 +1023,11 @@ l'image de 90° à gauche / à droite, retourner l'image entière, Grouper / Dé
 Aligner (6) et Répartir (2). La bulle de chaque bouton dit ce qu'il fait. **Affichage > Barre d'accès rapide** la
 masque ou la remet (masquée : Aligner et Répartir reviennent dans la barre de l'outil Déplacer).
 
+**À son goût** : **Affichage > Personnaliser la barre d'accès rapide…** (ou clic droit sur la barre) : à gauche toutes
+les commandes des menus, à droite celles de la barre dans l'ordre. **Ajouter →** (ou double-clic) y met la commande
+choisie, **← Retirer** l'enlève, **Monter / Descendre** change sa place, **Ajouter un séparateur** sépare des groupes,
+**Par défaut** remet la barre d'origine. Le choix est gardé, même en changeant de langue.
+
 ### Aligner, répartir, retourner les calques
 Dans le menu **Calque** et dans la **barre d'accès rapide**. Pixane Photo prend ce que les calques contiennent vraiment (sans le vide transparent autour). Un groupe choisi
 bouge comme un seul bloc ; les calques verrouillés ne bougent pas ; un seul Ctrl+Z annule.

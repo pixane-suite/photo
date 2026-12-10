@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy, QSlider,
                                QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox)
 
-from . import affinage, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
+from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
 from .document import vectoriel
 from .icones import icone
 from .langue import tr
@@ -616,6 +616,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             menu.addAction(a)
         if cle:
             setattr(self, cle, a)
+            a.setObjectName(cle)          # identifiant stable (barre d'accès rapide personnalisable)
         if icone:
             self._icone(a, icone)
         return a
@@ -804,6 +805,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         m.addSeparator()
         self.a_barre_rapide = self._action(m, tr("Barre d'accès rapide"), None, None, "a_barre_rapide")
         self.a_barre_rapide.setCheckable(True)
+        self._action(m, tr("Personnaliser la barre d'accès rapide…"), None, self.personnaliser_barre_rapide,
+                     "a_perso_barre").setToolTip(
+            tr("Choisir les commandes de la barre d'accès rapide (aussi par clic droit sur la barre)"))
         a = self._action(m, tr("Barre contextuelle"), None, None, "a_barre_ctx")
         a.setCheckable(True)
         a.setChecked(self.reglages.value("barre_contextuelle", True, type=bool))
@@ -954,28 +958,59 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 ("a_grouper", "a_degrouper", "a_retourner_calque_h", "a_retourner_calque_v"),
                 tuple(f"a_aligner_{m}" for m in ("gauche", "centre_h", "droite", "haut", "centre_v", "bas")),
                 ("a_repartir_h", "a_repartir_v")]
-        bulles = {"a_pivoter_g": tr("Pivoter l'image de 90° à gauche"), "a_pivoter_d": tr("Pivoter l'image de 90° à droite"),
-                  "a_miroir_h": tr("Retourner l'image entière horizontalement"),
-                  "a_miroir_v": tr("Retourner l'image entière verticalement"),
-                  "a_retourner_calque_h": tr("Retourner le calque : symétrie horizontale"),
-                  "a_retourner_calque_v": tr("Retourner le calque : symétrie verticale")}
-        for k, lot in enumerate(lots):
-            if k:
-                b.addSeparator()
-            for cle in lot:
-                a = getattr(self, cle)
-                bouton = b.addAction(a)
-                texte = bulles.get(cle, a.text().replace("&", ""))
-                if cle.startswith("a_aligner_"):
-                    texte = tr("Aligner : {quoi}", quoi=a.text().lower())
-                raccourci = a.shortcut().toString(QKeySequence.NativeText)
-                b.widgetForAction(a).setToolTip(texte + (f" ({raccourci})" if raccourci else ""))
+        # personnalisable (Affichage > Personnaliser la barre d'accès rapide…, ou clic droit sur la barre)
+        self.barre_rapide_defaut = [c for k, lot in enumerate(lots) for c in ((barre_perso.SEPARATEUR,) if k else ()) + lot]
+        barre_perso.nommer(self.menuBar(), langue.francais)
+        b.setContextMenuPolicy(Qt.CustomContextMenu)
+        b.customContextMenuRequested.connect(
+            lambda p: self._menu_barre_rapide(b.mapToGlobal(p)))
+        self._remplir_barre_rapide()
         visible = self.reglages.value("barre_rapide", True, type=bool)
         b.setVisible(visible)
         self.alignement_deplacer.setVisible(not visible)
         self.a_barre_rapide.setChecked(visible)
         self.a_barre_rapide.toggled.connect(lambda v: (b.setVisible(v), self.alignement_deplacer.setVisible(not v),
                                                        self.reglages.setValue("barre_rapide", v)))
+
+    def _remplir_barre_rapide(self):
+        b = self.barre_rapide
+        ids = self.reglages.value("barre_rapide_commandes", None)
+        ids = list(ids) if isinstance(ids, (list, tuple)) else (self.barre_rapide_defaut if not ids else [ids])
+        barre_perso.remplir(b, self, ids)
+        bulles = {"a_pivoter_g": tr("Pivoter l'image de 90° à gauche"), "a_pivoter_d": tr("Pivoter l'image de 90° à droite"),
+                  "a_miroir_h": tr("Retourner l'image entière horizontalement"),
+                  "a_miroir_v": tr("Retourner l'image entière verticalement"),
+                  "a_retourner_calque_h": tr("Retourner le calque : symétrie horizontale"),
+                  "a_retourner_calque_v": tr("Retourner le calque : symétrie verticale")}
+        for a in b.actions():
+            cle = a.objectName()
+            bouton = b.widgetForAction(a)
+            if a.isSeparator() or bouton is None:
+                continue
+            texte = bulles.get(cle, a.text().replace("&", ""))
+            if cle.startswith("a_aligner_"):
+                texte = tr("Aligner : {quoi}", quoi=a.text().lower())
+            raccourci = a.shortcut().toString(QKeySequence.NativeText)
+            bouton.setToolTip(texte + (f" ({raccourci})" if raccourci else ""))
+
+    def _menu_barre_rapide(self, ou):
+        m = QMenu(self)
+        m.addAction(self.a_perso_barre)
+        m.exec(ou)
+
+    def personnaliser_barre_rapide(self):
+        barre_perso.nommer(self.menuBar(), langue.francais)     # commandes ajoutées depuis
+        ids = self.reglages.value("barre_rapide_commandes", None)
+        ids = list(ids) if isinstance(ids, (list, tuple)) else (self.barre_rapide_defaut if not ids else [ids])
+        d = barre_perso.DialogueBarre(self, ids, self.barre_rapide_defaut)
+        if d.exec() != QDialog.Accepted:
+            return
+        if d.choisis() == self.barre_rapide_defaut:
+            self.reglages.remove("barre_rapide_commandes")
+        else:
+            self.reglages.setValue("barre_rapide_commandes", d.choisis())
+        self._remplir_barre_rapide()
+        self.a_barre_rapide.setChecked(True)
 
     def _barre_commandes(self):
         """Barre du haut : fichiers, annuler, options de l'outil, zoom, thème."""

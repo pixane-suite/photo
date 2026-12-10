@@ -10,6 +10,7 @@ en français et « Undo » en anglais, alors que tr("Annuler") donne « Cancel �
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from PySide6.QtCore import QLocale
@@ -20,6 +21,7 @@ DOSSIER = Path(__file__).parent / "langues"
 
 _langue = "fr"
 _textes: dict[str, str] = {}
+_sources: dict[str, str] = {}      # texte affiché (sans « & ») -> texte français d'origine (francais())
 
 
 def langue_systeme() -> str:
@@ -49,4 +51,16 @@ def tr(texte: str, **valeurs) -> str:
     t = _textes.get(texte)
     if t is None:
         t = texte.split("|")[0]          # français (sans la précision éventuelle)
+    elif not valeurs:
+        _sources[_sans_esperluette(t)] = _sans_esperluette(texte.split("|")[0])
     return t.format(**valeurs) if valeurs else t
+
+
+def _sans_esperluette(t: str) -> str:
+    return re.sub(r"&(?!&)", "", t).replace("&&", "&")
+
+
+def francais(affiche: str) -> str:
+    """Texte français d'un texte affiché dans la langue de l'interface (sans « & ») ; le texte lui-même s'il est
+    inconnu. Sert aux identifiants qui ne changent pas avec la langue (barre d'accès rapide)."""
+    return affiche if _langue == "fr" else _sources.get(affiche, affiche)

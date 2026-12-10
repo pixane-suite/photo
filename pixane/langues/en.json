@@ -2582,5 +2582,15 @@
  "le modèle SCUNet (réduire le bruit)": "the SCUNet model (reduce noise)",
  "le modèle de détourage (BiRefNet)": "the cut-out model (BiRefNet)",
  "Ouvrir le dossier des journaux": "Open the logs folder",
- "Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème.": "Pixane Suite log: what the software does, its errors and crashes, day by day (kept 14 days, nothing is sent). Useful to find the cause of a problem."
+ "Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème.": "Pixane Suite log: what the software does, its errors and crashes, day by day (kept 14 days, nothing is sent). Useful to find the cause of a problem.",
+ "Ajouter un séparateur": "Add a separator",
+ "Ajouter →": "Add →",
+ "Choisir les commandes de la barre d'accès rapide (aussi par clic droit sur la barre)": "Choose the commands of the quick access bar (also by right-clicking the bar)",
+ "Choisissez les commandes les plus utilisées : elles seront à un clic, dans la barre d'accès rapide. Double-clic pour ajouter ou retirer.": "Choose the commands you use most: they will be one click away, in the quick access bar. Double-click to add or remove.",
+ "Commandes des menus": "Menu commands",
+ "Commandes disponibles": "Available commands",
+ "Dans la barre (dans l'ordre)": "In the bar (in order)",
+ "Personnaliser la barre d'accès rapide": "Customize the quick access bar",
+ "Personnaliser la barre d'accès rapide…": "Customize the quick access bar…",
+ "← Retirer": "← Remove"
 }

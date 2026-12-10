@@ -981,6 +981,11 @@ left / right, flip the whole image, Group / Ungroup, flip layer, Align (6) and D
 says what it does. **View > Quick access bar** hides or shows it (hidden: Align and Distribute come back in the Move
 tool bar).
 
+**To your liking**: **View > Customize the quick access bar…** (or right-click the bar): on the left all the menu
+commands, on the right those of the bar in order. **Add →** (or double-click) puts the chosen command in it,
+**← Remove** takes it away, **Move up / Move down** changes its place, **Add a separator** separates groups,
+**Default** brings back the original bar. The choice is kept, even when changing language.
+
 ### Align, distribute, flip layers
 In the **Layer** menu and in the **quick access bar**. Pixane Photo uses
 what the layers really contain (without the transparent space around). A chosen group moves as one block; locked
