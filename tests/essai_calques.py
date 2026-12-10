@@ -52,7 +52,8 @@ verifier(not doc.selection_vide(), "Annuler -> la sélection revient")
 f.historique.redo()
 verifier(len(doc.calques) == 2 and doc.calques[1].nom == "Effacer 1", "Effacer -> nouveau calque « Effacer 1 »")
 alpha = tableau(doc.calques[1].image)[:, :, 3]
-verifier(alpha[100:300, 200:500].all() and alpha.sum() // 255 == 200 * 300, "le calque ne contient que la zone changée")
+# depuis b1f0250 : un nouveau calque garde toute la zone choisie (sinon il serait percé de trous) ; ici tout est choisi
+verifier(alpha[100:300, 200:500].all() and (alpha > 0).mean() > 0.99, "le calque couvre toute la zone choisie, sans trous")
 verifier(np.array_equal(rgb(doc.image), res), "image visible = résultat de l'IA")
 f.calques._oeil(f.calques.liste.itemWidget(f.calques.liste.item(0)))
 verifier(np.array_equal(rgb(doc.image), original), "masquer le calque -> on revoit l'original")
