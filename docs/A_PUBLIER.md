@@ -9,7 +9,7 @@ Les installateurs fabriqués depuis portent le numéro 0.30.0 avec la marque « 
 la 0.30.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
-- **Barre d'accès rapide personnalisable** (Affichage > Personnaliser la barre d'accès rapide…, ou clic droit) : ajouter les commandes les plus utilisées, les ranger, séparateurs, retour par défaut (même principe dans Pixane Video et Motion).
+- **Barre d'accès rapide personnalisable** (Affichage > Personnaliser la barre d'accès rapide…, ou clic droit) : ajouter les commandes les plus utilisées, les ranger, séparateurs, retour par défaut (même principe dans Pixane Video et Motion) ; une icône pour chaque commande des menus (218 dessinées), la barre ne montre que les icônes, le nom s'affiche en passant la souris dessus.
 - Journal de bord de la Suite (Aide > Ouvrir le dossier des journaux) : ce que fait le logiciel, ses erreurs, et en cas de plantage ou de fenêtre figée, où il en était ; un fichier par jour, gardé 14 jours, rien n'est envoyé.
 
 - Mises à jour signées : une nouvelle version ne s'installe toute seule que si elle porte la signature de l'auteur de la Suite Pixane (pixane-maj.json + .sig, vérifiés par Windows).

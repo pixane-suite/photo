@@ -1083,7 +1083,8 @@ tool bar).
 **To your liking**: **View > Customize the quick access bar…** (or right-click the bar): on the left all the menu
 commands, on the right those of the bar in order. **Add →** (or double-click) puts the chosen command in it,
 **← Remove** takes it away, **Move up / Move down** changes its place, **Add a separator** separates groups,
-**Default** brings back the original bar. The choice is kept, even when changing language.
+**Default** brings back the original bar. The choice is kept, even when changing language. Each command has its own
+icon: the bar only shows icons, the name appears when the mouse goes over it.
 
 ### Align, distribute, flip layers
 In the **Layer** menu and in the **quick access bar**. Pixane Photo uses

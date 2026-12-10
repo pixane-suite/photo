@@ -1122,7 +1122,8 @@ masque ou la remet (masquée : Aligner et Répartir reviennent dans la barre de 
 **À son goût** : **Affichage > Personnaliser la barre d'accès rapide…** (ou clic droit sur la barre) : à gauche toutes
 les commandes des menus, à droite celles de la barre dans l'ordre. **Ajouter →** (ou double-clic) y met la commande
 choisie, **← Retirer** l'enlève, **Monter / Descendre** change sa place, **Ajouter un séparateur** sépare des groupes,
-**Par défaut** remet la barre d'origine. Le choix est gardé, même en changeant de langue.
+**Par défaut** remet la barre d'origine. Le choix est gardé, même en changeant de langue. Chaque commande a sa propre
+icône : la barre ne montre que les icônes, le nom s'affiche en passant la souris dessus.
 
 ### Aligner, répartir, retourner les calques
 Dans le menu **Calque** et dans la **barre d'accès rapide**. Pixane Photo prend ce que les calques contiennent vraiment (sans le vide transparent autour). Un groupe choisi

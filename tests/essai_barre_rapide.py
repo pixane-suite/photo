@@ -32,6 +32,27 @@ defaut = [i for i in f.barre_rapide_defaut if i != barre_perso.SEPARATEUR]
 trouves = [i for i in defaut if barre_perso.trouver(f, i) is not None]
 verifier(len(defaut) == 17 and len(trouves) == len(defaut), f"barre par défaut : {len(trouves)} sur {len(defaut)}")
 nb_defaut = len(f.barre_rapide.actions())
+# une icône par commande des menus (Christophe, 10/12/2026), cachée dans les menus
+from PySide6.QtGui import QAction, QImage, QPainter, QColor
+f._appliquer_theme()
+commandes = [a for a in f.findChildren(QAction) if a.objectName() and a.menu() is None
+             and not a.objectName().startswith("_q_")]
+sans_icone = [a.objectName() for a in commandes if a.icon().isNull()]
+verifier(not sans_icone, f"commandes sans icône : {len(sans_icone)} {sans_icone[:12]}")
+planche = os.environ.get("PIXANE_PLANCHE")
+if planche:
+    posees = [a for a in commandes if not a.isIconVisibleInMenu()]
+    col, lw, lh = 4, 330, 40
+    img = QImage(col * lw, (len(posees) + col - 1) // col * lh, QImage.Format_RGB32)
+    img.fill(QColor(f.couleurs.fond if hasattr(f.couleurs, "fond") else "#202020"))
+    p = QPainter(img)
+    p.setPen(QColor(f.couleurs.texte))
+    for i, a in enumerate(posees):
+        x, y = i % col * lw, i // col * lh
+        p.drawPixmap(x + 4, y + 4, a.icon().pixmap(32, 32))
+        p.drawText(x + 42, y + 25, a.text().replace("&", "")[:44])
+    p.end()
+    img.save(planche)
 # une commande des menus sans clé (identifiant « Menu/Texte » en français)
 sans_cle = [a.objectName() for a in f.findChildren(type(f.a_ouvrir)) if "/" in a.objectName()]
 verifier(len(sans_cle) > 10, f"commandes nommées d'après leur menu : {len(sans_cle)} (ex. {sans_cle[:2]})")

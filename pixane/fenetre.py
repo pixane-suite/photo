@@ -961,6 +961,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         # personnalisable (Affichage > Personnaliser la barre d'accès rapide…, ou clic droit sur la barre)
         self.barre_rapide_defaut = [c for k, lot in enumerate(lots) for c in ((barre_perso.SEPARATEUR,) if k else ()) + lot]
         barre_perso.nommer(self.menuBar(), langue.francais)
+        self._poser_icones_commandes()
+        b.setToolButtonStyle(Qt.ToolButtonIconOnly)       # icônes seules, le nom dans la bulle
         b.setContextMenuPolicy(Qt.CustomContextMenu)
         b.customContextMenuRequested.connect(
             lambda p: self._menu_barre_rapide(b.mapToGlobal(p)))
@@ -993,6 +995,22 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             raccourci = a.shortcut().toString(QKeySequence.NativeText)
             bouton.setToolTip(texte + (f" ({raccourci})" if raccourci else ""))
 
+    def _poser_icones_commandes(self):
+        """Une icône par commande des menus (pixane/icones_commandes.py), pour la barre d'accès rapide : cachée dans
+        les menus, montrée seule dans la barre (le nom est dans la bulle). Recoloriée avec le thème (_icones)."""
+        from .icones import existe
+        barre_perso.nommer(self.menuBar(), langue.francais)   # commandes ajoutées depuis (Créer, IA…)
+        deja = {id(o) for o, _ in self._icones}
+        c = getattr(self, "couleurs", None)
+        for a in self.findChildren(QAction):
+            cle = a.objectName()
+            if not cle or a.menu() is not None or id(a) in deja or not a.icon().isNull() or not existe(cle):
+                continue
+            a.setIconVisibleInMenu(False)
+            self._icone(a, cle)
+            if c is not None:
+                a.setIcon(icone(cle, c.texte, c.accent))
+
     def _menu_barre_rapide(self, ou):
         m = QMenu(self)
         m.addAction(self.a_perso_barre)
@@ -1000,6 +1018,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
     def personnaliser_barre_rapide(self):
         barre_perso.nommer(self.menuBar(), langue.francais)     # commandes ajoutées depuis
+        self._poser_icones_commandes()
         ids = self.reglages.value("barre_rapide_commandes", None)
         ids = list(ids) if isinstance(ids, (list, tuple)) else (self.barre_rapide_defaut if not ids else [ids])
         d = barre_perso.DialogueBarre(self, ids, self.barre_rapide_defaut)
@@ -2304,6 +2323,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
     def _appliquer_theme(self):
         c = self.couleurs
+        self._poser_icones_commandes()       # commandes créées après la barre d'accès rapide (menu Fenêtre…)
         for objet, nom in self._icones:
             ic = icone(nom, c.texte, c.accent)
             if isinstance(objet, Carte):

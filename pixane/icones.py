@@ -195,8 +195,16 @@ DESSINS = {
 }
 
 
+def existe(nom: str) -> bool:
+    """Une icône de ce nom existe (dessin de base, ou commande des menus d'après son identifiant)."""
+    from .icones_commandes import corps as corps_de
+    return bool(corps_de(nom, DESSINS))
+
+
 def svg(nom: str, couleur: str, accent: str) -> bytes:
-    corps = DESSINS[nom].replace('stroke="A"', f'stroke="{accent}"')
+    from .icones_commandes import corps as corps_de
+    corps = (corps_de(nom, DESSINS) or "").replace('stroke="A"', f'stroke="{accent}"')
+    corps = corps.replace('fill="A"', f'fill="{accent}"').replace('fill="C"', f'fill="{couleur}"')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{couleur}" '
             f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{corps}</svg>').encode()
 
