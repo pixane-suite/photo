@@ -87,6 +87,9 @@ for type_ in ajustements.TYPES:
 
 for type_ in filtres.FILTRES:
     apercu, final = ouvrir(lambda: f.filtre(type_), pixels)
+    if type_ == "correction":                          # s'ouvre à zéro (rien à corriger tant qu'on ne règle pas)
+        verifier(apercu is not None and np.array_equal(final, depart), f"filtre {type_} : neutre au départ, rien ne change")
+        continue
     verifier(apercu is not None and not np.array_equal(apercu, depart) and np.array_equal(apercu, final),
              f"filtre {type_} : l'aperçu change dès l'ouverture, OK applique le même résultat")
     f.historique.undo()

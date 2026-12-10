@@ -171,7 +171,8 @@ f.calques._cadenas(f.calques.liste.itemWidget(f.calques.liste.item(len(doc.calqu
 verifier(doc.calque_actif.verrou, "texte verrouillé")
 t_v = doc.calque_actif.texte
 messages.clear()
-souris([(t_v.x, t_v.y), (t_v.x + 80, t_v.y)])
+# Ctrl : déplacer (sans Ctrl, un clic sur les lettres les choisit, ce qui reste permis sur un calque verrouillé)
+souris([(t_v.x, t_v.y), (t_v.x + 80, t_v.y)], Qt.ControlModifier)
 verifier(doc.calque_actif.texte == t_v and messages, "verrouillé : pas de déplacement, message")
 pt_.styles["italique"].setChecked(True)
 verifier(not doc.calque_actif.texte.italique, "verrouillé : le panneau ne modifie rien")

@@ -125,7 +125,7 @@ pt.saisie.setPlainText("")
 # dessin d'une ligne de la liste (sans erreur, exemple visible)
 d = pt.police.itemDelegate()
 image = QImage(460, 32, QImage.Format_ARGB32)
-image.fill(QColor(255, 255, 255))
+image.fill(pt.police.palette().color(pt.police.palette().ColorRole.Base))   # le fond de la liste (thème clair ou sombre)
 p = QPainter(image)
 opt = QStyleOptionViewItem()
 opt.rect = image.rect()
@@ -136,7 +136,10 @@ index = pt.police.model().index(0, 0, QModelIndex())
 d.paint(p, opt, index)
 p.end()
 a = tableau(image.convertToFormat(FORMAT_IMAGE))
-verifier((a[:, 200:, :3] < 128).any() and (a[:, :180, :3] < 128).any(), "ligne dessinée : nom à gauche, exemple à droite")
+import numpy as np
+fond_ligne = a[0, 0, :3].astype(int)                  # thème clair ou sombre : on compare au fond, pas au noir
+ecrit = np.abs(a[..., :3].astype(int) - fond_ligne).max(axis=2) > 60
+verifier(ecrit[:, 200:].any() and ecrit[:, :180].any(), "ligne dessinée : nom à gauche, exemple à droite")
 
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.stdout.flush()

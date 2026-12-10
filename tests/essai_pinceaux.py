@@ -95,7 +95,7 @@ verifier(not img.isNull() and img.width() == 420, "aperçu du trait")
 
 # ---- dans Pixane : vrais gestes
 f = Fenetre()
-f.resize(1300, 900)
+f.resize(1700, 900)          # la barre des options entière (sinon rangée sous « » »)
 f.show()
 c = f.canevas
 H, W = 300, 400

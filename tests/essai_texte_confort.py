@@ -169,7 +169,8 @@ for b in (16, 32, 8):
     verifier(f.doc.profondeur == b and bits(f.doc.calques[0].image) == b and not f.historique.canUndo(),
              f"nouvelle image en {b} bits")
 fe.NouvelleImage.exec = vrai
-f.doc.modifie = False
+for d in f._docs:                                  # chaque nouvelle image est dans son onglet
+    d.modifie = False
 f.close()
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.exit(1 if erreurs else 0)

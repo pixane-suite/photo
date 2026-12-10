@@ -86,7 +86,7 @@ f._installer_document(scene())
 f.ia_effacer()
 f.texte_remplir.setText("")
 f.ia_remplir()
-verifier(lances == [("Effacer", True), ("Remplir", True)], f"Effacer et Remplir remplissent les trous {lances}")
+verifier(lances == [("Effacer", True), ("Remplir", "tout")], f"Effacer et Remplir remplissent les trous (Remplir : tous) {lances}")
 
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.stdout.flush()
