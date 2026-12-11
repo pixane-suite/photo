@@ -1,7 +1,8 @@
 """Moteur IA : ComfyUI lancé en arrière-plan, sans fenêtre.
 
 Le programme cherche d'abord un ComfyUI déjà ouvert (port 8188, celui de Comfy Desktop).
-Sinon, il lance le ComfyUI installé sur le PC sur le port 8189 et l'arrête à la fermeture.
+Sinon, il utilise le moteur commun de la Suite (port 8189), tenu par le gardien (gardien_moteur.py) : Photo s'y
+inscrit, le gardien le démarre au besoin et ne l'arrête que lorsque plus aucun logiciel Pixane ne s'en sert.
 """
 from __future__ import annotations
 
@@ -20,15 +21,26 @@ from pathlib import Path
 
 import websocket
 
-from . import recettes, travail_windows
+from . import gardien_moteur, recettes
 from .langue import tr
 
 DOSSIER_APP = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Pixane"
+DOSSIER_GARDIEN = DOSSIER_APP / "moteur"     # échange avec le gardien du moteur commun (Photo, Video, Motion)
 FICHIER_CONFIG = DOSSIER_APP / "config.json"
 PORT_EXTERNE = 8188   # ComfyUI Desktop, s'il est ouvert
 PORT_INTERNE = 8189   # notre moteur caché
 
 NOEUDS_NECESSAIRES = ["InpaintCropImproved", "INPAINT_InpaintWithModel", "UltimateSDUpscale"]
+
+
+def ctypes_kernel32():
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenMutexW.restype = wintypes.HANDLE
+    k.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    return k
 
 
 class ErreurMoteur(Exception):
@@ -149,7 +161,8 @@ class Moteur:
         self._memoire: float | None = None
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
         self._gros: set[str] = set()      # gros modèles (Flux, Qwen…) chargés par les dernières recettes
-        self._adopte: tuple[int, int] | None = None  # moteur resté d'une session coupée : repris, arrêté avec Photo
+        self._inscrit = False             # inscrit auprès du gardien du moteur commun
+        self.relance = False              # au démarrage : demander au gardien de relancer le moteur (extensions)
 
     # ------------------------------------------------------------------ réseau
     def _requete(self, chemin: str, donnees: bytes | None = None, type_contenu: str = "application/json",
@@ -175,50 +188,43 @@ class Moteur:
     def demarrer(self, signaler=lambda texte: None) -> None:
         """Bloquant (à appeler dans un fil secondaire)."""
         self._gros = set()
-        for port in (PORT_EXTERNE, PORT_INTERNE):
-            url = f"http://127.0.0.1:{port}"
-            if self._repond(url):
-                if port == PORT_INTERNE and self.processus is None and self._adopte is None:
-                    self._adopter_orphelin()
-                self.url = url
-                self.externe = port == PORT_EXTERNE
-                self._verifier_noeuds()
-                self.etat = "prêt"
-                signaler(tr("prêt (ComfyUI déjà ouvert)") if port == PORT_EXTERNE else tr("prêt"))
-                return
+        url = f"http://127.0.0.1:{PORT_EXTERNE}"
+        if self._repond(url):                 # ComfyUI Desktop ouvert : utilisé tel quel
+            self.url = url
+            self.externe = True
+            self._verifier_noeuds()
+            self.etat = "prêt"
+            signaler(tr("prêt (ComfyUI déjà ouvert)"))
+            return
 
         install = trouver_comfyui()
         if install is None:
-            self.etat = "introuvable"
-            raise ErreurMoteur(tr("ComfyUI n'est pas installé sur ce PC (ou pas à l'endroit attendu)."))
-
+            if self._repond(f"http://127.0.0.1:{PORT_INTERNE}"):   # moteur commun déjà là (lancé par un autre)
+                install = {}
+            else:
+                self.etat = "introuvable"
+                raise ErreurMoteur(tr("ComfyUI n'est pas installé sur ce PC (ou pas à l'endroit attendu)."))
         if self._arret.is_set():
             return
-        signaler(tr("démarrage…"))
-        DOSSIER_APP.mkdir(parents=True, exist_ok=True)
-        journal = open(DOSSIER_APP / "moteur.log", "w", encoding="utf-8", errors="replace")
-        commande = [str(install["python"]), "main.py", "--listen", "127.0.0.1", "--port", str(PORT_INTERNE),
-                    "--disable-auto-launch"]
-        if install["chemins_modeles"]:
-            commande += ["--extra-model-paths-config", install["chemins_modeles"]]
-        commande += options_memoire(Path(install["dir"]))
-        self.processus = subprocess.Popen(commande, cwd=install["dir"], stdout=journal, stderr=subprocess.STDOUT,
-                                          stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
-        # attaché à Photo : arrêté par Windows si Photo plante ou est fermé de force (sinon il resterait ouvert)
-        travail_windows.attacher(self.processus.pid)
         self.url = f"http://127.0.0.1:{PORT_INTERNE}"
+        self._inscrire()
+        if install:
+            self._ecrire_commande(install)
+            self._lancer_gardien(install)
+            if self.relance:                  # nouvelles extensions ou options : relancé pour tous les logiciels
+                self._demander("redemarrer")
+        if not self._repond(self.url):
+            signaler(tr("démarrage…"))
         debut = time.time()
         while time.time() - debut < 240:
             if self._arret.is_set():
-                self.arreter()
                 return
-            if self.processus.poll() is not None:
+            etat = self._etat_gardien()
+            if etat.startswith("erreur"):
                 self.etat = "erreur"
                 raise ErreurMoteur(tr("Le moteur s'est arrêté au démarrage. Détails : {fichier}",
                                       fichier=DOSSIER_APP / 'moteur.log'))
             if self._repond(self.url):
-                # le vrai Python (lancé par celui de .venv) a pu naître avant le rattachement : rattaché aussi
-                travail_windows.attacher(travail_windows.programme_du_port(PORT_INTERNE))
                 self._verifier_noeuds()
                 self.etat = "prêt"
                 signaler(tr("prêt"))
@@ -226,6 +232,80 @@ class Moteur:
             time.sleep(1)
         self.etat = "erreur"
         raise ErreurMoteur(tr("Le moteur ne répond pas après 4 minutes."))
+
+    # ------------------------------------------------------------ moteur commun (gardien)
+    def _inscrire(self):
+        """Photo utilise le moteur : le gardien le garde allumé tant que ce fichier (et Photo) existent."""
+        DOSSIER_GARDIEN.joinpath("clients").mkdir(parents=True, exist_ok=True)
+        pid = os.getpid()
+        DOSSIER_GARDIEN.joinpath("clients", str(pid)).write_text(
+            f"{pid} {gardien_moteur.heure_creation(pid)} Pixane Photo", encoding="utf-8")
+        self._inscrit = True
+
+    def _desinscrire(self):
+        if self._inscrit:
+            DOSSIER_GARDIEN.joinpath("clients", str(os.getpid())).unlink(missing_ok=True)
+            self._inscrit = False
+
+    @staticmethod
+    def _ecrire_commande(install: dict):
+        arguments = ["main.py", "--listen", "127.0.0.1", "--port", str(PORT_INTERNE), "--disable-auto-launch"]
+        if install["chemins_modeles"]:
+            arguments += ["--extra-model-paths-config", install["chemins_modeles"]]
+        arguments += options_memoire(Path(install["dir"]))
+        commande = {"python": str(install["python"]), "dossier": str(install["dir"]), "arguments": arguments,
+                    "journal": str(DOSSIER_APP / "moteur.log"), "par": "Pixane Photo"}
+        temporaire = DOSSIER_GARDIEN / "commande.json.tmp"
+        temporaire.write_text(json.dumps(commande, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temporaire, DOSSIER_GARDIEN / "commande.json")
+
+    @staticmethod
+    def _gardien_en_marche() -> bool:
+        k = ctypes_kernel32()
+        h = k.OpenMutexW(0x00100000, False, "Local\\PixaneGardienMoteur")   # SYNCHRONIZE
+        if h:
+            k.CloseHandle(h)
+            return True
+        return False
+
+    def _lancer_gardien(self, install: dict):
+        if self._gardien_en_marche():
+            return
+        script = Path(__file__).with_name("gardien_moteur.py")
+        # indépendant de Photo (il survit à sa fermeture tant qu'un autre logiciel Pixane utilise le moteur)
+        subprocess.Popen([str(install["python"]), str(script), str(DOSSIER_GARDIEN)], cwd=str(DOSSIER_GARDIEN),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+                         | 0x01000000, close_fds=True)            # CREATE_BREAKAWAY_FROM_JOB
+        for _ in range(50):
+            if self._gardien_en_marche():
+                return
+            time.sleep(0.1)
+
+    @staticmethod
+    def _demander(demande: str, attente: float = 30):
+        """Demande au gardien (redemarrer, arreter), puis attend qu'il l'ait prise."""
+        f = DOSSIER_GARDIEN / "demande"
+        f.write_text(demande, encoding="utf-8")
+        debut = time.time()
+        while f.exists() and time.time() - debut < attente:
+            time.sleep(0.2)
+
+    @staticmethod
+    def _etat_gardien() -> str:
+        try:
+            return (DOSSIER_GARDIEN / "etat").read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+
+    def arreter_pour_tous(self):
+        """ComfyUI va être remplacé : le moteur commun est arrêté (pour tous les logiciels) jusqu'au redémarrage."""
+        if not self.externe and self._gardien_en_marche():
+            self._demander("arreter")
+            debut = time.time()
+            while self._repond(f"http://127.0.0.1:{PORT_INTERNE}") and time.time() - debut < 20:
+                time.sleep(0.5)
+        self.etat = "arrêté"
 
     def _verifier_noeuds(self):
         """Lit ce que ComfyUI a (extensions, modèles). S'il manque quelque chose, Pixane le proposera
@@ -252,32 +332,10 @@ class Moteur:
                 pass
         return self._memoire
 
-    def _adopter_orphelin(self):
-        """Moteur sur le port de Photo sans le programme qui l'a lancé (session coupée) : repris s'il s'agit bien du
-        ComfyUI de la Suite, puis arrêté avec Photo ; jamais un autre programme."""
-        try:
-            install = trouver_comfyui()
-            o = travail_windows.orphelin(PORT_INTERNE, Path(install["dir"])) if install else None
-            if o:
-                for pid in o:
-                    travail_windows.attacher(pid)
-                self._adopte = o
-        except Exception:                  # vérification impossible : on le laisse tel quel
-            pass
-
     def arreter(self):
+        """Photo n'utilise plus le moteur (fermeture) : désinscrit ; le gardien l'arrête si plus personne ne s'en sert."""
         self._arret.set()
-        if self._adopte:
-            for pid in reversed(self._adopte):
-                travail_windows.arreter_programme(pid)
-            self._adopte = None
-        if self.processus and self.processus.poll() is None:
-            self.processus.terminate()
-            try:
-                self.processus.wait(10)
-            except subprocess.TimeoutExpired:
-                self.processus.kill()
-        self.processus = None
+        self._desinscrire()
         self.etat = "arrêté"
 
     # ------------------------------------------------------------ travail

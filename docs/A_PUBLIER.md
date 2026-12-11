@@ -12,9 +12,10 @@ la 0.31.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
-- **Moteur IA** : si Pixane Photo plantait ou était fermé de force, le moteur IA qu'il avait démarré restait ouvert
-  (plusieurs Go de mémoire occupés jusqu'au redémarrage du PC). Il est maintenant arrêté par Windows en même temps que
-  Pixane Photo, et un moteur resté d'une session coupée est repris puis arrêté à la fermeture.
+- **Moteur IA commun à la Suite** : Pixane Photo et Pixane Video partagent un seul moteur IA, tenu par un petit gardien.
+  Fermer l'un des logiciels ne coupe plus le moteur à l'autre ; le moteur s'arrête quand le dernier logiciel Pixane se
+  ferme, même s'il plante (avant, un moteur pouvait rester ouvert et occuper plusieurs Go de mémoire jusqu'au
+  redémarrage du PC).
 
 ## À mettre à jour le jour de la publication
 

@@ -2428,7 +2428,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         fond = fond or "fond" in cocher
         f = FenetreInstallation(self, dossier=dossier, schnell=schnell, kontext=kontext, profondeur=profondeur,
                                 description=description, visages=visages, fond=fond)
-        f.commence.connect(self.moteur.arreter)      # ComfyUI ne doit pas tourner pendant qu'on le remplace
+        f.commence.connect(self.moteur.arreter_pour_tous)  # ComfyUI ne doit pas tourner pendant qu'on le remplace
         f.installe.connect(lambda _d: self._redemarrer_moteur())
         f.exec()
         if self.moteur.etat == "arrêté":               # arrêté en route : on relance l'ancien
@@ -2554,6 +2554,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def _redemarrer_moteur(self):
         self.moteur.arreter()
         self.moteur = Moteur()
+        self.moteur.relance = True          # le gardien relance le moteur commun (nouvelles extensions, options)
         self.etat_moteur.emit(tr("démarrage…"))
         self._demarrer_moteur()
 
