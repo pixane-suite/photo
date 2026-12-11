@@ -731,10 +731,16 @@ class ActionsPhotoIA:
                     zg |= zones[i]
                 if not zg.any():
                     continue
-                # trous entre éléments proches comblés (morceaux de canapé, guitare entre deux personnes : défaut 6)
+                # trous entre éléments proches comblés (morceaux de canapé, guitare entre deux personnes : défaut 6).
+                # Pas pour du texte seul : le panneau entre des lettres très espacées était pris en entier, Qwen
+                # enlevait tout le carré de « gonna make you sweat » (C+C, 11/12/2026)
                 n = max(15, int(0.05 * max(H, W))) | 1
-                ferme = cv2.morphologyEx(zg.astype(np.uint8), cv2.MORPH_CLOSE,
-                                         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))) > 0
+                zo = np.zeros_like(zone)                   # (seulement les objets ; le texte ajouté tel quel)
+                for i in g:
+                    if elements[i][0] != fond_choix.TEXTE:
+                        zo |= zones[i]
+                ferme = (cv2.morphologyEx(zo.astype(np.uint8), cv2.MORPH_CLOSE,
+                                          cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))) > 0) | zg
                 if hors_comble is not None and hors_comble.shape == zg.shape:
                     ferme &= ~hors_comble | zg
                 zg = ferme
