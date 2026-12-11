@@ -20,7 +20,7 @@ from pathlib import Path
 
 import websocket
 
-from . import recettes
+from . import recettes, travail_windows
 from .langue import tr
 
 DOSSIER_APP = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Pixane"
@@ -149,6 +149,7 @@ class Moteur:
         self._memoire: float | None = None
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
         self._gros: set[str] = set()      # gros modèles (Flux, Qwen…) chargés par les dernières recettes
+        self._adopte: tuple[int, int] | None = None  # moteur resté d'une session coupée : repris, arrêté avec Photo
 
     # ------------------------------------------------------------------ réseau
     def _requete(self, chemin: str, donnees: bytes | None = None, type_contenu: str = "application/json",
@@ -177,6 +178,8 @@ class Moteur:
         for port in (PORT_EXTERNE, PORT_INTERNE):
             url = f"http://127.0.0.1:{port}"
             if self._repond(url):
+                if port == PORT_INTERNE and self.processus is None and self._adopte is None:
+                    self._adopter_orphelin()
                 self.url = url
                 self.externe = port == PORT_EXTERNE
                 self._verifier_noeuds()
@@ -201,6 +204,8 @@ class Moteur:
         commande += options_memoire(Path(install["dir"]))
         self.processus = subprocess.Popen(commande, cwd=install["dir"], stdout=journal, stderr=subprocess.STDOUT,
                                           stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+        # attaché à Photo : arrêté par Windows si Photo plante ou est fermé de force (sinon il resterait ouvert)
+        travail_windows.attacher(self.processus.pid)
         self.url = f"http://127.0.0.1:{PORT_INTERNE}"
         debut = time.time()
         while time.time() - debut < 240:
@@ -212,6 +217,8 @@ class Moteur:
                 raise ErreurMoteur(tr("Le moteur s'est arrêté au démarrage. Détails : {fichier}",
                                       fichier=DOSSIER_APP / 'moteur.log'))
             if self._repond(self.url):
+                # le vrai Python (lancé par celui de .venv) a pu naître avant le rattachement : rattaché aussi
+                travail_windows.attacher(travail_windows.programme_du_port(PORT_INTERNE))
                 self._verifier_noeuds()
                 self.etat = "prêt"
                 signaler(tr("prêt"))
@@ -245,8 +252,25 @@ class Moteur:
                 pass
         return self._memoire
 
+    def _adopter_orphelin(self):
+        """Moteur sur le port de Photo sans le programme qui l'a lancé (session coupée) : repris s'il s'agit bien du
+        ComfyUI de la Suite, puis arrêté avec Photo ; jamais un autre programme."""
+        try:
+            install = trouver_comfyui()
+            o = travail_windows.orphelin(PORT_INTERNE, Path(install["dir"])) if install else None
+            if o:
+                for pid in o:
+                    travail_windows.attacher(pid)
+                self._adopte = o
+        except Exception:                  # vérification impossible : on le laisse tel quel
+            pass
+
     def arreter(self):
         self._arret.set()
+        if self._adopte:
+            for pid in reversed(self._adopte):
+                travail_windows.arreter_programme(pid)
+            self._adopte = None
         if self.processus and self.processus.poll() is None:
             self.processus.terminate()
             try:

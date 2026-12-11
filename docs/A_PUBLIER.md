@@ -12,6 +12,10 @@ la 0.31.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Moteur IA** : si Pixane Photo plantait ou était fermé de force, le moteur IA qu'il avait démarré restait ouvert
+  (plusieurs Go de mémoire occupés jusqu'au redémarrage du PC). Il est maintenant arrêté par Windows en même temps que
+  Pixane Photo, et un moteur resté d'une session coupée est repris puis arrêté à la fermeture.
+
 ## À mettre à jour le jour de la publication
 
 - [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C., et **ESSAI = False** (le fichier publié ne doit pas
