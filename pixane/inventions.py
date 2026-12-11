@@ -21,16 +21,16 @@ from PIL import Image
 from . import recettes
 
 PART_MAXI = 0.5          # « lettres » sur plus de la moitié de la zone : sans doute une matière lue comme du texte
-PART_MOTS = 0.8          # cadres des mots refaits en entier s'ils couvrent moins de 80 % de la zone
+BORD_MOT = 0.12          # bord refait autour des lettres : 12 % de la hauteur du texte
 TOURS = 2                # LaMa repasse une 2e fois si des lettres se lisent encore
 MINI = 20                # moins de 20 pixels de lettres : rien
 
 
 def lettres_dans(rgb: np.ndarray, zone: np.ndarray, mots_entiers: bool = False) -> np.ndarray | None:
     """Lettres repérées dans la zone (bool, avec leur bord adouci), ou None (rien, ou repérage absent).
-    mots_entiers : le cadre entier des mots (dans la zone) plutôt que le tracé des lettres. Essai du 11/12/2026 :
-    LaMa sur le seul tracé laissait le fantôme du contour, encore lisible (« NANE ») ; dans la zone, tout est de
-    toute façon refait par l'IA, le cadre entier peut donc être refait."""
+    mots_entiers : bord large, proportionnel à la hauteur du texte. Essai du 11/12/2026 : LaMa sur le seul tracé
+    laissait le fantôme du contour, encore lisible (« NANE ») ; le cadre entier du mot, lui, barbouillait ce qui le
+    traverse (une guitare)."""
     from . import fond_auto
     if not fond_auto.modele_texte_present() or not zone.any():
         return None
@@ -45,14 +45,12 @@ def lettres_dans(rgb: np.ndarray, zone: np.ndarray, mots_entiers: bool = False) 
     if lt.sum() < MINI or lt.sum() > PART_MAXI * zone.sum():
         return None
     H, W = zone.shape
-    if mots_entiers:
-        cadres = np.zeros(zone.shape, bool)
-        for b in liste:
-            cadres |= b
-        cadres &= zone
-        if cadres.sum() <= PART_MOTS * zone.sum():
-            lt = cadres
     r = max(2, round(0.003 * max(H, W)))
+    if mots_entiers:
+        # bord proportionnel à la hauteur du texte (le contour fantôme d'un grand titre est large), sans prendre
+        # tout le cadre du mot : la guitare qui traverse le titre restait barbouillée (Calogero 1987, 11/12/2026)
+        hauteurs = [int(np.ptp(np.nonzero(b.any(axis=1))[0])) + 1 for b in liste]
+        r = max(r, round(BORD_MOT * max(hauteurs)))
     lt = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
     return lt & zone
 
