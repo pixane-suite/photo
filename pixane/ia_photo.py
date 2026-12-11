@@ -18,6 +18,8 @@ from .document import FORMAT_IMAGE, tableau
 from .langue import tr
 from .moteur import ErreurMoteur
 
+RESTE = 30.0      # écart (0..255) sous lequel un petit objet coché est resté tel quel après Qwen (11/12/2026)
+
 
 def cv2_resize(a: np.ndarray, taille: tuple[int, int], proche: bool = False) -> np.ndarray:
     """Redimensionne (largeur, hauteur) : réduction douce, agrandissement net, ou au plus proche (masques)."""
@@ -855,6 +857,9 @@ class ActionsPhotoIA:
         # restaient, essais du 09/12/2026) est cherchée par SAM dans le résultat ; un autre tirage est alors fait
         # (ou un objet coché : une voiture redessinée au lieu d'être enlevée)
         personnes_c = []                                    # (mot, masque dans le canevas)
+        # petits objets cochés (un arc, une flèche : longs et fins, sous les 2 % de l'image) : pas recherchés par SAM
+        # (peu fiable sur un objet fin), mais comparés à l'origine ; resté presque identique = gardé par Qwen
+        fins = []
         if groupes and elements:
             from . import fond_choix
             for mot, m, _o in elements:
@@ -864,6 +869,8 @@ class ActionsPhotoIA:
                     # contrôlé seulement s'il est grand ; une personne toujours
                     if mc.sum() > (0.002 if mot == "person" else 0.02) * m.size:
                         personnes_c.append((mot, mc))
+                    elif mot != "person" and mc.sum() > 50:
+                        fins.append(mc)
 
         def personnes_restees(img: QImage, annuler) -> tuple[int, list]:
             """-> (nombre d'éléments cochés encore là, leurs formes dans le canevas : la trouvée et celle d'origine)."""
@@ -905,6 +912,24 @@ class ActionsPhotoIA:
                 print("éléments restés :", n, "sur", len(personnes_c), flush=True)
             return n, restes
 
+        def objets_restes(img: QImage) -> list:
+            """Petits objets cochés que Qwen a laissés tels quels (l'arc et la flèche de Robin des Bois, essais du
+            11/12/2026) : à leur place, le résultat ressemble encore à la photo d'origine (aussi peu changé que ce que
+            Qwen devait garder autour)."""
+            if not fins:
+                return []
+            try:
+                r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+                if r.shape[:2] != (c[3], c[2]):
+                    r = cv2.resize(np.ascontiguousarray(r), (c[2], c[3]), interpolation=cv2.INTER_AREA)
+                org = rgb[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+                ecart = np.abs(r.astype(np.int16) - org.astype(np.int16)).max(axis=2)
+                garde = ~zone[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+                base = float(np.median(ecart[garde])) if garde.any() else 4.0
+                return [mc for mc in fins if float(np.median(ecart[mc])) < max(RESTE, 3.0 * base)]   # arc gardé : 19 ; enlevé : 139
+            except Exception:
+                return []
+
         def effacer_restes(img: QImage, restes: list, annuler) -> QImage:
             """Dernier recours : ce que Qwen garde encore après un 2e tirage (une danseuse sur un fond blanc, la main
             d'un archer, essais du 10/12/2026) est effacé par LaMa, à partir des alentours. LaMa travaille sur le
@@ -937,7 +962,7 @@ class ActionsPhotoIA:
                 return img
 
         def controler(img, annuler, progres):
-            if (tache is None and not personnes_c) or "nom" not in canevas_nom:
+            if (tache is None and not personnes_c and not fins) or "nom" not in canevas_nom:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
             n, restes = personnes_restees(img, annuler)
@@ -945,8 +970,10 @@ class ActionsPhotoIA:
                 print("détail de la tache :", round(d, 2), flush=True)
             # trop de détail aussi : Qwen a recopié des photos voisines sur un fond blanc uni (essais du 09/12/2026)
             juste = lambda x: abs(float(np.log(max(x, 1e-3))))       # 0 = autant de détail que le tour
-            if (0.4 <= d <= 3.0 and n == 0) or annuler.is_set():
+            if annuler.is_set():
                 return img, True
+            if 0.4 <= d <= 3.0 and n == 0:
+                return effacer_restes(img, objets_restes(img), annuler), True
             meilleur, restes_m = img, restes
             try:
                 p, sorties, morceaux = recettes.recuperer_fond_groupes(
@@ -963,7 +990,7 @@ class ActionsPhotoIA:
                             meilleur, restes_m = autre, restes2
             except Exception:                               # le moteur refuse : la première reste
                 pass
-            return effacer_restes(meilleur, restes_m, annuler), True
+            return effacer_restes(meilleur, restes_m + objets_restes(meilleur), annuler), True
 
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,

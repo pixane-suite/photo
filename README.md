@@ -925,7 +925,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
 - **Enlever ce qui est coché** : l'IA reconstruit le fond derrière ; ce qui n'est pas coché est **protégé** et ne
   bouge pas. Un objet tenu par une personne enlevée (guitare, sac, parapluie) part avec elle. Si l'IA a gardé (ou
   redessiné) une personne ou un objet coché, Pixane Photo le voit et refait un essai tout seul (un peu plus long) ; s'il reste encore, ou si un morceau
-  de la personne a été redessiné (une main), il est effacé à partir des alentours ;
+  de la personne a été redessiné (une main), il est effacé à partir des alentours. Un petit objet coché, long et fin
+  (un arc, une flèche, un bâton), que l'IA aurait laissé tel quel est effacé de la même façon ;
 - **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
   puis relancez Récupérer le fond.
 - **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :

@@ -16,7 +16,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   lettres écrites par l'IA dans la zone (quand elle coupe un titre : « CHU9987 ») ou dans l'ajout d'Agrandir, et un
   personnage dessiné à la place de ce qu'on efface, sont refaits par LaMa ; rien ne change hors de la zone.
 - **Récupérer le fond sans sélection** : une personne que l'IA garde même au 2e tirage (une danseuse), ou un morceau
-  d'elle redessiné à sa place (la main d'un archer), est effacé en dernier recours par LaMa, sur le morceau seulement.
+  d'elle redessiné à sa place (la main d'un archer), est effacé en dernier recours par LaMa, sur le morceau seulement ;
+  de même pour un petit objet coché laissé tel quel (l'arc et la flèche de l'archer).
 - **PC à court de mémoire pendant un gros calcul** : avant de charger Flux ou Qwen, Pixane Photo vérifie la mémoire
   libre ; si elle manque, il vide le moteur commun (modèles laissés par un autre logiciel ou une session précédente)
   puis fait une courte pause ; si le moteur calcule pour Pixane Video ouvert en même temps, Photo attend la fin.
