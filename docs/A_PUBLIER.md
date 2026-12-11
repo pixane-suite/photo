@@ -4,22 +4,13 @@ Carnet tenu à chaque modification (consigne de Christophe, 11/11/2026) : on ne 
 plusieurs modifications. Ce jour-là, tout ce qui est listé ici sert à mettre à jour le README, les notes de version,
 etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jour).
 
-**Dernière publication : 0.30.1** (11/12/2026, GitHub pixane-suite/photo v0.30.1, version normale, signée : pixane-maj.json + .sig).
-Les installateurs fabriqués depuis portent le numéro 0.31.0 avec la marque « essai » :
-la 0.31.0 publiée sera proposée comme mise à jour à qui a un essai.
+**Dernière publication : 0.31.0** (11/12/2026, GitHub pixane-suite/photo v0.31.0, version normale, signée : pixane-maj.json + .sig).
+Les installateurs fabriqués depuis portent le numéro 0.32.0 avec la marque « essai » :
+la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
-- **Filtres > Ajouter du grain** : quantité, taille (grain fin de capteur à gros grain de pellicule), grain gris ou
-  coloré, moins de grain dans les clairs et les sombres ; utile aussi pour donner le grain de la photo à une zone refaite.
-- **Filtres > Adoucir les bords du calque** : le contour de ce qui est visible dans le calque (personne détourée, objet
-  collé…) devient progressif, vers l'intérieur (pas de halo, l'objet ne grossit pas) ; dans la sélection s'il y en a une.
-
 ## Corrections
-
-- **Temps d'un travail IA** : le temps écoulé et la barre repartaient de zéro à chaque phase d'un même travail (calcul,
-  décodage, finition…). Ils comptent maintenant le travail entier, la barre ne recule plus, et le temps restant porte
-  sur tout le travail (d'après sa durée mesurée la fois d'avant sur ce PC).
 
 ## À mettre à jour le jour de la publication
 
