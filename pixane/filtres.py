@@ -1,5 +1,5 @@
 """Filtres (menu Filtres) : flou gaussien, flou de mouvement, flou radial, flou de l'objectif, flou de surface,
-réduction du bruit, netteté, vignette.
+réduction du bruit, netteté, vignette, ajouter du grain, adoucir les bords du calque.
 
 Calcul pur sur des tableaux RGBA uint8 (couleurs non prémultipliées), ou float32 sur la même échelle 0..255 pour un
 calque 16 bits (le résultat est alors rendu en float, sans arrondi : voir appliquer_calque). Les flous travaillent en couleurs
@@ -36,6 +36,10 @@ FILTRES = {
     "correction": [("deformation", "Déformation (− corrige un coussin, + corrige un tonneau)", -100, 100, 0, ""),
                    ("vignetage", "Vignetage (+ éclaircit les coins sombres)", -100, 100, 0, ""),
                    ("franges", "Franges de couleur (rouge / cyan sur les bords)", -100, 100, 0, "")],
+    "grain": [("quantite", "Quantité", 1, 100, 25, ""), ("taille", "Taille du grain", 1, 10, 2, ""),
+              ("couleur", "Grain de couleur", 0, 100, 0, " %"),
+              ("tons", "Moins dans les clairs et les sombres", 0, 100, 60, " %")],
+    "bords": [("largeur", "Largeur", 1, 300, 12, " px")],
 }
 
 
@@ -43,7 +47,7 @@ def noms() -> dict:
     return {"flou": tr("Flou gaussien"), "mouvement": tr("Flou de mouvement"), "radial": tr("Flou radial"),
             "objectif": tr("Flou de l'objectif"), "surface": tr("Flou de surface"), "bruit": tr("Réduction du bruit"),
             "nettete": tr("Netteté"), "vignette": tr("Vignette"), "correction": tr("Correction de l'objectif"),
-            **effets.noms()}
+            "grain": tr("Ajouter du grain"), "bords": tr("Adoucir les bords du calque"), **effets.noms()}
 
 
 def libelles() -> dict:
@@ -55,6 +59,9 @@ def libelles() -> dict:
             "Taille du centre": tr("Taille du centre"), "Douceur": tr("Douceur"),
             "Rond (0 = suit le cadre)": tr("Rond (0 = suit le cadre)"),
             "Méthode": tr("Méthode"),
+            "Taille du grain": tr("Taille du grain"), "Grain de couleur": tr("Grain de couleur"),
+            "Moins dans les clairs et les sombres": tr("Moins dans les clairs et les sombres"),
+            "Largeur": tr("Largeur"),
             "Centre horizontal": tr("Centre horizontal"), "Centre vertical": tr("Centre vertical"),
             "Reflets lumineux": tr("Reflets lumineux"), "Seuil des reflets": tr("Seuil des reflets"),
             "Déformation (− corrige un coussin, + corrige un tonneau)":
@@ -388,6 +395,47 @@ def correction_objectif(t: np.ndarray, p: dict) -> np.ndarray:
     return out
 
 
+def ajouter_grain(t: np.ndarray, p: dict) -> np.ndarray:
+    """Filtre > Ajouter du grain : grain gris (pellicule) ou coloré (capteur), plus ou moins gros, atténué dans les
+    clairs et les sombres comme sur une vraie photo. Tirage fixe : l'aperçu montre exactement le résultat."""
+    h, w = t.shape[:2]
+    rng = np.random.default_rng(20261211)
+    taille = float(p["taille"])
+    couleur = p["couleur"] / 100
+
+    def tirage(n: int) -> np.ndarray:
+        b = rng.standard_normal((h, w, n) if n > 1 else (h, w), dtype=np.float32)
+        if taille > 1:                                   # gros grain : bruit flouté, puis remis au même contraste
+            import cv2
+            b = cv2.GaussianBlur(b, (0, 0), (taille - 1) * 0.35, borderType=cv2.BORDER_REFLECT)
+            b /= max(float(b.std()), 1e-6)
+        return b
+    bruit = tirage(1)[..., None]
+    if couleur > 0:
+        bruit = (1 - couleur) * bruit + couleur * tirage(3)
+    rgb = t[..., :3].astype(np.float32)
+    lum = np.clip((0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]) / 255, 0, 1)
+    poids = 1 - p["tons"] / 100 * 0.85 * (2 * lum - 1) ** 2
+    rgb = rgb + bruit * (p["quantite"] / 100 * 40) * poids[..., None]
+    out = t.copy()
+    out[..., :3] = _fin(rgb if t.dtype.kind == "f" else np.clip(rgb, 0, 255), t)
+    return out
+
+
+def adoucir_bords_calque(t: np.ndarray, p: dict) -> np.ndarray:
+    """Filtre > Adoucir les bords du calque : le contour de ce qui est visible devient progressif, vers l'intérieur
+    (l'objet ne grossit pas, aucun halo) ; le bord du calque compte comme un contour."""
+    import cv2
+    a = t[..., 3].astype(np.float32)
+    plein = np.pad((a >= 127.5).astype(np.uint8), 1)                # extérieur du calque : transparent
+    d = cv2.distanceTransform(plein, cv2.DIST_L2, 5)[1:-1, 1:-1]
+    x = np.clip(d / max(1.0, float(p["largeur"])), 0, 1)
+    poids = x * x * (3 - 2 * x)                                     # montée douce
+    out = t.copy()
+    out[..., 3] = _fin(a * poids, t)
+    return out
+
+
 # ------------------------------------------------------------------ teinte d'une photo (restauration IA)
 def _ycbcr(rgb: np.ndarray):
     f = rgb[..., :3].astype(np.float32)
@@ -413,7 +461,8 @@ def garder_teinte(original: np.ndarray, resultat: np.ndarray) -> np.ndarray:
 
 FONCTIONS = {"flou": flou_gaussien, "mouvement": flou_mouvement, "radial": flou_radial, "objectif": flou_objectif,
              "surface": flou_surface, "bruit": reduire_bruit, "nettete": nettete,
-             "vignette": vignette, "correction": correction_objectif}
+             "vignette": vignette, "correction": correction_objectif, "grain": ajouter_grain,
+             "bords": adoucir_bords_calque}
 BASE = tuple(FILTRES)                     # filtres du haut du menu ; les effets sont rangés dans des sous-menus
 FILTRES.update(effets.EFFETS)
 FONCTIONS.update(effets.FONCTIONS)

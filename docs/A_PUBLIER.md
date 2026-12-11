@@ -10,6 +10,11 @@ la 0.31.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
+- **Filtres > Ajouter du grain** : quantité, taille (grain fin de capteur à gros grain de pellicule), grain gris ou
+  coloré, moins de grain dans les clairs et les sombres ; utile aussi pour donner le grain de la photo à une zone refaite.
+- **Filtres > Adoucir les bords du calque** : le contour de ce qui est visible dans le calque (personne détourée, objet
+  collé…) devient progressif, vers l'intérieur (pas de halo, l'objet ne grossit pas) ; dans la sélection s'il y en a une.
+
 ## Corrections
 
 - **Temps d'un travail IA** : le temps écoulé et la barre repartaient de zéro à chaque phase d'un même travail (calcul,

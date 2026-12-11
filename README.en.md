@@ -70,7 +70,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 **Adjustments and filters**
 - Image adjustments with an **Auto** button (brightness, contrast, saturation, hue, temperature, sharpness)
 - **Levels**, **Curves**, **Colour balance**, **Black & white** (with sepia toning), **Vibrance**, **Photo filter**, **Channel mixer**, **Gradient map**, **Replace colour**, Invert, Threshold, Posterize
-- Filters: Gaussian blur, motion blur, **radial blur**, **lens blur**, **surface blur**, noise reduction, sharpen, vignette, **Liquify**, **lens correction**
+- Filters: Gaussian blur, motion blur, **radial blur**, **lens blur**, **surface blur**, noise reduction, sharpen, vignette, **Liquify**, **lens correction**, **add grain**, **soften layer edges**
 - **Creative effects**: retro (halftone, VHS, film, pixel art), painting (watercolour, oil, pencil, comic book), light (lens flare, sun rays, light leaks), miniature effect, borders and frames; **colours from another image**
 - Image size, **canvas size**, rotate, flip, straighten, **content-aware scale** (change the proportions without squashing the subject); transform a layer (size, rotation, **perspective**, **distort**, **warp**), **lossless** when shrinking then enlarging again (like a smart object); **perspective crop**
 - **Actions**: record a series of adjustments and filters, replay it in one click, also on a whole folder; they also record the selection, layers and AI tools
@@ -1702,7 +1702,13 @@ small disc; very bright points become **round highlights**: set their strength a
 **Sharpen** (amount, radius, threshold: Photoshop's unsharp mask), **Vignette** (darken or lighten the edges:
 strength, centre size, softness, round), **Lens correction** (*Distortion*: straightens lines curved like a
 barrel or a pincushion, the image is enlarged just enough to leave no empty corner; *Vignetting*: brightens dark
-corners; *Colour fringes*: removes red or cyan edges; set by hand, no camera profile). Same behaviour as
+corners; *Colour fringes*: removes red or cyan edges; set by hand, no camera profile), **Add grain** (*Amount*;
+*Grain size*: from 1, fine sensor grain, to 10, coarse film grain; *Colour grain*: 0 % = grey grain, 100 % = coloured
+grain; *Less in highlights and shadows*: like on a real photo, whites and blacks stay clean; also handy to give an area
+retouched or redone by the AI the same grain as the rest), **Soften layer edges** (*Width* in pixels: the outline of
+what is visible in the layer, for example a cut-out person or a pasted object, becomes gradual; it softens inwards,
+so the object does not grow and gets no halo; with a selection, only the edge inside it is softened. To soften the
+edge of a *selection* before a task: Select > Modify selection > Soften edges). Same behaviour as
 adjustments: live preview, selected layer, inside the
 selection if there is one, one step in Undo. They also work on a mask.
 

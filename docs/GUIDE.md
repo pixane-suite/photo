@@ -1671,7 +1671,14 @@ de couleur), **Netteté** (quantité, rayon, seuil : le masque flou de Photoshop
 éclaircir les bords : force, taille du centre, douceur, rond), **Correction de l'objectif** (*Déformation* :
 redresse les lignes courbées en tonneau ou en coussin, l'image est agrandie juste assez pour ne laisser aucun coin
 vide ; *Vignetage* : éclaircit les coins sombres ; *Franges de couleur* : enlève les liserés rouges ou cyan sur les
-bords ; réglage à la main, sans profil d'appareil). Même fonctionnement que les réglages : aperçu en
+bords ; réglage à la main, sans profil d'appareil), **Ajouter du grain** (*Quantité* ; *Taille du grain* : de 1, grain
+fin d'un capteur, à 10, gros grain d'une pellicule ; *Grain de couleur* : 0 % = grain gris, 100 % = grain coloré ;
+*Moins dans les clairs et les sombres* : comme sur une vraie photo, les blancs et les noirs restent propres ; pratique
+aussi pour qu'une zone retouchée ou refaite par l'IA ait le même grain que le reste), **Adoucir les bords du calque**
+(*Largeur* en pixels : le contour de ce qui est visible dans le calque, par exemple une personne détourée ou un objet
+collé, devient progressif ; il s'adoucit vers l'intérieur, l'objet ne grossit pas et ne prend pas de halo ; avec une
+sélection, seul le bord compris dedans est adouci. Pour adoucir le bord d'une *sélection* avant un travail : Sélection >
+Modifier la sélection > Adoucir les bords). Même fonctionnement que les réglages : aperçu en
 direct, calque choisi, dans la sélection s'il y en a une, une étape dans Annuler. Ils marchent aussi sur un masque.
 
 **Effets créatifs** (en bas du menu Filtres, même fonctionnement) :

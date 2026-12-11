@@ -1603,7 +1603,13 @@ small disc; very bright points become **round highlights**: set their strength a
 **Sharpen** (amount, radius, threshold: Photoshop's unsharp mask), **Vignette** (darken or lighten the edges:
 strength, centre size, softness, round), **Lens correction** (*Distortion*: straightens lines curved like a
 barrel or a pincushion, the image is enlarged just enough to leave no empty corner; *Vignetting*: brightens dark
-corners; *Colour fringes*: removes red or cyan edges; set by hand, no camera profile). Same behaviour as
+corners; *Colour fringes*: removes red or cyan edges; set by hand, no camera profile), **Add grain** (*Amount*;
+*Grain size*: from 1, fine sensor grain, to 10, coarse film grain; *Colour grain*: 0 % = grey grain, 100 % = coloured
+grain; *Less in highlights and shadows*: like on a real photo, whites and blacks stay clean; also handy to give an area
+retouched or redone by the AI the same grain as the rest), **Soften layer edges** (*Width* in pixels: the outline of
+what is visible in the layer, for example a cut-out person or a pasted object, becomes gradual; it softens inwards,
+so the object does not grow and gets no halo; with a selection, only the edge inside it is softened. To soften the
+edge of a *selection* before a task: Select > Modify selection > Soften edges). Same behaviour as
 adjustments: live preview, selected layer, inside the
 selection if there is one, one step in Undo. They also work on a mask.
 

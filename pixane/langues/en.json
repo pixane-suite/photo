@@ -2592,5 +2592,10 @@
  "Dans la barre (dans l'ordre)": "In the bar (in order)",
  "Personnaliser la barre d'accès rapide": "Customize the quick access bar",
  "Personnaliser la barre d'accès rapide…": "Customize the quick access bar…",
- "← Retirer": "← Remove"
+ "← Retirer": "← Remove",
+ "Ajouter du grain": "Add grain",
+ "Adoucir les bords du calque": "Soften layer edges",
+ "Taille du grain": "Grain size",
+ "Grain de couleur": "Color grain",
+ "Moins dans les clairs et les sombres": "Less in highlights and shadows"
 }

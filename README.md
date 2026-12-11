@@ -70,7 +70,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 **Réglages et filtres**
 - Réglages de l'image avec bouton **Auto** (luminosité, contraste, saturation, teinte, température, netteté)
 - **Niveaux**, **Courbes**, **Balance des couleurs**, **Noir et blanc** (avec virage sépia), **Vibrance**, **Filtre photo**, **Mélangeur de couches**, **Courbe de transfert de dégradé**, **Remplacer la couleur**, Négatif, Seuil, Postérisation
-- Filtres : flou gaussien, flou de mouvement, **flou radial**, **flou de l'objectif**, **flou de surface**, réduction du bruit, netteté, vignette, **Fluidité**, **correction de l'objectif**
+- Filtres : flou gaussien, flou de mouvement, **flou radial**, **flou de l'objectif**, **flou de surface**, réduction du bruit, netteté, vignette, **Fluidité**, **correction de l'objectif**, **ajouter du grain**, **adoucir les bords du calque**
 - **Effets créatifs** : rétro (demi-teinte, VHS, pellicule, pixel art), peinture (aquarelle, huile, crayon, bande dessinée), lumière (reflet d'objectif, rayons, fuites de lumière), effet miniature, bordures et cadres ; **couleurs d'une autre image**
 - Taille de l'image, **taille de la zone de travail**, pivoter, retourner, redresser, **mise à l'échelle d'après le contenu** (changer les proportions sans écraser le sujet) ; transformer un calque (taille, rotation, **perspective**, **distordre**, **déformation**), **sans perte** en réduisant puis réagrandissant (comme un objet dynamique) ; **recadrage en perspective**
 - **Actions** : enregistrer une suite de réglages et de filtres, la rejouer d'un clic, aussi sur tout un dossier ; elles enregistrent aussi la sélection, les calques et des outils IA
@@ -1767,7 +1767,14 @@ de couleur), **Netteté** (quantité, rayon, seuil : le masque flou de Photoshop
 éclaircir les bords : force, taille du centre, douceur, rond), **Correction de l'objectif** (*Déformation* :
 redresse les lignes courbées en tonneau ou en coussin, l'image est agrandie juste assez pour ne laisser aucun coin
 vide ; *Vignetage* : éclaircit les coins sombres ; *Franges de couleur* : enlève les liserés rouges ou cyan sur les
-bords ; réglage à la main, sans profil d'appareil). Même fonctionnement que les réglages : aperçu en
+bords ; réglage à la main, sans profil d'appareil), **Ajouter du grain** (*Quantité* ; *Taille du grain* : de 1, grain
+fin d'un capteur, à 10, gros grain d'une pellicule ; *Grain de couleur* : 0 % = grain gris, 100 % = grain coloré ;
+*Moins dans les clairs et les sombres* : comme sur une vraie photo, les blancs et les noirs restent propres ; pratique
+aussi pour qu'une zone retouchée ou refaite par l'IA ait le même grain que le reste), **Adoucir les bords du calque**
+(*Largeur* en pixels : le contour de ce qui est visible dans le calque, par exemple une personne détourée ou un objet
+collé, devient progressif ; il s'adoucit vers l'intérieur, l'objet ne grossit pas et ne prend pas de halo ; avec une
+sélection, seul le bord compris dedans est adouci. Pour adoucir le bord d'une *sélection* avant un travail : Sélection >
+Modifier la sélection > Adoucir les bords). Même fonctionnement que les réglages : aperçu en
 direct, calque choisi, dans la sélection s'il y en a une, une étape dans Annuler. Ils marchent aussi sur un masque.
 
 **Effets créatifs** (en bas du menu Filtres, même fonctionnement) :
