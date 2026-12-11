@@ -65,7 +65,9 @@ tout seul :
 **Sur tous les PC**, avant un calcul qui charge un gros modèle, Pixane Photo vérifie qu'il reste assez de mémoire
 libre. Sinon, il vide d'abord le moteur IA (même des modèles laissés par Pixane Video, Pixane Motion ou une session
 précédente, puisque le moteur est commun) et attend quelques secondes que Windows rende la mémoire. Le PC ne se
-retrouve plus à court de mémoire.
+retrouve plus à court de mémoire. Si Pixane Video (ou Motion) est ouvert en même temps et que le moteur calcule pour
+lui, Pixane Photo attend la fin de ce calcul avant de lancer le sien (message « En attente : le moteur IA travaille pour
+un autre logiciel de la Suite ») : leurs gros modèles ne sont jamais chargés ensemble.
 
 Ces choix se changent dans **Édition > Préférences > Intelligence artificielle**. Ces réglages n'ont pas pu être
 essayés sur un vrai PC à 16 Go : les durées sont des estimations.

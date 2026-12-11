@@ -19,7 +19,7 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   d'elle redessiné à sa place (la main d'un archer), est effacé en dernier recours par LaMa, sur le morceau seulement.
 - **PC à court de mémoire pendant un gros calcul** : avant de charger Flux ou Qwen, Pixane Photo vérifie la mémoire
   libre ; si elle manque, il vide le moteur commun (modèles laissés par un autre logiciel ou une session précédente)
-  puis fait une courte pause.
+  puis fait une courte pause ; si le moteur calcule pour Pixane Video ouvert en même temps, Photo attend la fin.
 - **Plantage possible en fermant une fenêtre** : le réglage « glisser sur un nom » lisait des noms déjà détruits.
 
 ## À mettre à jour le jour de la publication

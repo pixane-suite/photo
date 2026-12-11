@@ -66,5 +66,26 @@ with tempfile.TemporaryDirectory() as d:
     m._avant(prompt)
     verifier(appels == [], "modèles déjà chargés : pas de nouvelle vérification")
 
+    # 5. Photo et Video ouverts ensemble : le moteur calcule pour Video -> Photo attend la fin avant son gros calcul
+    import threading
+    files = iter([{"queue_running": [["video"]]}, {"queue_running": [["video"]]}, {"queue_pending": [["video"]]}])
+    m._json = lambda chemin, *a, **k: next(files, {"queue_running": [], "queue_pending": []})
+    etapes = []
+    t = time.time()
+    m._attendre_libre(threading.Event(), lambda i: etapes.append(i["etape"]))
+    verifier(len(etapes) == 3 and "autre logiciel" in etapes[0] and time.time() - t >= 2.5,
+             f"moteur occupé par un autre logiciel : attente ({len(etapes)} s), message affiché")
+    from pixane.moteur import Annule
+    m._json = lambda chemin, *a, **k: {"queue_running": [["video"]]}
+    stop = threading.Event()
+    stop.set()
+    try:
+        m._attendre_libre(stop, lambda i: None)
+        verifier(False, "Annuler pendant l'attente")
+    except Annule:
+        verifier(True, "Annuler pendant l'attente : arrêt immédiat")
+    m._json = lambda chemin, *a, **k: (_ for _ in ()).throw(OSError("pas de réponse"))
+    verifier(m._occupe() is False, "moteur qui ne répond pas à /queue : pas d'attente sans fin")
+
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.exit(1 if erreurs else 0)

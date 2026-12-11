@@ -374,6 +374,27 @@ class Moteur:
             self._faire_place(gros - self._gros)
         self._gros |= gros
 
+    def _occupe(self) -> bool:
+        """Le moteur commun calcule ou a des calculs en attente (pour un autre logiciel de la Suite : Photo ne lance
+        les siens qu'un à la fois)."""
+        try:
+            q = self._json("/queue", delai=5)
+            return bool(q.get("queue_running") or q.get("queue_pending"))
+        except (OSError, ValueError, AttributeError):
+            return False
+
+    def _attendre_libre(self, annuler: threading.Event, progres) -> None:
+        """Avant un gros calcul : attendre que le moteur ait fini le travail d'un autre logiciel de la Suite (Photo et
+        Video ouverts en même temps). Sinon leurs gros modèles (Qwen + Flux…) seraient chargés ensemble et la mémoire
+        déborderait. Ensuite seulement, _avant vérifie la place et vide le moteur si besoin."""
+        debut = time.time()
+        while self._occupe():
+            if annuler.is_set():
+                raise Annule()
+            progres({"secondes": time.time() - debut, "fraction": None, "restant": None,
+                     "etape": tr("En attente : le moteur IA travaille pour un autre logiciel de la Suite")})
+            time.sleep(1)
+
     def _faire_place(self, nouveaux: set[str]) -> None:
         """Avant de charger de gros modèles : assez de mémoire vive libre ? Sinon tout est déchargé (y compris ce
         qu'un autre logiciel de la Suite ou une session précédente a laissé dans le moteur commun), puis pause le
@@ -419,6 +440,8 @@ class Moteur:
         `progres` reçoit un dict {secondes, etape, fraction (0..1 ou None), restant (s ou None)}.
         """
         with self._verrou:
+            if self.gros_modeles(prompt):
+                self._attendre_libre(annuler, progres)
             self._avant(prompt)
             suivi = Suivi(prompt, nb_morceaux)
             ws = self._ouvrir_ws()

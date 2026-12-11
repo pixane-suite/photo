@@ -327,6 +327,7 @@
  "Ellipse": "Ellipse",
  "En % de la taille des lettres": "As a % of the letter size",
  "En attente du moteur": "Waiting for the engine",
+ "En attente : le moteur IA travaille pour un autre logiciel de la Suite": "Waiting: the AI engine is working for another program of the Suite",
  "En cours : {nom} ({k} / {n})": "Processing: {nom} ({k} / {n})",
  "Encodeur de texte CLIP": "CLIP text encoder",
  "Encodeur de texte T5": "T5 text encoder",

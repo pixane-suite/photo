@@ -61,7 +61,9 @@ all fit in the graphics card: the rest goes through the RAM. Under 24 GB, Pixane
 
 **On every PC**, before a calculation that loads a large model, Pixane Photo checks that enough memory is free. If
 not, it first empties the AI engine (even models left by Pixane Video, Pixane Motion or a previous session, since the
-engine is shared) and waits a few seconds for Windows to give the memory back. The PC no longer runs out of memory.
+engine is shared) and waits a few seconds for Windows to give the memory back. The PC no longer runs out of memory. If Pixane Video (or Motion) is open at the same time and the engine is working for it,
+Pixane Photo waits for that calculation to end before starting its own (message "Waiting: the AI engine is working for
+another program of the Suite"): their large models are never loaded together.
 
 These choices can be changed in **Edit > Preferences > Artificial intelligence**. They could not be tried on a real
 16 GB PC: the durations are estimates.
