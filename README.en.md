@@ -900,7 +900,8 @@ light is often part of the scenery:
   not move. An object held by a removed person (guitar, bag, umbrella) goes with them. If the AI kept (or redrew) a
   ticked person or object, Pixane Photo notices and makes another attempt by itself (a little longer); if it is still there, or if a
   piece of the person was redrawn (a hand), it is erased from its surroundings. A small ticked object, long and thin
-  (a bow, an arrow, a stick), that the AI left as it was is erased the same way;
+  (a bow, an arrow, a stick), that the AI left as it was is erased the same way. When what remains is large (a whole
+  person), erasing it would leave a blurry patch: that proposal is then shown only if there is no clean one;
 - **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
   the background again.
 - **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,

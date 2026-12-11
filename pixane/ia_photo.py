@@ -18,6 +18,7 @@ from .document import FORMAT_IMAGE, tableau
 from .langue import tr
 from .moteur import ErreurMoteur
 
+GRAND_RESTE = 0.015   # part du morceau refait au-delà de laquelle LaMa laisse une tache floue
 RESTE = 30.0      # écart (0..255) sous lequel un petit objet coché est resté tel quel après Qwen (11/12/2026)
 
 
@@ -930,6 +931,10 @@ class ActionsPhotoIA:
             except Exception:
                 return []
 
+        def grand_reste(restes: list) -> bool:
+            """Reste trop grand pour LaMa (le corps entier de l'archer : bande floue à sa place, 11/12/2026)."""
+            return bool(restes) and float(np.logical_or.reduce(restes).mean()) > GRAND_RESTE
+
         def effacer_restes(img: QImage, restes: list, annuler) -> QImage:
             """Dernier recours : ce que Qwen garde encore après un 2e tirage (une danseuse sur un fond blanc, la main
             d'un archer, essais du 10/12/2026) est effacé par LaMa, à partir des alentours. LaMa travaille sur le
@@ -973,7 +978,8 @@ class ActionsPhotoIA:
             if annuler.is_set():
                 return img, True
             if 0.4 <= d <= 3.0 and n == 0:
-                return effacer_restes(img, objets_restes(img), annuler), True
+                o = objets_restes(img)
+                return effacer_restes(img, o, annuler), not grand_reste(o)
             meilleur, restes_m = img, restes
             try:
                 p, sorties, morceaux = recettes.recuperer_fond_groupes(
@@ -990,7 +996,10 @@ class ActionsPhotoIA:
                             meilleur, restes_m = autre, restes2
             except Exception:                               # le moteur refuse : la première reste
                 pass
-            return effacer_restes(meilleur, restes_m + objets_restes(meilleur), annuler), True
+            tous = restes_m + objets_restes(meilleur)
+            # grand reste effacé par LaMa : proposition gardée seulement s'il n'y en a pas de propre (Photo montre
+            # les autres d'abord ; elle reste la seule si toutes en ont besoin)
+            return effacer_restes(meilleur, tous, annuler), not grand_reste(tous)
 
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,
