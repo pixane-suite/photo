@@ -21,7 +21,7 @@ from pathlib import Path
 
 import websocket
 
-from . import gardien_moteur, recettes
+from . import gardien_moteur, memoire, recettes
 from .langue import tr
 
 DOSSIER_APP = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Pixane"
@@ -29,6 +29,7 @@ DOSSIER_GARDIEN = DOSSIER_APP / "moteur"     # échange avec le gardien du moteu
 FICHIER_CONFIG = DOSSIER_APP / "config.json"
 PORT_EXTERNE = 8188   # ComfyUI Desktop, s'il est ouvert
 PORT_INTERNE = 8189   # notre moteur caché
+PAUSE_MEMOIRE = 20    # s : attente au plus, après avoir déchargé le moteur, que Windows rende la mémoire
 
 NOEUDS_NECESSAIRES = ["InpaintCropImproved", "INPAINT_InpaintWithModel", "UltimateSDUpscale"]
 
@@ -161,6 +162,7 @@ class Moteur:
         self._memoire: float | None = None
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
         self._gros: set[str] = set()      # gros modèles (Flux, Qwen…) chargés par les dernières recettes
+        self._tailles: dict[str, float] | None = None    # taille des modèles sur le disque (Go), lue une fois
         self._inscrit = False             # inscrit auprès du gardien du moteur commun
         self.relance = False              # au démarrage : demander au gardien de relancer le moteur (extensions)
 
@@ -368,7 +370,47 @@ class Moteur:
         gros = self.gros_modeles(prompt)
         if gros and self._gros and not gros <= self._gros:
             self.liberer()
+        if gros and not gros <= self._gros:
+            self._faire_place(gros - self._gros)
         self._gros |= gros
+
+    def _faire_place(self, nouveaux: set[str]) -> None:
+        """Avant de charger de gros modèles : assez de mémoire vive libre ? Sinon tout est déchargé (y compris ce
+        qu'un autre logiciel de la Suite ou une session précédente a laissé dans le moteur commun), puis pause le
+        temps que Windows rende la mémoire. Essais du 11/12/2026 : Flux resté chargé + Qwen = PC à court de mémoire.
+        Si la place manque encore après la pause, le calcul part quand même (Windows se sert du disque : plus lent)."""
+        manque = memoire.place_manquante(self._taille_go(nouveaux), self.memoire_graphique() or 0.0,
+                                         memoire.disponible_go())
+        if manque <= 0:
+            return
+        self.liberer()
+        debut = time.time()
+        meilleur, depuis = memoire.disponible_go(), debut
+        while time.time() - debut < PAUSE_MEMOIRE:
+            time.sleep(0.5)
+            libre = memoire.disponible_go()
+            if memoire.place_manquante(self._taille_go(nouveaux), self.memoire_graphique() or 0.0, libre) <= 0:
+                break
+            if libre > meilleur + 0.2:
+                meilleur, depuis = libre, time.time()
+            elif time.time() - depuis > 3:            # la mémoire ne remonte plus : petit PC, inutile d'attendre
+                break
+
+    def _taille_go(self, noms: set[str]) -> float:
+        """Taille sur le disque des modèles nommés, en Go (8 Go par modèle introuvable : on compte large)."""
+        if self._tailles is None:
+            self._tailles = {}
+            dossiers = self.dossiers_modeles()
+            for genre in ("diffusion_models", "unet", "text_encoders", "clip"):
+                for d in dossiers.get(genre, []):
+                    try:
+                        for f in Path(d).rglob("*"):
+                            if f.suffix.lower() in (".safetensors", ".gguf", ".sft", ".pt", ".bin", ".pth"):
+                                nom = f.relative_to(d).as_posix()
+                                self._tailles.setdefault(nom, f.stat().st_size / 1024 ** 3)
+                    except OSError:
+                        pass
+        return sum(self._tailles.get(n.replace("\\", "/"), 8.0) for n in noms)
 
     def executer(self, prompt: dict, sorties: dict[str, str], annuler: threading.Event,
                  progres=lambda info: None, nb_morceaux: int = 1) -> list[tuple[str, bytes]]:

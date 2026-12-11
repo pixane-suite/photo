@@ -14,6 +14,7 @@ from __future__ import annotations
 import sys
 
 PEU = 24.0                  # Go : en dessous, le PC a peu de mémoire pour les gros modèles
+MARGE = 3.0                 # Go laissés libres pour Windows et les autres logiciels avant un gros calcul
 CLE_MODE = "moteur_memoire"
 CLE_FOND = "fond_version"
 CLE_PREVENIR = "prevenir_memoire"
@@ -51,6 +52,46 @@ def ram_go() -> float:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
     except (ValueError, OSError, AttributeError):
         return 0.0
+
+
+def disponible_go() -> float:
+    """Mémoire vive libre maintenant, en Go (0 si on ne sait pas la lire). Essais : PIXANE_ESSAI_LIBRE=<Go>."""
+    import os
+    if os.environ.get("PIXANE_ESSAI_LIBRE"):
+        try:
+            return float(os.environ["PIXANE_ESSAI_LIBRE"])
+        except ValueError:
+            pass
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            class Etat(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            e = Etat()
+            e.dwLength = ctypes.sizeof(Etat)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(e)):
+                return e.ullAvailPhys / 1024 ** 3
+        except Exception:
+            pass
+        return 0.0
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_AVPHYS_PAGES") / 1024 ** 3
+    except (ValueError, OSError, AttributeError):
+        return 0.0
+
+
+def place_manquante(besoin_go: float, carte_go: float, libre_go: float) -> float:
+    """Go qui manquent pour charger des modèles de besoin_go (0 : assez de place). Une partie des modèles va sur la
+    carte graphique (carte_go) ; on garde MARGE Go pour Windows et les logiciels ouverts. libre_go 0 : inconnu."""
+    if libre_go <= 0 or besoin_go <= 0:
+        return 0.0
+    en_memoire_vive = max(2.0, besoin_go - 0.6 * max(carte_go, 0.0))
+    return max(0.0, en_memoire_vive + MARGE - libre_go)
 
 
 def peu_de_memoire() -> bool:

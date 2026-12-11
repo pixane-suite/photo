@@ -62,6 +62,11 @@ tout seul :
 - avant « Récupérer le fond », un message prévient que le calcul peut être long (de 10 à 30 minutes au lieu de 2 ou 3)
   et donne des conseils (fermer les autres programmes…), avec une case « Ne plus prévenir ».
 
+**Sur tous les PC**, avant un calcul qui charge un gros modèle, Pixane Photo vérifie qu'il reste assez de mémoire
+libre. Sinon, il vide d'abord le moteur IA (même des modèles laissés par Pixane Video, Pixane Motion ou une session
+précédente, puisque le moteur est commun) et attend quelques secondes que Windows rende la mémoire. Le PC ne se
+retrouve plus à court de mémoire.
+
 Ces choix se changent dans **Édition > Préférences > Intelligence artificielle**. Ces réglages n'ont pas pu être
 essayés sur un vrai PC à 16 Go : les durées sont des estimations.
 

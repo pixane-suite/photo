@@ -29,6 +29,8 @@ def verifier(ok, texte):
 
 # ---------------------------------------------------------------- 1. sans moteur
 # mémoire : Flux puis Qwen -> tout déchargé avant Qwen ; Qwen deux fois -> rien ; SAM (petit) -> rien
+from pixane import memoire as _memoire
+_memoire.disponible_go = lambda: 64.0      # PC avec assez de place (le manque de place : essai_memoire_place)
 m = Moteur()
 vide = []
 m.liberer = lambda: (vide.append(1), m._gros.clear())

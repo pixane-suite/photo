@@ -59,6 +59,10 @@ all fit in the graphics card: the rest goes through the RAM. Under 24 GB, Pixane
 - before "Recover the background", a message warns that the calculation can be long (10 to 30 minutes instead of 2 or
   3) and gives advice (close other programs…), with a "Don't warn me again" box.
 
+**On every PC**, before a calculation that loads a large model, Pixane Photo checks that enough memory is free. If
+not, it first empties the AI engine (even models left by Pixane Video, Pixane Motion or a previous session, since the
+engine is shared) and waits a few seconds for Windows to give the memory back. The PC no longer runs out of memory.
+
 These choices can be changed in **Edit > Preferences > Artificial intelligence**. They could not be tried on a real
 16 GB PC: the durations are estimates.
 
