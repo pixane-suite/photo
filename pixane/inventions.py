@@ -21,11 +21,16 @@ from PIL import Image
 from . import recettes
 
 PART_MAXI = 0.5          # « lettres » sur plus de la moitié de la zone : sans doute une matière lue comme du texte
+PART_MOTS = 0.8          # cadres des mots refaits en entier s'ils couvrent moins de 80 % de la zone
+TOURS = 2                # LaMa repasse une 2e fois si des lettres se lisent encore
 MINI = 20                # moins de 20 pixels de lettres : rien
 
 
-def lettres_dans(rgb: np.ndarray, zone: np.ndarray) -> np.ndarray | None:
-    """Lettres repérées dans la zone (bool, avec leur bord adouci), ou None (rien, ou repérage absent)."""
+def lettres_dans(rgb: np.ndarray, zone: np.ndarray, mots_entiers: bool = False) -> np.ndarray | None:
+    """Lettres repérées dans la zone (bool, avec leur bord adouci), ou None (rien, ou repérage absent).
+    mots_entiers : le cadre entier des mots (dans la zone) plutôt que le tracé des lettres. Essai du 11/12/2026 :
+    LaMa sur le seul tracé laissait le fantôme du contour, encore lisible (« NANE ») ; dans la zone, tout est de
+    toute façon refait par l'IA, le cadre entier peut donc être refait."""
     from . import fond_auto
     if not fond_auto.modele_texte_present() or not zone.any():
         return None
@@ -40,6 +45,13 @@ def lettres_dans(rgb: np.ndarray, zone: np.ndarray) -> np.ndarray | None:
     if lt.sum() < MINI or lt.sum() > PART_MAXI * zone.sum():
         return None
     H, W = zone.shape
+    if mots_entiers:
+        cadres = np.zeros(zone.shape, bool)
+        for b in liste:
+            cadres |= b
+        cadres &= zone
+        if cadres.sum() <= PART_MOTS * zone.sum():
+            lt = cadres
     r = max(2, round(0.003 * max(H, W)))
     lt = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
     return lt & zone
@@ -79,7 +91,7 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     rgb = np.ascontiguousarray(rgb[..., :3])
     if zone.shape != rgb.shape[:2] or not zone.any():
         return entree, True
-    lt = lettres_dans(rgb, zone)
+    lt = lettres_dans(rgb, zone, mots_entiers=True)
     pers = personnes_dans(moteur, rgb, zone, annuler, progres) if personnes else None
     if lt is None and pers is None:
         return entree, True
@@ -87,9 +99,15 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     for m in (lt, pers):
         if m is not None:
             a_refaire |= m
-    out = _lama(moteur, rgb, a_refaire, annuler, progres)
-    if out is None:
-        out = rgb
+    out = rgb
+    for _tour in range(TOURS):
+        refait = _lama(moteur, out, a_refaire, annuler, progres)
+        if refait is None:
+            break
+        out = refait
+        a_refaire = lettres_dans(out, zone, mots_entiers=True)
+        if a_refaire is None:
+            break
     # pas de lettres réinventées par LaMa (il prolonge parfois un trait) : bouchées avec les couleurs voisines
     reste = lettres_dans(out, zone)
     if reste is not None:
