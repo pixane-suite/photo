@@ -94,9 +94,13 @@ def lettres(rgb: np.ndarray, liste: list[np.ndarray], proteger: np.ndarray | Non
             if (a > 0.15).mean() >= 0.04:
                 trouve = a
                 break
-        if trouve is None:                               # lettres pas séparées du fond : tout le cadre du mot
-            out |= m
-            continue
+        if trouve is None:
+            if _fond_uni(rgb[y0:y1, x0:x1], m[y0:y1, x0:x1]):
+                out |= m                                 # lettres pas séparées d'un bandeau uni : tout le cadre
+                continue
+            # sur un objet (clés et logo d'une guitare sous un titre, 11/12/2026) : seulement ce qui a été trouvé,
+            # jamais tout le cadre
+            trouve = a
         b = (trouve > 0.15).astype(np.uint8)
         b |= _couleurs_voisines(rgb[y0:y1, x0:x1], b, w * h)
         # le contour clair d'une grande lettre sombre a souvent de petites coupures : refermées avant de chercher
@@ -121,6 +125,26 @@ def lettres(rgb: np.ndarray, liste: list[np.ndarray], proteger: np.ndarray | Non
     if proteger is not None and proteger.shape == out.shape:
         out &= ~proteger
     return out
+
+
+def _fond_uni(boite: np.ndarray, m: np.ndarray) -> bool:
+    """Tout le cadre du mot peut-il être pris ? Oui sur un bandeau uni, ou sur un fond doux (texte noyé dans la fumée :
+    « Fumette ») ; non sur un objet net (clés et logo d'une guitare sous un titre : contours marqués, 11/12/2026)."""
+    m = m.astype(bool)
+    tour = ~m
+    if tour.sum() < 20 or not m.any():
+        return True
+    boite = np.ascontiguousarray(boite)
+    lab = cv2.cvtColor(boite, cv2.COLOR_RGB2LAB).reshape(-1, 3)[tour.ravel()].astype(np.float32)
+    if float(lab.std(axis=0).mean()) < UNI:
+        return True
+    gris = cv2.cvtColor(boite, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    return float(np.abs(cv2.Laplacian(gris, cv2.CV_32F))[m].mean()) < NET
+
+
+UNI = 12.0            # écart de couleur (Lab) en dessous duquel le tour d'un mot est un aplat
+NET = 35.0            # contours moyens au-dessus desquels le cadre couvre un objet net (pas un fond doux)
+
 
 
 def _couleurs_voisines(boite: np.ndarray, b: np.ndarray, aire_mot: int, k: int = 5) -> np.ndarray:

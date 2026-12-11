@@ -4,6 +4,7 @@ Chaque fonction renvoie (prompt, sorties) : sorties = {numéro de nœud: libell�
 """
 from __future__ import annotations
 
+import os
 import math
 import random
 
@@ -524,7 +525,7 @@ def remplir(image: str, texte: str = "", nb: int = NB_REMPLIR, graine: int | Non
         # donc du fond nettoyé par LaMa, que Flux refait presque entièrement (0,85) : vrai remplissage, sans texte.
         p, _ = effacer(image, nb, graine, chargeur)
         del p["15"]
-        p["29"]["inputs"]["denoise"] = 0.85
+        p["29"]["inputs"]["denoise"] = float(os.environ.get("PIXANE_ESSAI_REMPLIR_FORCE", "0.85"))   # essais : autre force
         p["29"]["inputs"]["steps"] = 24
         return p, {"32": tr("Proposition")}
     p = {"10": _n("LoadImage", image=image),
