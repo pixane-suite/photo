@@ -107,4 +107,5 @@ verifier(b16.dtype == np.float32 and g16.dtype == np.float32 and 0 < b16[120, 95
 print("ERREURS :", erreurs if erreurs else "aucune", flush=True)
 QTimer.singleShot(200, f.close)
 app.exec()
-os._exit(1 if erreurs else 0)
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(1 if erreurs else 0)

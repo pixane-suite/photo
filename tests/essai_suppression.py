@@ -150,4 +150,5 @@ print("ERREURS :", erreurs if erreurs else "aucune")
 sys.stdout.flush()
 f.doc.modifie = False
 f.close()
-os._exit(1 if erreurs else 0)
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(1 if erreurs else 0)

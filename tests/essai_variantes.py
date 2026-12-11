@@ -175,4 +175,5 @@ verifier(not c2.zone_variante.isVisibleTo(c2), "Upscale et autres : pas de « Pa
 f.reglages.remove("variante_curseur")
 print()
 print("ÉCHECS :" if erreurs else "Tout est bon.", *erreurs, sep="\n  ")
-os._exit(1 if erreurs else 0)
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(1 if erreurs else 0)

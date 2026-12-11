@@ -118,4 +118,5 @@ for doc in list(getattr(f, "_docs", [])):
     doc.modifie = False
 sys.stdout.flush()
 f.close()
-os._exit(1 if erreurs else 0)      # comme essai_suppression : pas de nettoyage de Python après Qt
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(1 if erreurs else 0)

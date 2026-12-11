@@ -38,7 +38,7 @@ app.processEvents()
 u.grab().save(str(sortie / "anglais_upscale.png"))
 a.grab().save(str(sortie / "anglais_attente.png"))
 
-FRANCAIS = re.compile(r"[éèàçêùôîâœ«»]|\b(le|la|les|du|des|calque|photo|image de|Annuler|Effacer|Remplir)\b")
+FRANCAIS = re.compile(r"[éèàçêùôîâœ«»]|\b(le|la|les|du|des|calque|image de|Annuler|Effacer|Remplir)\b")
 textes = set()
 for w in app.allWidgets():
     for t in ((w.text() if isinstance(w, (QAbstractButton, QLabel, QLineEdit)) else ""), w.toolTip(),
@@ -50,9 +50,10 @@ for w in app.allWidgets():
 for m in f.menuBar().findChildren(QMenu):
     textes.add(m.title())
     textes.update(x.text() for x in m.actions() if x.text())
-restes = sorted(t for t in textes if FRANCAIS.search(t))
+restes = sorted(t for t in textes if FRANCAIS.search(t) and t != "Français")   # « photo » : même mot en anglais ; « Français » : nom de la langue
 print("textes affichés :", len(textes))
 print("restés en français :", restes if restes else "aucun")
 f.doc.modifie = False
 sys.stdout.flush()
-os._exit(0)   # fin directe : les fenêtres de dialogue ouvertes ne bloquent pas l'essai
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(0)

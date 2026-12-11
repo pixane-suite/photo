@@ -207,4 +207,5 @@ print("ERREURS :", erreurs if erreurs else "aucune")
 doc.modifie = False
 QTimer.singleShot(200, f.close)
 app.exec()
-os._exit(0)
+from fin_essai import sortir      # Qt fermé dans l'ordre, puis sortie directe
+sortir(0)
