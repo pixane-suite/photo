@@ -785,7 +785,8 @@ Two frames appear on the photo:
   edge (it would be stretched); a title near the edge does not prevent it.
 - **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as
   it was. The AI no longer extends it into fake words in the addition; if it still writes some in the addition, they
-  are found and redone (as for Erase). *Start from this one* and *Full resolution* do not apply to it (it is already at
+  are found and redone (as for Erase). An option where the AI put the photo inside a frame (black or white border)
+  instead of extending it is only shown if there is no other. *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
 - **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
   photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1

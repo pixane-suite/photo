@@ -23,6 +23,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   puis fait une courte pause ; si le moteur calcule pour Pixane Video ouvert en même temps, Photo attend la fin.
 - **Texte repéré** (Récupérer le fond, Effacer sur un texte, Agrandir) : un petit « mot » vu sur un objet net (les clés
   d'une guitare sous un titre) n'est plus pris en entier.
+- **Agrandir : photo posée dans un cadre** (bord noir ou blanc inventé par l'IA) : proposition écartée s'il y en a
+  une autre.
 - **Mémoire rendue après un calcul** : quand il reste moins de 8 Go libres, le moteur IA vide ses modèles une demi-minute
   après le dernier calcul (ils gardaient plus de 20 Go).
 - **Texte aux lettres très espacées** (« g o n n a », un sous-titre fin) : mieux repéré ; les lettres isolées de la

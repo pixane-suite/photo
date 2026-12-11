@@ -721,7 +721,8 @@ Deux cadres apparaissent sur la photo :
   si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
 - **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
   L'IA ne le prolonge plus en faux mots dans l'ajout ; si elle en écrit quand même dans l'ajout, ils sont repérés et
-  refaits (comme pour Effacer). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
+  refaits (comme pour Effacer). Une proposition où l'IA a posé la photo dans un cadre (bord noir ou blanc) au lieu de
+  la prolonger n'est montrée que s'il n'y en a pas d'autre. *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
   photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image

@@ -111,3 +111,29 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     if reste is not None:
         out = fond_choix.boucher(out, reste)
     return np.ascontiguousarray(out), True
+
+
+CADRE_UNI = 8.0          # écart type (Lab) sous lequel une bande du bord est un aplat
+CADRE_ECART = 35.0       # écart de couleur (Lab) avec l'image juste à l'intérieur au-delà duquel c'est un cadre
+
+
+def cadre(rgb: np.ndarray) -> bool:
+    """L'image est posée dans un cadre : sur au moins 3 côtés, une bande du bord est un aplat d'une tout autre couleur
+    que l'image juste à l'intérieur (cadre noir autour de Camélia Jordana « Facile » agrandie, 11/12/2026)."""
+    H, W = rgb.shape[:2]
+    lab = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]), cv2.COLOR_RGB2LAB).astype(np.float32)
+    b = max(2, round(0.003 * max(H, W)))          # bande du bord, fine (un cadre peut ne faire que 1 %)
+    i0, i1 = round(0.04 * max(H, W)), round(0.05 * max(H, W))     # image à l'intérieur, au-delà d'un cadre épais
+    cotes = [(lab[:, :b], lab[:, i0:i1]), (lab[:, W - b:], lab[:, W - i1:W - i0]),
+             (lab[:b], lab[i0:i1]), (lab[H - b:], lab[H - i1:H - i0])]
+    n = 0
+    for dehors, dedans in cotes:
+        d, i = dehors.reshape(-1, 3), dedans.reshape(-1, 3)
+        if float(d.std(axis=0).mean()) < CADRE_UNI and float(np.linalg.norm(d.mean(axis=0) - i.mean(axis=0))) > CADRE_ECART:
+            n += 1
+    return n >= 3
+
+
+def cadre_invente(original: np.ndarray, rgb: np.ndarray) -> bool:
+    """Agrandir : cadre que l'IA a posé autour de la photo, au lieu de la prolonger (pas celui de l'original)."""
+    return cadre(rgb) and not cadre(original)

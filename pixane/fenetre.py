@@ -4441,6 +4441,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         self.moteur, propre, ajout, annuler,
                         lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots"))), personnes=False)
                     propre = propre2
+                # photo posée dans un cadre (noir, blanc) au lieu d'être prolongée : montrée seulement s'il n'y a
+                # pas mieux (Camélia Jordana « Facile », 11/12/2026)
+                if inventions.cadre_invente(rgb_sain[..., :3], propre):
+                    bon = False
             except Annule:
                 raise
             except (ErreurMoteur, OSError):
