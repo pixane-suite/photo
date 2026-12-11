@@ -68,6 +68,9 @@ précédente, puisque le moteur est commun) et attend quelques secondes que Wind
 retrouve plus à court de mémoire. Si Pixane Video (ou Motion) est ouvert en même temps et que le moteur calcule pour
 lui, Pixane Photo attend la fin de ce calcul avant de lancer le sien (message « En attente : le moteur IA travaille pour
 un autre logiciel de la Suite ») : leurs gros modèles ne sont jamais chargés ensemble.
+Après un calcul, si la mémoire vive du PC reste presque pleine (moins de 8 Go libres) une demi-minute sans nouveau
+calcul, le moteur IA la rend à Windows et aux autres logiciels ; le calcul suivant recharge son modèle (une demi-minute
+de plus).
 
 Ces choix se changent dans **Édition > Préférences > Intelligence artificielle**. Ces réglages n'ont pas pu être
 essayés sur un vrai PC à 16 Go : les durées sont des estimations.

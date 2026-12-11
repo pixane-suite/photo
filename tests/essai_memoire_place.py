@@ -87,5 +87,28 @@ with tempfile.TemporaryDirectory() as d:
     m._json = lambda chemin, *a, **k: (_ for _ in ()).throw(OSError("pas de réponse"))
     verifier(m._occupe() is False, "moteur qui ne répond pas à /queue : pas d'attente sans fin")
 
+    # 6. au repos après un calcul : vidé seulement si la mémoire libre est basse et le moteur ne calcule pas
+    m._json = lambda chemin, *a, **k: {"queue_running": [], "queue_pending": []}
+    for libre, gros, attendu, quoi in [(5.0, {"qwen"}, ["/free"], "5 Go libres après Qwen : moteur vidé"),
+                                       (20.0, {"qwen"}, [], "20 Go libres : modèles gardés (calcul suivant rapide)"),
+                                       (5.0, set(), [], "rien de chargé : rien à vider"),
+                                       (0.0, {"qwen"}, [], "mémoire illisible : rien à vider")]:
+        appels.clear()
+        memoire.disponible_go = lambda l=libre: l
+        m._gros = set(gros)
+        m._au_repos()
+        verifier(appels == attendu, quoi)
+    appels.clear()
+    memoire.disponible_go = lambda: 5.0
+    m._gros = {"qwen"}
+    m._json = lambda chemin, *a, **k: {"queue_running": [["video"]]}
+    m._au_repos()
+    verifier(appels == [], "un autre logiciel calcule : pas de vidage")
+    m._verrou.acquire()
+    m._json = lambda chemin, *a, **k: {"queue_running": [], "queue_pending": []}
+    m._au_repos()
+    m._verrou.release()
+    verifier(appels == [], "calcul en cours dans Photo : pas de vidage")
+
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.exit(1 if erreurs else 0)

@@ -29,6 +29,8 @@ DOSSIER_GARDIEN = DOSSIER_APP / "moteur"     # échange avec le gardien du moteu
 FICHIER_CONFIG = DOSSIER_APP / "config.json"
 PORT_EXTERNE = 8188   # ComfyUI Desktop, s'il est ouvert
 PORT_INTERNE = 8189   # notre moteur caché
+REPOS = 30.0          # s sans nouveau calcul : le moteur est vidé si la mémoire libre est sous SEUIL_REPOS
+SEUIL_REPOS = 8.0     # Go libres : en dessous, les gros modèles laissés chargés gênent Windows et les autres logiciels
 PAUSE_MEMOIRE = 20    # s : attente au plus, après avoir déchargé le moteur, que Windows rende la mémoire
 
 NOEUDS_NECESSAIRES = ["InpaintCropImproved", "INPAINT_InpaintWithModel", "UltimateSDUpscale"]
@@ -163,6 +165,7 @@ class Moteur:
         self.externe = False              # ComfyUI déjà ouvert (ComfyUI Desktop) : Pixane ne peut pas le relancer
         self._gros: set[str] = set()      # gros modèles (Flux, Qwen…) chargés par les dernières recettes
         self._tailles: dict[str, float] | None = None    # taille des modèles sur le disque (Go), lue une fois
+        self._repos: threading.Timer | None = None      # vidage prévu après un calcul (voir _au_repos)
         self._inscrit = False             # inscrit auprès du gardien du moteur commun
         self.relance = False              # au démarrage : demander au gardien de relancer le moteur (extensions)
 
@@ -439,6 +442,32 @@ class Moteur:
 
         `progres` reçoit un dict {secondes, etape, fraction (0..1 ou None), restant (s ou None)}.
         """
+        if self._repos is not None:               # un nouveau calcul suit : les modèles chargés resservent
+            self._repos.cancel()
+        try:
+            return self._executer(prompt, sorties, annuler, progres, nb_morceaux)
+        finally:
+            if self._gros:
+                self._repos = threading.Timer(REPOS, self._au_repos)
+                self._repos.daemon = True
+                self._repos.start()
+
+    def _au_repos(self) -> None:
+        """Après un calcul, sans nouveau calcul pendant REPOS s : ComfyUI garde ses gros modèles en mémoire vive
+        (24 Go et plus après Qwen ou Flux). Si la mémoire libre du PC est sous SEUIL_REPOS Go, le moteur est vidé,
+        pour Windows et les autres logiciels (PC de 16 ou 32 Go). Pas pendant un calcul d'un autre logiciel de la
+        Suite. Le calcul suivant recharge son modèle (une demi-minute de plus)."""
+        if self._arret.is_set() or not self._gros or not self._verrou.acquire(blocking=False):
+            return
+        try:
+            libre = memoire.disponible_go()
+            if 0 < libre < SEUIL_REPOS and not self._occupe():
+                self.liberer()
+        finally:
+            self._verrou.release()
+
+    def _executer(self, prompt: dict, sorties: dict[str, str], annuler: threading.Event,
+                  progres, nb_morceaux: int) -> list[tuple[str, bytes]]:
         with self._verrou:
             if self.gros_modeles(prompt):
                 self._attendre_libre(annuler, progres)

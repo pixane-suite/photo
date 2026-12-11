@@ -64,6 +64,9 @@ not, it first empties the AI engine (even models left by Pixane Video, Pixane Mo
 engine is shared) and waits a few seconds for Windows to give the memory back. The PC no longer runs out of memory. If Pixane Video (or Motion) is open at the same time and the engine is working for it,
 Pixane Photo waits for that calculation to end before starting its own (message "Waiting: the AI engine is working for
 another program of the Suite"): their large models are never loaded together.
+After a computation, if the PC's memory stays nearly full (less than 8 GB free) for half a minute without a new
+computation, the AI engine gives it back to Windows and the other programs; the next computation reloads its model
+(half a minute longer).
 
 These choices can be changed in **Edit > Preferences > Artificial intelligence**. They could not be tried on a real
 16 GB PC: the durations are estimates.
