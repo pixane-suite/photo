@@ -23,6 +23,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   puis fait une courte pause ; si le moteur calcule pour Pixane Video ouvert en même temps, Photo attend la fin.
 - **Texte repéré** (Récupérer le fond, Effacer sur un texte, Agrandir) : un petit « mot » vu sur un objet net (les clés
   d'une guitare sous un titre) n'est plus pris en entier.
+- **Texte aux lettres très espacées** (« g o n n a », un sous-titre fin) : mieux repéré ; les lettres isolées de la
+  même couleur et de la même taille, sur le même fond, sont prises avec le mot.
 - **Plantage possible en fermant une fenêtre** : le réglage « glisser sur un nom » lisait des noms déjà détruits.
 
 ## À mettre à jour le jour de la publication

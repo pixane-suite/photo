@@ -60,7 +60,7 @@ def _carte(rgb: np.ndarray, cote: int) -> np.ndarray:
 def mots(rgb: np.ndarray) -> list[np.ndarray]:
     """Lignes / mots de texte (masques bool), cherchés à deux tailles (petits et très grands textes)."""
     m = np.zeros(rgb.shape[:2], np.uint8)
-    for cote in (640, 1536):
+    for cote in (640, 1024, 1536):          # 1024 : lettres très espacées (« g o n n a » de C+C, 11/12/2026)
         m |= (_carte(rgb, cote) > 0.3).astype(np.uint8)
     out = []
     nb, lab, st, _ = cv2.connectedComponentsWithStats(m)

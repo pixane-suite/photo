@@ -197,13 +197,16 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         lt = fond_auto.lettres(rgb, [b], sujet)
         if (b & sujet).any():               # mot posé sur une personne (« VOL. 01 » sur un passant, défaut 3) : les
             lt |= fond_auto.lettres(rgb, [b]) & b     # lettres prises aussi sur elle, dans le cadre du mot seulement
-        noyau = lt                              # les lettres seules (la lueur d'une silhouette au soleil couchant
-        lt = lt | halo(rgb, lt)                 # couvrait tout le bateau, défaut 8)
-        if lt.any():                            # bord : le bouchage prenait ses couleurs dans le liseré sombre du
-            ys = np.nonzero(lt.any(axis=1))[0]  # logo et redessinait un cadre (défaut 6) ; petits trous fermés
-            n = max(3, int(0.08 * (ys.max() - ys.min() + 1)))
+        soeur = soeurs(rgb, lt, sujet | texte)  # lettres très espacées que le repérage a sautées (bord ajouté plus bas,
+        noyau = lt | soeur                      # à la mesure du mot : elles sont sur d'autres lignes)
+        lt = lt | halo(rgb, lt)                 # les lettres seules (la lueur d'une silhouette au soleil couchant
+        if lt.any():                            # couvrait tout le bateau, défaut 8) ; bord : le bouchage prenait ses
+            ys = np.nonzero(lt.any(axis=1))[0]  # couleurs dans le liseré sombre du logo et redessinait un cadre
+            n = max(3, int(0.08 * (ys.max() - ys.min() + 1)))     # (défaut 6) ; petits trous fermés
             kk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
             lt = cv2.dilate(cv2.morphologyEx(lt.astype(np.uint8), cv2.MORPH_CLOSE, kk), kk) > 0
+            if soeur.any():
+                lt |= cv2.dilate(soeur.astype(np.uint8), kk) > 0
         if lt.mean() > 0.0002:
             double = next((i for i, t in enumerate(textes) if (t & lt).sum() > 0.5 * min(t.sum(), lt.sum())), None)
             if double is not None:              # même mot repéré deux fois (« Paper Walls », défaut 2) : réunis
@@ -324,6 +327,61 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     if ombres is not None:
         ombres[:] = [None] * len(poss) + ajouts
     return out + objets
+
+
+def soeurs(rgb: np.ndarray, lt: np.ndarray, interdit: np.ndarray) -> np.ndarray:
+    """Lettres sœurs d'un mot : taches de la couleur de ses lettres, de leur taille, sur le même fond, tout près, que
+    le repérage a sautées (texte aux lettres très espacées : « y o u » de C+C Music Factory, 11/12/2026). Sans elles,
+    l'IA reçoit un panneau à moitié masqué avec des lettres qui dépassent, et rend une bouillie."""
+    vide = np.zeros_like(lt)
+    if lt.sum() < 30:
+        return vide
+    H, W = lt.shape
+    x, y, w, h = cv2.boundingRect(lt.astype(np.uint8))
+    k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
+    m = max(4, h // 2)
+    x0, y0, x1, y1 = max(0, x - 3 * h), max(0, y - 3 * h), min(W, x + w + 3 * h), min(H, y + h + 3 * h)
+    boite = np.ascontiguousarray(rgb[y0:y1, x0:x1])
+    lab = cv2.cvtColor(boite, cv2.COLOR_RGB2LAB).astype(np.float32)
+    l8 = lt[y0:y1, x0:x1].astype(np.uint8)
+    tour = (cv2.dilate(l8, k(m)) > 0) & ~(cv2.dilate(l8, k(max(2, m // 2))) > 0)
+    if tour.sum() < 30:
+        return vide
+    cf = np.median(lab[tour], axis=0)
+    dist_f = np.linalg.norm(lab - cf, axis=2)
+    lettres = (l8 > 0) & (dist_f > 25)
+    if lettres.sum() < 20 or float(np.std(lab[tour], axis=0).mean()) > 12:     # fond pas uni : rien à deviner
+        return vide
+    cl = np.median(lab[lettres], axis=0)
+    ecart = float(np.linalg.norm(cl - cf))
+    if ecart < 30:
+        return vide
+    nb, et, st, _ = cv2.connectedComponentsWithStats(lettres.astype(np.uint8), connectivity=8)
+    grandes = st[1:][st[1:, cv2.CC_STAT_AREA] >= 10]
+    if not len(grandes):
+        return vide
+    hl, al = float(np.median(grandes[:, cv2.CC_STAT_HEIGHT])), float(np.median(grandes[:, cv2.CC_STAT_AREA]))
+    meme = (np.linalg.norm(lab - cl, axis=2) < 0.45 * ecart) & ~(cv2.dilate(l8, k(2)) > 0) & ~interdit[y0:y1, x0:x1]
+    proche = cv2.dilate(l8, k(int(2.5 * hl) + 1)) > 0
+    nb, et, st, _ = cv2.connectedComponentsWithStats(meme.astype(np.uint8), connectivity=8)
+    out = np.zeros(meme.shape, np.uint8)
+    for i in range(1, nb):
+        l, t, ww, hh, aire = st[i]
+        if not (0.4 * hl <= hh <= 1.6 * hl and 0.2 * al <= aire <= 3 * al):
+            continue
+        c = et == i
+        if not (c & proche).any():
+            continue
+        autour = (cv2.dilate(c.astype(np.uint8), k(max(3, int(hl // 3)))) > 0) & ~c & ~meme
+        if autour.sum() and float(np.median(np.linalg.norm(lab[autour] - cf, axis=1))) > 20:
+            continue                                    # pas sur le même fond (autre décor)
+        out[c] = 1
+    if not out.any():
+        return vide
+    r = max(4, int(0.03 * min(hl, 400)))
+    res = np.zeros_like(lt)
+    res[y0:y1, x0:x1] = cv2.dilate(out, k(r)) > 0
+    return res
 
 
 def halo(rgb: np.ndarray, lt: np.ndarray) -> np.ndarray:
