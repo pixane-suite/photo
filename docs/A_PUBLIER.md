@@ -12,6 +12,10 @@ la 0.31.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Temps d'un travail IA** : le temps écoulé et la barre repartaient de zéro à chaque phase d'un même travail (calcul,
+  décodage, finition…). Ils comptent maintenant le travail entier, la barre ne recule plus, et le temps restant porte
+  sur tout le travail (d'après sa durée mesurée la fois d'avant sur ce PC).
+
 ## À mettre à jour le jour de la publication
 
 - [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C., et **ESSAI = False** (le fichier publié ne doit pas

@@ -67,3 +67,49 @@ def phrase(cle: str) -> str:
         return tr("Compte environ {duree} par proposition (mesuré sur ce PC).", duree=lisible(m))
     return tr("Compte environ {duree} par proposition sur une carte comme la RTX 3060 Ti ; plus ou moins selon le "
               "PC.", duree=lisible(REFERENCE.get(cle, 60)))
+
+
+class Travail:
+    """Progression d'un travail entier, même quand il enchaîne plusieurs recettes du moteur (calcul, vérification,
+    finition…) : chaque recette repart de zéro (temps, barre) ; ici le temps compte depuis le début du travail, la
+    barre ne recule jamais et le temps restant vient de la durée du travail entier mesurée la fois d'avant sur ce PC.
+
+    `emettre(info)` reçoit le dict habituel {secondes, etape, fraction, restant}. Un dict avec « global »: True
+    (fraction déjà calculée sur tout le travail, ex. Agrandir en pleine définition) est gardé tel quel."""
+
+    def __init__(self, emettre, cle: str | None = None):
+        import time
+        self._t = time.monotonic
+        self.emettre, self.cle = emettre, cle
+        self.debut = self._t()
+        self.attendu = mesure(f"travail_{cle}") if cle else None
+        self.fraction = 0.0              # barre montrée (ne recule jamais)
+        self.base = 0.0                  # barre au début de la recette en cours
+        self._sec = -1
+
+    def __call__(self, info: dict):
+        ecoule = self._t() - self.debut
+        f = info.get("fraction")
+        sec = info.get("secondes")
+        if not info.get("global"):
+            if sec is not None and sec < self._sec:        # nouvelle recette : la barre repart d'où elle était
+                self.base = self.fraction
+            if sec is not None:
+                self._sec = sec
+            if f is not None:
+                f = self.base + (0.99 - self.base) * f
+        if self.attendu:                 # durée du travail entier connue : elle guide la barre et le temps restant
+            g = min(0.98, ecoule / self.attendu)
+            f = g if f is None else max(f, g) if info.get("global") else 0.5 * (f + g)
+        if f is not None:
+            self.fraction = max(self.fraction, min(0.99, f))
+        restant = info.get("restant")
+        if self.attendu and ecoule < self.attendu:
+            restant = max(restant or 0, int(self.attendu - ecoule))
+        self.emettre(dict(info, secondes=int(ecoule), fraction=self.fraction if self.fraction > 0 else f,
+                          restant=restant))
+
+    def fini(self):
+        """Travail mené au bout : sa durée entière est retenue pour la prochaine fois."""
+        if self.cle:
+            noter(f"travail_{self.cle}", self._t() - self.debut)

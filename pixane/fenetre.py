@@ -103,16 +103,20 @@ class Tache(QObject):
     echec = Signal(str)
     progres = Signal(object)
 
-    def __init__(self, fonction):
+    def __init__(self, fonction, cle: str | None = None):
         super().__init__()
         self.fonction = fonction
+        self.cle = cle                   # durée du travail entier retenue sous cette clé (temps restant)
 
     def lancer(self):
         threading.Thread(target=self._executer, daemon=True).start()
 
     def _executer(self):
         try:
-            self.fini.emit(self.fonction(self.progres.emit))
+            travail = durees.Travail(self.progres.emit, self.cle)   # un seul temps pour tout le travail
+            resultat = self.fonction(travail)
+            travail.fini()
+            self.fini.emit(resultat)
         except Annule:
             self.echec.emit("")
         except ErreurMoteur as e:
@@ -2580,8 +2584,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                                       "Tu peux quand même ouvrir et enregistrer des photos.",
                                                       message=message))
 
-    def _tache(self, fonction, ok, erreur) -> Tache:
-        t = Tache(fonction)
+    def _tache(self, fonction, ok, erreur, cle: str | None = None) -> Tache:
+        t = Tache(fonction, cle)
         self._taches.add(t)
 
         def fin_ok(r):
@@ -4439,7 +4443,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     f = (i + (info.get("fraction") or 0)) / len(rects)
                     passe = time.monotonic() - t0
                     progres(dict(info, etape=tr("Morceau {i} sur {n}", i=i + 1, n=len(rects)), fraction=f,
-                                 restant=int(passe * (1 - f) / f) if f > 0.02 else None))
+                                 restant=int(passe * (1 - f) / f) if f > 0.02 else None, **{"global": True}))
                 for _libelle, donnees in self.moteur.executer(prompt, sorties, annuler, suivi):
                     morceau = QImage.fromData(donnees)
                     if morceau.isNull():
@@ -4777,7 +4781,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def autres():
             annuler.clear()
             t2 = self._tache(calcul, recevoir,
-                             lambda m: choix.occupe(False, m or tr("Annulé.")))
+                             lambda m: choix.occupe(False, m or tr("Annulé.")), cle_travail)
             t2.progres.connect(choix.progression)
             t2.lancer()
 
@@ -4801,7 +4805,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
         choix.autres_demandees.connect(autres)
         choix.variante_demandee.connect(variantes)
-        t = self._tache(calcul, premier_ok, premier_echec)
+        # clé du travail (durée entière mesurée) : indépendante de la langue
+        cle_travail = duree or getattr(fabriquer, "__qualname__", None)
+        t = self._tache(calcul, premier_ok, premier_echec, cle_travail)
         t.progres.connect(attente.maj)
         t.lancer()
         attente.show()
