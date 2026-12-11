@@ -8,6 +8,9 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QAbstractSlider, QAbstractSpinBox, QApplication, QDoubleSpinBox, QLabel, QSpinBox
 
 PROPRIETE = "pixane_glisser"
+# seuls événements utiles : le type est lu AVANT de toucher à l'objet (à la fermeture, des noms à moitié détruits
+# passent encore par le filtre ; les lire faisait planter Pixane)
+_UTILES = {QEvent.Enter, QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease}
 
 
 def cible(label: QLabel):
@@ -47,9 +50,13 @@ class GlisserNoms(QObject):
         self._prise = None                        # (cible, x de départ, valeur de départ)
 
     def eventFilter(self, obj, e):
+        t = e.type()
+        if t not in _UTILES:
+            return False
+        if t == QEvent.MouseMove and self._prise is None:
+            return False
         if not isinstance(obj, QLabel) or obj.property(PROPRIETE) is False:
             return False
-        t = e.type()
         if t == QEvent.Enter:
             if cible(obj) is not None and obj.text():
                 obj.setCursor(Qt.SizeHorCursor)
@@ -83,4 +90,5 @@ class GlisserNoms(QObject):
 def installer(app) -> GlisserNoms:
     f = GlisserNoms(app)
     app.installEventFilter(f)
+    app.aboutToQuit.connect(lambda: app.removeEventFilter(f))      # plus de filtre pendant la destruction des fenêtres
     return f

@@ -172,4 +172,4 @@ print("ERREURS :", erreurs if erreurs else "aucune")
 doc.modifie = False
 QTimer.singleShot(200, f.close)
 app.exec()
-os._exit(1 if erreurs else 0)
+sys.exit(1 if erreurs else 0)        # sortie normale : os._exit coupait Qt en pleine fermeture (plantage)

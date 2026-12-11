@@ -17,6 +17,7 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   personnage dessiné à la place de ce qu'on efface, sont refaits par LaMa ; rien ne change hors de la zone.
 - **Récupérer le fond sans sélection** : une personne que l'IA garde même au 2e tirage (une danseuse), ou un morceau
   d'elle redessiné à sa place (la main d'un archer), est effacé en dernier recours par LaMa, sur le morceau seulement.
+- **Plantage possible en fermant une fenêtre** : le réglage « glisser sur un nom » lisait des noms déjà détruits.
 
 ## À mettre à jour le jour de la publication
 
