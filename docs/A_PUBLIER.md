@@ -12,6 +12,12 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Effacer, Remplir, Agrandir : plus de faux mots ni de personnage inventé** : chaque proposition est relue ; des
+  lettres écrites par l'IA dans la zone (quand elle coupe un titre : « CHU9987 ») ou dans l'ajout d'Agrandir, et un
+  personnage dessiné à la place de ce qu'on efface, sont refaits par LaMa ; rien ne change hors de la zone.
+- **Récupérer le fond sans sélection** : une personne que l'IA garde même au 2e tirage (une danseuse), ou un morceau
+  d'elle redessiné à sa place (la main d'un archer), est effacé en dernier recours par LaMa, sur le morceau seulement.
+
 ## À mettre à jour le jour de la publication
 
 - [ ] Numéro de version (`pixane\__init__.py`) selon la règle A.B.C., et **ESSAI = False** (le fichier publié ne doit pas

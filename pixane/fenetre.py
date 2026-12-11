@@ -4076,8 +4076,33 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 coupees = self._lettres_coupees()
                 if coupees is not None:
                     plus["base"] = coupees
+                plus["controler"] = self._sans_invention(plus.get("elargir"))
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
+
+    def _sans_invention(self, elargir: np.ndarray | None = None):
+        """Contrôle de chaque proposition d'Effacer / Remplir : pas de faux mots ni de personnage inventé dans la
+        zone (voir inventions.py). La zone est celle du lancement (sélection, plus le halo ajouté)."""
+        from . import inventions
+        zone = masque(self.doc.selection).copy()
+        if elargir is not None:
+            zone = np.maximum(zone, elargir)
+        zone = zone > 127
+
+        def controler(img: QImage, annuler, progres):
+            rgb = np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+            if rgb.shape[:2] != zone.shape:
+                return img, True
+            try:
+                propre, bon = inventions.nettoyer(
+                    self.moteur, rgb, zone, annuler,
+                    lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots ni de personnage inventé"))))
+            except Annule:
+                raise
+            except (ErreurMoteur, OSError):
+                return img, True          # la vérification n'a pas pu se faire : la proposition telle quelle
+            return (img if propre is rgb else qimage_rgb(propre)), bon
+        return controler
 
     def _texte_a_cacher(self, rgb: np.ndarray) -> np.ndarray | None:
         """Agrandir : le texte de la photo (titres de pochettes), caché à l'IA pendant le calcul. Elle le prolongeait
@@ -4234,6 +4259,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 coupees = self._lettres_coupees()
                 if coupees is not None:
                     plus["base"] = coupees
+                plus["controler"] = self._sans_invention()       # une consigne peut demander du texte, des gens
             self._lancer(tr("Remplir"), True, lambda nom: recettes.remplir(nom, texte), remplir_trous="tout",
                          variante=lambda nom, force: recettes.variante(nom, force, texte), **plus)
 
@@ -4399,17 +4425,27 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
         def sans_personnage(img: QImage, annuler, progres) -> tuple[QImage, bool]:
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
-            if voulus or not recettes.sam_disponible() or (rgb.shape[1], rgb.shape[0]) != geo.travail:
+            if (rgb.shape[1], rgb.shape[0]) != geo.travail:
                 return img, True
+            propre, bon = rgb, True
             try:
-                propre, bon = personnages.controler(
-                    self.moteur, rgb, png, annuler,
-                    lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide())
+                if not voulus and recettes.sam_disponible():
+                    propre, bon = personnages.controler(
+                        self.moteur, rgb, png, annuler,
+                        lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide())
+                # faux mots écrits dans l'ajout (« SRATTLE ROU3E » à côté d'un titre coupé par le bord, 10/12/2026)
+                from . import inventions
+                ajout = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[:, :, 3] < 128
+                if ajout.shape == propre.shape[:2]:
+                    propre2, _ok = inventions.nettoyer(
+                        self.moteur, propre, ajout, annuler,
+                        lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots"))), personnes=False)
+                    propre = propre2
             except Annule:
                 raise
             except (ErreurMoteur, OSError):
-                return img, True          # la vérification n'a pas pu se faire : la proposition telle quelle
-            return (img if propre is rgb else qimage_rgb(propre)), bon
+                pass                      # la vérification n'a pas pu se faire : la proposition telle quelle
+            return (img if propre is rgb else qimage_rgb(np.ascontiguousarray(propre))), bon
         anglais = {}
 
         def guide() -> str:              # traduit une seule fois, pendant le calcul

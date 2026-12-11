@@ -865,9 +865,10 @@ class ActionsPhotoIA:
                     if mc.sum() > (0.002 if mot == "person" else 0.02) * m.size:
                         personnes_c.append((mot, mc))
 
-        def personnes_restees(img: QImage, annuler) -> int:
+        def personnes_restees(img: QImage, annuler) -> tuple[int, list]:
+            """-> (nombre d'éléments cochés encore là, leurs formes dans le canevas : la trouvée et celle d'origine)."""
             if not personnes_c or annuler.is_set():
-                return 0
+                return 0, []
             try:
                 r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
                 f = min(1.0, 1024 / max(r.shape[:2]))
@@ -885,26 +886,68 @@ class ActionsPhotoIA:
                     mm = np.asarray(Image.open(io.BytesIO(dd)).convert("L")) > 127
                     vues[mots_c[int(parts[0])]].append(cv2_resize(mm.astype(np.uint8), (c[2], c[3]), proche=True) > 0)
             except Exception:                               # SAM indisponible : pas de contrôle
-                return 0
+                return 0, []
             # même élément : une forme trouvée qui recouvre bien celle d'origine (IoU), pas une grande tache vue par
-            # SAM dans un fond uni (fausse « personne » dans un fond rouge, essais du 09/12/2026)
+            # SAM dans un fond uni (fausse « personne » dans un fond rouge, essais du 09/12/2026) ; ou un morceau de
+            # la personne redessiné à sa place (la main d'un archer sur son arc, essais du 10/12/2026) : une forme
+            # assez grande, presque entièrement dans celle d'origine
             iou = lambda a, b: (a & b).sum() / max(1, (a | b).sum())
-            n = sum(1 for mot, mc in personnes_c if any(iou(v, mc) > 0.35 for v in vues[mot]))
+            morceau = lambda v, mc: v.sum() > 0.001 * v.size and (v & mc).sum() > 0.7 * v.sum()
+            restes = []
+            for mot, mc in personnes_c:
+                entiers = [v for v in vues[mot] if iou(v, mc) > 0.35]
+                # un morceau seul : seulement lui est effacé en dernier recours (pas toute la place de la personne)
+                bouts = [v for v in vues[mot] if mot == "person" and iou(v, mc) <= 0.35 and morceau(v, mc)]
+                if entiers or bouts:
+                    restes.append(np.logical_or.reduce(entiers + bouts + ([mc] if entiers else [])))
+            n = len(restes)
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
                 print("éléments restés :", n, "sur", len(personnes_c), flush=True)
-            return n
+            return n, restes
+
+        def effacer_restes(img: QImage, restes: list, annuler) -> QImage:
+            """Dernier recours : ce que Qwen garde encore après un 2e tirage (une danseuse sur un fond blanc, la main
+            d'un archer, essais du 10/12/2026) est effacé par LaMa, à partir des alentours. LaMa travaille sur le
+            morceau autour des restes seulement : peu de mémoire graphique, même sur une grande photo."""
+            if not restes or annuler.is_set():
+                return img
+            try:
+                r = np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+                h, w = r.shape[:2]
+                m = cv2.resize(np.logical_or.reduce(restes).astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+                k = max(5, round(0.012 * max(h, w)))          # le bord flou et l'ombre
+                m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1,) * 2)) > 0
+                ys, xs = np.nonzero(m)
+                marge = max(32, round(0.08 * max(h, w)))
+                y0, y1 = max(0, ys.min() - marge), min(h, ys.max() + 1 + marge)
+                x0, x1 = max(0, xs.min() - marge), min(w, xs.max() + 1 + marge)
+                morceau_r, morceau_m = r[y0:y1, x0:x1], m[y0:y1, x0:x1]
+                t = io.BytesIO()
+                Image.fromarray(np.dstack([morceau_r, np.where(morceau_m, 0, 255).astype(np.uint8)])).save(
+                    t, "PNG", compress_level=1)
+                p, sorties = recettes.supprimer(self.moteur.envoyer_image(t.getvalue()))
+                res = self.moteur.executer(p, sorties, annuler)
+                out = np.asarray(Image.open(io.BytesIO(res[0][1])).convert("RGB"))
+                if out.shape != morceau_r.shape:
+                    return img
+                r = r.copy()
+                r[y0:y1, x0:x1] = np.where(morceau_m[..., None], out, morceau_r)
+                return qimage_rgba(np.dstack([r, np.full((h, w), 255, np.uint8)]))
+            except Exception:                               # LaMa refuse (ou annulé) : le résultat tel quel
+                return img
 
         def controler(img, annuler, progres):
             if (tache is None and not personnes_c) or "nom" not in canevas_nom:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
-            n = personnes_restees(img, annuler)
+            n, restes = personnes_restees(img, annuler)
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
                 print("détail de la tache :", round(d, 2), flush=True)
             # trop de détail aussi : Qwen a recopié des photos voisines sur un fond blanc uni (essais du 09/12/2026)
             juste = lambda x: abs(float(np.log(max(x, 1e-3))))       # 0 = autant de détail que le tour
             if (0.4 <= d <= 3.0 and n == 0) or annuler.is_set():
                 return img, True
+            meilleur, restes_m = img, restes
             try:
                 p, sorties, morceaux = recettes.recuperer_fond_groupes(
                     canevas_nom["nom"], [(noms_groupes[i][0], noms_groupes[i][1],
@@ -915,12 +958,12 @@ class ActionsPhotoIA:
                     if not autre.isNull():
                         autre = autre.convertToFormat(FORMAT_IMAGE)
                         d2 = detail_tache(autre) if tache is not None else 1.0
-                        n2 = personnes_restees(autre, annuler) if n else 0
+                        n2, restes2 = personnes_restees(autre, annuler) if n else (0, [])
                         if n2 < n or (n2 == n and juste(d2) < juste(d)):
-                            return autre, True
+                            meilleur, restes_m = autre, restes2
             except Exception:                               # le moteur refuse : la première reste
                 pass
-            return img, True
+            return effacer_restes(meilleur, restes_m, annuler), True
 
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,

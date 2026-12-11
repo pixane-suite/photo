@@ -2597,5 +2597,7 @@
  "Adoucir les bords du calque": "Soften layer edges",
  "Taille du grain": "Grain size",
  "Grain de couleur": "Color grain",
- "Moins dans les clairs et les sombres": "Less in highlights and shadows"
+ "Moins dans les clairs et les sombres": "Less in highlights and shadows",
+ "Vérification : pas de faux mots ni de personnage inventé": "Check: no fake words or invented character",
+ "Vérification : pas de faux mots": "Check: no fake words"
 }

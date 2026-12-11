@@ -587,6 +587,9 @@ Redraws the area painted in red.
   background cleaned by LaMa: even next to a title, it does not invent letters again. If the area cuts through a
   title, the pieces of letters inside the area are first filled with the surrounding colours (no fake words); the
   rest of the title does not change. The same goes for **Erase**.
+- **Each option is checked** (Erase, and Fill without text): if the AI still wrote fake words inside the area, or
+  drew a character in place of what you erase, Pixane finds them and has them redone by LaMa (which invents neither
+  letters nor people). A few more seconds, only when there is something to redo; nothing changes outside the area.
 - **With text** ("Optional text" field, preferably in English): describes what you want to see instead.
 - 3 options, about 1 minute each.
 
@@ -682,7 +685,8 @@ Two frames appear on the photo:
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
   edge (it would be stretched); a title near the edge does not prevent it.
 - **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as
-  it was. The AI no longer extends it into fake words in the addition. *Start from this one* and *Full resolution* do not apply to it (it is already at
+  it was. The AI no longer extends it into fake words in the addition; if it still writes some in the addition, they
+  are found and redone (as for Erase). *Start from this one* and *Full resolution* do not apply to it (it is already at
   full size).
 - **Full resolution** (box in the bar, ticked by default): the AI draws the addition **directly at the size of the
   photo**, up to 2 million pixels (1920 × 1088), with a card of at least 8 GB. Without the box: on an image reduced to 1
@@ -795,7 +799,8 @@ light is often part of the scenery:
   example the tourist or the car in a landscape. Another click unticks;
 - **Remove what is ticked**: the AI rebuilds the background behind it; what is not ticked is **protected** and does
   not move. An object held by a removed person (guitar, bag, umbrella) goes with them. If the AI kept (or redrew) a
-  ticked person or object, Pixane Photo notices and makes another attempt by itself (a little longer);
+  ticked person or object, Pixane Photo notices and makes another attempt by itself (a little longer); if it is still there, or if a
+  piece of the person was redrawn (a hand), it is erased from its surroundings;
 - **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
   the background again.
 - **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,

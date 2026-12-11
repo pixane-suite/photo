@@ -703,6 +703,10 @@ Redessine la zone peinte en rouge.
   par LaMa : même près d'un titre, elle ne réinvente pas de lettres. Si la zone coupe un titre, les morceaux de
   lettres pris dans la zone sont d'abord bouchés avec les couleurs voisines (pas de faux mots) ; le reste du titre
   ne change pas. Pareil pour **Effacer**.
+- **Vérification de chaque proposition** (Effacer, et Remplir sans texte) : si l'IA a quand même écrit de faux mots
+  dans la zone, ou dessiné un personnage à la place de ce qu'on efface, Pixane les repère et les fait refaire par
+  LaMa (qui n'invente ni lettres ni personnes). Quelques secondes de plus, seulement quand il y a quelque chose à
+  refaire ; rien ne change hors de la zone.
 - **Avec un texte** (champ « Texte facultatif », en anglais de préférence) : décrit ce qu'on veut voir à la place.
 - 3 propositions, environ 1 minute chacune.
 
@@ -802,7 +806,8 @@ Deux cadres apparaissent sur la photo :
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
 - **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
-  L'IA ne le prolonge plus en faux mots dans l'ajout. *Partir de celle-ci* et *Pleine définition* ne la concernent pas
+  L'IA ne le prolonge plus en faux mots dans l'ajout ; si elle en écrit quand même dans l'ajout, ils sont repérés et
+  refaits (comme pour Effacer). *Partir de celle-ci* et *Pleine définition* ne la concernent pas
   (elle est déjà à la vraie taille).
 - **Pleine définition** (case dans la barre, cochée par défaut) : l'IA dessine l'ajout **directement à la taille de la
   photo**, jusqu'à 2 millions de pixels (1920 × 1088), avec une carte d'au moins 8 Go. Sans la case : sur une image
@@ -919,7 +924,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   exemple le touriste ou la voiture d'un paysage. Un nouveau clic décoche ;
 - **Enlever ce qui est coché** : l'IA reconstruit le fond derrière ; ce qui n'est pas coché est **protégé** et ne
   bouge pas. Un objet tenu par une personne enlevée (guitare, sac, parapluie) part avec elle. Si l'IA a gardé (ou
-  redessiné) une personne ou un objet coché, Pixane Photo le voit et refait un essai tout seul (un peu plus long) ;
+  redessiné) une personne ou un objet coché, Pixane Photo le voit et refait un essai tout seul (un peu plus long) ; s'il reste encore, ou si un morceau
+  de la personne a été redessiné (une main), il est effacé à partir des alentours ;
 - **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
   puis relancez Récupérer le fond.
 - **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :
