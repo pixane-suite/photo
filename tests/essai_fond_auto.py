@@ -284,8 +284,10 @@ if len(sys.argv) >= 3:
                         app.quit()
                         return
                 QTimer.singleShot(300, d.accept)
-            if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
-                    and not etat["choix"]:
+            n = len(getattr(d, "images", [])) if isinstance(d, ChoixResultat) and d.isVisible() else 0
+            if n and etat.get("vu") != n:                  # une proposition peut être écartée (grand reste flou) :
+                etat["vu"], etat["vu_t"] = n, time.time()  # moins de NB_FOND, stable 20 s = fini
+            if n and (n >= recettes.NB_FOND or time.time() - etat["vu_t"] > 20) and not etat["choix"]:
                 etat["choix"] = True
                 print(f"{len(d.images)} propositions en {time.time() - etat['lance']:.0f} s", flush=True)
                 for k in range(len(d.images)):
