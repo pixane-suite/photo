@@ -50,5 +50,28 @@ photo = np.clip(120 + cv2.GaussianBlur(rng.normal(0, 1, (700, 1300, 3)).astype(n
 m = np.zeros((700, 1300), bool)
 m[200:500, 400:800] = True
 verifier(not fond_choix.lueur_autour(photo, m).any(), "morceau de décor choisi : rien d'ajouté")
+# « MADRID City » (12/12/2026) : lueur de 75 px, lettres d'un blanc uni, liseré sombre au ras des lettres, point isolé,
+# bande transparente à gauche
+m = np.zeros((1000, 1900), np.uint8)
+cv2.putText(m, "MADRID", (330, 420), cv2.FONT_HERSHEY_DUPLEX, 7, 255, 22, cv2.LINE_AA)
+cv2.putText(m, "CITY", (560, 640), cv2.FONT_HERSHEY_DUPLEX, 5, 255, 18, cv2.LINE_AA)
+point = cv2.circle(np.zeros_like(m), (800, 475), 9, 255, -1)
+tout = np.maximum(m, point)
+dist = cv2.distanceTransform(255 - np.where(tout > 127, 255, 0).astype(np.uint8), cv2.DIST_L2, 5)
+force = np.clip(1 - dist / 78, 0, 1) * 0.55 * (1 - 0.25 * np.exp(-((dist - 3) / 2) ** 2))
+fond = np.clip(18 + rng.normal(0, 2, (1000, 1900, 3)), 0, 255)
+img = fond + (250 - fond) * force[..., None]
+img[tout > 127] = 250
+img[:, :180] = 255
+visible = np.ones(m.shape, bool)
+visible[:, :180] = False
+g = fond_choix.lueur_autour(np.clip(img, 0, 255).astype(np.uint8), m > 127, visible)
+proche = (dist > 1) & (dist < 60) & visible
+verifier(g[proche].mean() > 0.97, f"lueur très large (75 px) prise en entier ({100 * g[proche].mean():.0f} %)")
+verifier(g[point > 127].mean() > 0.95, "point entouré par la lueur : pas de trou")
+verifier(not g[dist > 110].any(), "rien de pris au-delà de la lueur")
+faible = np.clip(fond + (250 - fond) * (np.clip(1 - dist / 30, 0, 1) * 0.09)[..., None], 0, 255)
+faible[tout > 127] = 250
+verifier(fond_choix.lueur_autour(faible.astype(np.uint8), m > 127, None, True).any(), "lueur très faible : prise avec la case")
 print("\nTOUT EST BON" if not erreurs else f"\n{erreurs} ÉCHEC(S)")
 sys.exit(bool(erreurs))

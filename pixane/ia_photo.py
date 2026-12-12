@@ -693,7 +693,7 @@ class ActionsPhotoIA:
             return
         if not consigne:                                    # sélection faite à la main : la lueur des lettres avec
             try:
-                lueur = fond_choix.lueur_autour(np.ascontiguousarray(doc.rgb_pour_ia(doc.base_ia(sel))), sel > 127)
+                lueur = fond_choix.lueur_choisie(doc.base_ia(sel), sel)
                 if lueur.any():
                     sel = np.maximum(sel, np.where(lueur, 255, 0).astype(np.uint8))
                     zone |= fond.zone_elargie(sel) if proteger is None else fond.zone_elargie(sel) & ~proteger

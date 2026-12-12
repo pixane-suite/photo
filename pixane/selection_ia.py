@@ -226,8 +226,7 @@ class SelectionAuto(QObject):
             from . import fond_choix
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                rgb = np.ascontiguousarray(a_plat(tableau(doc.image.convertToFormat(FORMAT_IMAGE))))
-                lueur = fond_choix.lueur_autour(rgb, a > 127)
+                lueur = fond_choix.lueur_choisie(doc.image, a, voulue=True)
             finally:
                 QApplication.restoreOverrideCursor()
             if lueur.any():

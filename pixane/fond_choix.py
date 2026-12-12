@@ -384,16 +384,40 @@ def soeurs(rgb: np.ndarray, lt: np.ndarray, interdit: np.ndarray) -> np.ndarray:
     return res
 
 
-def lueur_autour(rgb: np.ndarray, sel: np.ndarray) -> np.ndarray:
+def lueur_autour(rgb: np.ndarray, sel: np.ndarray, visible: np.ndarray | None = None, voulue: bool = False) -> np.ndarray:
+    """Voir _lueur : cherchée d'abord près des lettres, puis plus loin seulement si elle continue au-delà (« MADRID
+    City » agrandi : 75 px, la recherche s'arrêtait à 57, 12/12/2026). visible : pixels de la photo (pas les zones
+    transparentes, dont le fond uni fausserait la mesure). voulue : l'utilisateur dit qu'il y a une lueur (case « Avec
+    la lueur ») : recherche moins sévère si la première ne trouve rien."""
+    for souple in ((False, True) if voulue else (False,)):
+        for portee in (0.035, 0.075, 0.13):
+            lueur, continue_ = _lueur(rgb, sel, visible, portee, souple)
+            if not continue_:
+                break
+        if lueur.any():
+            break
+    return lueur
+
+
+def lueur_choisie(image, sel: np.ndarray, voulue: bool = False) -> np.ndarray:
+    """La même, pour une image du document (QImage, transparence comprise) et une sélection 0..255."""
+    from .document import FORMAT_IMAGE, a_plat, tableau
+    rgba = tableau(image.convertToFormat(FORMAT_IMAGE))
+    return lueur_autour(np.ascontiguousarray(a_plat(rgba)), sel > 127, rgba[:, :, 3] > 127, voulue)
+
+
+def _lueur(rgb: np.ndarray, sel: np.ndarray, visible: np.ndarray | None, portee: float,
+           souple: bool = False) -> tuple[np.ndarray, bool]:
     """Lueur (néon, lueur externe) autour de lettres ou d'un dessin choisis à la main : sa largeur est mesurée sur la
     photo (écart avec le décor selon la distance aux lettres), sans lire le texte (les titres stylisés ne sont pas
-    reconnus). -> (H, W) bool à ajouter à la sélection, vide s'il n'y a pas de lueur. Les lettres voisines pas
+    reconnus). -> (H, W) bool à ajouter à la sélection, vide s'il n'y a pas de lueur ; puis True si elle continue
+    plus loin que la portée (part du grand côté). Les lettres voisines pas
     choisies gardent la leur. Sans elle, Effacer laissait le mot dessiné par sa lueur (David Max, 12/12/2026)."""
     H, W = sel.shape
     vide = np.zeros((H, W), bool)
-    maxi = max(24, int(0.035 * max(H, W)))
+    maxi = max(24, int(portee * max(H, W)))
     if sel.sum() < 50:
-        return vide
+        return vide, False
     ys, xs = np.nonzero(sel)
     m = 2 * maxi + 4
     y0, y1, x0, x1 = max(0, ys.min() - m), min(H, ys.max() + m + 1), max(0, xs.min() - m), min(W, xs.max() + m + 1)
@@ -401,9 +425,10 @@ def lueur_autour(rgb: np.ndarray, sel: np.ndarray) -> np.ndarray:
     lab = cv2.cvtColor(np.ascontiguousarray(rgb[y0:y1, x0:x1]), cv2.COLOR_RGB2LAB).astype(np.float32)
     k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
     dz = cv2.distanceTransform(1 - z.astype(np.uint8), cv2.DIST_L2, 5)
-    loin = (dz > maxi) & (dz <= 2 * maxi)
+    vu = np.ones(z.shape, bool) if visible is None else visible[y0:y1, x0:x1]
+    loin = (dz > maxi) & (dz <= 2 * maxi) & vu
     if loin.sum() < 100:
-        return vide
+        return vide, False
     # les lettres elles-mêmes : la couleur de la sélection la plus éloignée du décor (la sélection prend parfois aussi
     # un morceau de décor)
     fond = np.median(lab[loin], axis=0)
@@ -411,20 +436,24 @@ def lueur_autour(rgb: np.ndarray, sel: np.ndarray) -> np.ndarray:
     ech = pts[np.linspace(0, len(pts) - 1, min(len(pts), 20000)).astype(int)]
     _c, etq, centres = cv2.kmeans(ech, 2, None, (3, 20, 0.5), 2, cv2.KMEANS_PP_CENTERS)
     i = int(np.abs(centres - fond).sum(axis=1).argmax())
+    if np.abs(centres[0] - centres[1]).max() < 30:             # lettres d'une seule couleur : pas deux groupes
+        etq[:] = i
+    elif (etq == i).mean() < 0.08:                             # quelques pixels (reflet, bord) : les lettres sont l'autre groupe
+        i = 1 - i
     coul = np.median(ech[etq[:, 0] == i], axis=0)
     v = coul - fond
     n2 = float((v * v).sum())
     if n2 < 40 ** 2 or (etq == i).mean() < 0.08:
-        return vide
+        return vide, False
     proches = np.abs(lab - coul).max(axis=2) < 30              # couleur des lettres, choisies ou non
     lettres = cv2.morphologyEx((proches & z).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0
     if lettres.sum() < 50:
-        return vide
+        return vide, False
     d = cv2.distanceTransform(1 - lettres.astype(np.uint8), cv2.DIST_L2, 5)
     # lettres d'à côté, pas choisies : leur lueur reste
     autres = cv2.morphologyEx((proches & (dz > 3)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     da = cv2.distanceTransform(1 - autres, cv2.DIST_L2, 5) if autres.any() else np.full(d.shape, 1e6, np.float32)
-    libre = ~proches & (da > d)
+    libre = ~proches & (da > d) & vu
     t = ((lab - fond) @ v) / n2
     profil = []
     for e in range(1, maxi + 1):
@@ -432,23 +461,36 @@ def lueur_autour(rgb: np.ndarray, sel: np.ndarray) -> np.ndarray:
         profil.append(float(np.median(t[q])) if q.sum() >= 20 else np.nan)
     p = np.array(profil, np.float32)
     if np.isnan(p).all():
-        return vide
+        return vide, False
     p = np.interp(np.arange(maxi), np.nonzero(~np.isnan(p))[0], p[~np.isnan(p)])
     p = p - float(np.median(p[int(0.75 * maxi):]))            # 0 = le décor, hors de la lueur
     depart = int(min(5, maxi - 1))                             # les 4 premiers px : bord adouci normal des lettres
     # une lueur décroît depuis les lettres, puis plus rien ne change ; un décor qui varie ne fait pas ce dessin
     haut = float(p[depart - 1])
-    if haut < 0.07 or np.diff(p[1:depart + 4]).max() > 0.04:
-        return vide
-    sous = np.nonzero(p[depart:] < max(0.012, 0.04 * haut))[0]
+    if haut < (0.035 if souple else 0.07):
+        return vide, False
+    # (un liseré sombre ou un reflet au ras des lettres fait remonter un peu la mesure : permis en proportion)
+    if not souple and np.diff(p[1:depart + 4]).max() > max(0.04, (0.3 if haut > 0.25 else 0.12) * haut):
+        return vide, False
+    sous = np.nonzero(p[depart:] < (0.1 * haut if souple else max(0.012, 0.04 * haut)))[0]
     if not len(sous):
-        return vide
+        return vide, True
     large = depart + int(sous[0]) + 2
-    if large > 0.85 * maxi or np.abs(p[large:]).max() > 0.3 * haut:
-        return vide
+    if large > 0.7 * maxi:                                     # (le « décor » mesuré était encore dans la lueur)
+        return vide, True
+    if not souple and np.abs(p[large:]).max() > 0.3 * haut:
+        return vide, False
     out = vide.copy()
-    out[y0:y1, x0:x1] = (d <= large) & (da > d) & ~z
-    return out
+    prise = (d <= large) & (da > d) & ~z
+    # point d'un i, étincelle : morceau pas choisi, mais entouré par la lueur de tous côtés : il part avec elle
+    nb, trous, st, _c = cv2.connectedComponentsWithStats((~(prise | z)).astype(np.uint8), connectivity=4)
+    hz, lz = z.shape
+    for t in range(1, nb):
+        x, y, w, h, aire = st[t]
+        if x > 0 and y > 0 and x + w < lz and y + h < hz and aire < 4 * large * large and autres[trous == t].any():
+            prise |= trous == t
+    out[y0:y1, x0:x1] = prise
+    return out, False
 
 
 def halo(rgb: np.ndarray, lt: np.ndarray) -> np.ndarray:

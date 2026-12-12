@@ -4250,7 +4250,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         from . import fond_choix
         sel = masque(self.doc.selection).copy()
         try:
-            lueur = fond_choix.lueur_autour(np.ascontiguousarray(self.doc.rgb_pour_ia(self.doc.base_ia(sel))), sel > 127)
+            lueur = fond_choix.lueur_choisie(self.doc.base_ia(sel), sel)
         except Exception:                                # la mesure ne doit jamais empêcher d'effacer
             return
         if lueur.any():
