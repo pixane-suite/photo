@@ -30,6 +30,7 @@ def verifier(ok, texte):
 # ---------------------------------------------------------------- 1. sans moteur
 # mémoire : Flux puis Qwen -> tout déchargé avant Qwen ; Qwen deux fois -> rien ; SAM (petit) -> rien
 from pixane import memoire as _memoire
+_vraie_mesure = _memoire.disponible_go
 _memoire.disponible_go = lambda: 64.0      # PC avec assez de place (le manque de place : essai_memoire_place)
 m = Moteur()
 vide = []
@@ -229,6 +230,7 @@ verifier(np.array_equal(bo[~bz], titre[~bz]) and np.abs(bo[bz].astype(int) - img
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
+    _memoire.disponible_go = _vraie_mesure       # vrai moteur : vraie mémoire libre (sinon la protection est coupée)
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
     from pixane.choix_personnes import ChoixPersonnes
