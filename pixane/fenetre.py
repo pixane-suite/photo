@@ -4055,6 +4055,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def ia_effacer(self):
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
                 and self._analyser_avant_effacer()):
+            self._prendre_lueur()
             plus = self._fond_propre()
             traces = self._traces_texte()
             if traces is not None and not plus and recettes.description_disponible():
@@ -4119,6 +4120,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             if not liste:
                 return None
             lt = fond_auto.lettres(rgb, liste)
+            from . import fond_choix
+            lt = lt | fond_choix.lueur_autour(rgb, lt)   # la lueur d'un titre reste avec lui
             H, W = lt.shape
             r = max(2, round(0.003 * max(H, W)))       # le bord adouci et l'ombre des lettres
             lt = cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
@@ -4229,6 +4232,21 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         controler.libelle = True
         controler.elargir = np.where(large, 255, 0).astype(np.uint8)
         return controler
+
+    def _prendre_lueur(self):
+        """Effacer : la lueur autour des lettres choisies est ajoutée à la sélection (visible, Ctrl+Z l'enlève)."""
+        from . import fond_choix
+        sel = masque(self.doc.selection).copy()
+        try:
+            lueur = fond_choix.lueur_autour(np.ascontiguousarray(self.doc.rgb_pour_ia(self.doc.base_ia(sel))), sel > 127)
+        except Exception:                                # la mesure ne doit jamais empêcher d'effacer
+            return
+        if lueur.any():
+            avant = self.doc.etat()
+            nouveau = np.maximum(sel, np.where(lueur, 255, 0).astype(np.uint8))
+            self.doc.selection = _masque_vers_selection(nouveau).convertToFormat(self.doc.selection.format())
+            self.doc.change.emit()
+            self._selection_modifiee(avant, tr("Lueur du texte ajoutée à la sélection"))
 
     def _fond_propre(self) -> dict:
         """Effacer sur un fond propre (uni, dégradé, grain : voir fond_uni) : une proposition « Fond uni » faite sans

@@ -68,6 +68,7 @@ def _lumi(rgb: np.ndarray) -> np.ndarray:
     return rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114
 
 
+CADRE_UNI = 7.0               # écart-type de luminosité le long d'une ligne d'un vrai cadre (uni), au plus
 BORD_MAX = 0.04               # bord abîmé cherché sur au plus 4 % du côté (au moins 8 px, au plus 48 px)
 
 
@@ -94,7 +95,12 @@ def _bord_abime(lum: np.ndarray) -> int:
         # tout le bord (0..k) doit différer de l'intérieur, pas seulement une ligne
         tout = np.abs(moy[:k] - dedans).min()
         if marche > max(SEUIL_LISERE, 3 * normal) and tout > SEUIL_LISERE / 2 and marche > meilleur:
-            meilleur, k_cadre = marche, k
+            # un vrai cadre est uni sur toute sa longueur, et la marche aussi : le haut d'un titre ou d'un objet
+            # changeait la luminosité moyenne, et l'IA redessinait la bande en coupant les lettres (Madrid City,
+            # 12/12/2026)
+            cotes = np.abs(lum[k:k + 4].mean(axis=0) - lum[max(0, k - 4):k].mean(axis=0)) > SEUIL_LISERE / 2
+            if float(np.median(lum[:k].std(axis=1))) < CADRE_UNI and cotes.mean() > 0.75:
+                meilleur, k_cadre = marche, k
     # flou : détail rapporté à la luminosité (une zone sombre a naturellement peu de détail), comparé à une large
     # bande intérieure (un titre très net juste à côté ne doit pas faire croire à un bord flou)
     k_flou = 0
@@ -106,9 +112,23 @@ def _bord_abime(lum: np.ndarray) -> int:
         for k in range(N, 2, -1):
             if (relatif[:k].mean() < 0.4 * interieur and relatif[:k].max() < 0.7 * regulier
                     and relatif[k:k + 3].mean() > 1.5 * relatif[:k].mean()):
-                k_flou = k
+                # un bord flou l'est sur toute sa longueur : une marge unie au-dessus d'un titre n'est pas du flou
+                # (rien à y flouter : couleur unie), et un titre ne couvre qu'une partie de la longueur
+                blocs = np.array_split(lum[:5 * N], 16, axis=1)
+                # médiane : les bords des lettres, rares mais très contrastés, ne comptent pas comme du grain
+                grain = lambda b: float(np.median(np.abs(np.diff(b, axis=1))))
+                flous = [grain(b[N:]) > 0.8 and grain(b[:k]) < 0.5 * grain(b[N:]) and b[:k].std(axis=1).mean() > 3
+                         for b in blocs]
+                if np.mean(flous) > 0.7:
+                    k_flou = k
                 break
-    return max(k_cadre, k_flou, _lisere(moy))
+    k_fin = _lisere(moy)
+    if k_fin:                                                      # un vrai liseré change toute la longueur, dans le même sens
+        ecart = lum[:k_fin].mean(axis=0) - lum[k_fin:k_fin + 3].mean(axis=0)
+        sens = max((ecart > SEUIL_LISERE / 2).mean(), (ecart < -SEUIL_LISERE / 2).mean())
+        if sens < 0.6:
+            k_fin = 0
+    return max(k_cadre, k_flou, k_fin)
 
 
 def lisere_auto(original: np.ndarray) -> tuple[int, int, int, int]:

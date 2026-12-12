@@ -845,6 +845,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   (un arc, une flèche, un bâton), que l'IA aurait laissé tel quel est effacé de la même façon. Quand ce qui reste est
   grand (une personne entière), l'effacement laisserait une tache floue : la proposition n'est alors montrée que s'il
   n'y en a pas de propre ;
+- **Lueur autour des lettres** (néon) : elle est ajoutée toute seule à ce qui part, ici comme dans Effacer ; la lueur des
+  lettres voisines pas choisies reste ;
 - **Texte sur une couleur unie** (un bandeau, un petit panneau, un fond blanc) : Pixane Photo prolonge la couleur sous
   les lettres, sans IA ; le panneau reste intact. Si tout ce qui est coché est dans ce cas, le résultat est posé tout de
   suite, sans fenêtre de propositions (Ctrl+Z pour annuler) ;

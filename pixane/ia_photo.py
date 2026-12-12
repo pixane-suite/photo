@@ -691,6 +691,14 @@ class ActionsPhotoIA:
             zone &= ~proteger                               # personnes gardées (Supprimer les personnes) : intactes
         if not zone.any():
             return
+        if not consigne:                                    # sélection faite à la main : la lueur des lettres avec
+            try:
+                lueur = fond_choix.lueur_autour(np.ascontiguousarray(doc.rgb_pour_ia(doc.base_ia(sel))), sel > 127)
+                if lueur.any():
+                    sel = np.maximum(sel, np.where(lueur, 255, 0).astype(np.uint8))
+                    zone |= fond.zone_elargie(sel) if proteger is None else fond.zone_elargie(sel) & ~proteger
+            except Exception:                               # la mesure ne doit jamais empêcher d'enlever
+                pass
         base = doc.base_ia(sel)
         rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
         rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))

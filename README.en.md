@@ -903,6 +903,8 @@ light is often part of the scenery:
   piece of the person was redrawn (a hand), it is erased from its surroundings. A small ticked object, long and thin
   (a bow, an arrow, a stick), that the AI left as it was is erased the same way. When what remains is large (a whole
   person), erasing it would leave a blurry patch: that proposal is then shown only if there is no clean one;
+- **Glow around letters** (neon): it is added automatically to what is removed, here and in Erase; the glow of
+  neighbouring letters you did not pick stays;
 - **Text on a plain colour** (a banner, a small panel, a white background): Pixane Photo extends the colour under the
   letters, without AI; the panel stays intact. When everything ticked is like this, the result is applied at once,
   with no proposals window (Ctrl+Z to undo);

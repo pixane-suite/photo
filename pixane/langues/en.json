@@ -765,6 +765,7 @@
  "Recadrer : tire un cadre sur la photo, ajuste-le, puis Entrée (ou double-clic). Échap pour annuler.": "Crop: drag a frame on the photo, adjust it, then press Enter (or double-click). Esc to cancel.",
  "Recadrer pour enlever les coins vides": "Crop to remove the empty corners",
  "Recadrer à la sélection": "Crop to selection",
+ "Lueur du texte ajoutée à la sélection": "Text glow added to the selection",
  "Texte enlevé sans IA : la couleur du fond a été prolongée. Ctrl+Z pour annuler.": "Text removed without AI: the background colour was extended. Ctrl+Z to undo.",
  "Recadré : {l} × {h} px (Ctrl+Z pour revenir)": "Cropped: {l} × {h} px (Ctrl+Z to go back)",
  "Recalcule le bord de la sélection d'après les couleurs de la photo.": "Recomputes the selection edge from the photo's colours.",

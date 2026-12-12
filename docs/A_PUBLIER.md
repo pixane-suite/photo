@@ -29,6 +29,10 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   suite, sans charger le gros modèle (Ctrl+Z pour annuler).
 - **Agrandir : photo posée dans un cadre** (bord noir ou blanc inventé par l'IA) : proposition écartée s'il y en a
   une autre.
+- **Effacer, Récupérer le fond : lueur autour des lettres** (néon, lueur externe) : sa largeur est mesurée et elle part
+  avec les lettres choisies, même pour un titre stylisé ; celle des lettres voisines pas choisies reste.
+- **Agrandir : titres près du bord coupés** : le haut d'un titre n'est plus pris pour un bord abîmé à redessiner ; un vrai
+  cadre ou un bord flou est toujours proposé.
 - **Mémoire rendue après un calcul** : quand il reste moins de 8 Go libres, le moteur IA vide ses modèles une demi-minute
   après le dernier calcul (ils gardaient plus de 20 Go).
 - **Texte aux lettres très espacées** (« g o n n a », un sous-titre fin) : mieux repéré ; les lettres isolées de la
