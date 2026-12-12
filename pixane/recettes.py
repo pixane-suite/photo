@@ -156,7 +156,7 @@ def configurer(infos: dict) -> str | None:
             and FOND_LORA in _options(infos, "LoraLoaderModelOnly", "lora_name")):
         legers = [f for f in qwen_edit if "q3_k_m" in f.lower()]
         normaux = [f for f in qwen_edit if f not in legers]
-        try:                                       # version choisie (Préférences ; auto : légère jusqu'à 32 Go)
+        try:                                       # version choisie (Préférences ; auto : légère sous 24 Go)
             from .installation_moteur import fond_leger_voulu
             leger = fond_leger_voulu(legers[0] if legers and not normaux else None)
         except Exception:

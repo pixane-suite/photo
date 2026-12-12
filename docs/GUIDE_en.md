@@ -55,14 +55,10 @@ edits normally (layers, text, adjustments, filters, export…), but the AI actio
 all fit in the graphics card: the rest goes through the RAM. Under 24 GB, Pixane Photo adapts on its own:
 - the AI engine starts in **"reduced memory" mode**: it does not keep the models loaded between two calculations (a
   little slower, but it does not fill the memory);
+- the installation offers the **light version** of Qwen-Image-Edit (about 5 GB smaller, less accurate); untick the box to
+  keep the normal version, or change it later in Preferences;
 - before "Recover the background", a message warns that the calculation can be long (10 to 30 minutes instead of 2 or
   3) and gives advice (close other programs…), with a "Don't warn me again" box.
-
-**Light or normal version of Qwen-Image-Edit** ("Recover the background"). The normal version takes about 25 GB of RAM
-during a calculation: it nearly fills a 32 GB PC. The **light version** (about 5 GB smaller, slightly less accurate) is
-therefore offered by default up to 32 GB, and the **normal version** above that. The choice stays yours: "Light version"
-box when installing the modules (ticked = light, unticked = normal), or Preferences. A normal version that is already
-installed is kept.
 
 **On every PC**, before a calculation that loads a large model, Pixane Photo checks that enough memory is free. If
 not, it first empties the AI engine (even models left by Pixane Video, Pixane Motion or a previous session, since the
@@ -835,8 +831,8 @@ light is often part of the scenery:
   with Pixane Video).
 
 - Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
-  the background" box); 32 GB of RAM recommended. Up to 32 GB, the **light version** is offered by default; above that,
-  the normal version (box under "Recover the background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
+  the background" box); 32 GB of RAM recommended. With 16 GB, choose the **light version** (box under "Recover the
+  background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
   in the AI engine).
 
 ### Remove people (AI menu)

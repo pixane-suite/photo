@@ -947,8 +947,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   utilisation (il est partagé avec Pixane Video).
 
 - Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
-  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Jusqu'à 32 Go, la **version légère** est proposée d'office ; au-delà,
-  la version normale (case sous « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Avec 16 Go, choisissez la **version légère** (case sous
+  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
   dans le moteur IA).
 
 ### Supprimer les personnes (menu IA)

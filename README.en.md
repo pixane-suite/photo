@@ -920,8 +920,8 @@ light is often part of the scenery:
   with Pixane Video).
 
 - Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
-  the background" box); 32 GB of RAM recommended. Up to 32 GB, the **light version** is offered by default; above that,
-  the normal version (box under "Recover the background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
+  the background" box); 32 GB of RAM recommended. With 16 GB, choose the **light version** (box under "Recover the
+  background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
   in the AI engine).
 
 ### Remove people (AI menu)

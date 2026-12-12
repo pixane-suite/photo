@@ -8,13 +8,12 @@ sur le disque et un calcul peut prendre 10 à 30 minutes au lieu de 2, ou le mot
 - memoire_reduite(reglages) : moteur IA démarré en mode « mémoire réduite » (réglage « moteur_memoire » : auto,
   normale, reduite ; auto = réduite sous 24 Go) ;
 - fond_leger(reglages) : version légère de Qwen-Image-Edit voulue (réglage « fond_version » : auto, normale, legere ;
-  auto = légère jusqu'à 32 Go : la version normale y prend 25 Go et sature le PC, mesuré le 11/12/2026)."""
+  auto = légère sous 24 Go)."""
 from __future__ import annotations
 
 import sys
 
 PEU = 24.0                  # Go : en dessous, le PC a peu de mémoire pour les gros modèles
-PEU_FOND = 40.0             # Go : en dessous (PC de 16, 24 ou 32 Go), version légère de Qwen-Image-Edit d'office
 MARGE = 3.0                 # Go laissés libres pour Windows et les autres logiciels avant un gros calcul
 CLE_MODE = "moteur_memoire"
 CLE_FOND = "fond_version"
@@ -112,4 +111,4 @@ def memoire_reduite(reglages) -> bool:
 
 def fond_leger(reglages) -> bool:
     v = _choix(reglages, CLE_FOND)
-    return v == "legere" or (v == "auto" and 0 < ram_go() < PEU_FOND)
+    return v == "legere" or (v == "auto" and peu_de_memoire())

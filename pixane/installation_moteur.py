@@ -82,7 +82,7 @@ def catalogue(pilote_recent: bool = True, schnell: bool = False, kontext: bool =
               profondeur: bool = False, description: bool = False, visages: bool = False,
               fond: bool = False, fond_leger: bool | None = None) -> list[Element]:
     """Tout ce qu'il faut, dans l'ordre d'installation (ComfyUI d'abord : le reste va dedans).
-    fond_leger : version légère de Qwen-Image-Edit ; None = selon les Préférences (auto : légère jusqu'à 32 Go)."""
+    fond_leger : version légère de Qwen-Image-Edit ; None = selon les Préférences (auto : légère sous 24 Go)."""
     if fond_leger is None:
         fond_leger = fond_leger_voulu()
     noeuds = "ComfyUI/custom_nodes/"
@@ -198,7 +198,7 @@ ELEMENTS_FOND = [
      "loras/Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"),
 ]
 TAILLE_FOND = sum(e[4] for e in ELEMENTS_FOND)
-# version légère (PC jusqu'à 32 Go de mémoire vive) : Q3_K_M, 9,9 Go au lieu de 15,4 (même dépôt, même licence)
+# version légère (PC avec 16 Go de mémoire vive) : Q3_K_M, 9,9 Go au lieu de 15,4 (même dépôt, même licence)
 FOND_LEGER = ("fond", "Qwen-Image-Edit-2511 version légère (récupérer le fond, facultatif)",
               "unsloth/Qwen-Image-Edit-2511-GGUF", "qwen-image-edit-2511-Q3_K_M.gguf", 9920805472,
               "5631fd3a407880e1fb541dc47696628633c898565136c128d5a2741d4b84e9e9",
@@ -212,7 +212,7 @@ def _reglages():
 
 def fond_leger_voulu(installe: str | None = None) -> bool:
     """Version de Qwen-Image-Edit voulue : celle choisie dans les Préférences ; en automatique, celle déjà installée
-    (installe : son fichier), sinon la légère jusqu'à 32 Go de mémoire vive."""
+    (installe : son fichier), sinon la légère sous 24 Go de mémoire vive."""
     from . import memoire
     try:
         r = _reglages()
@@ -226,11 +226,11 @@ def fond_leger_voulu(installe: str | None = None) -> bool:
 
 def case_fond_leger(case_fond: QCheckBox, leger: bool | None = None) -> QCheckBox:
     """Case « version légère » de Qwen-Image-Edit, sous la case de Récupérer le fond (active seulement avec elle).
-    Cochée d'office jusqu'à 32 Go de mémoire vive ; décochée = version normale."""
+    Cochée d'office sous 24 Go de mémoire vive."""
     from . import memoire
     ram = memoire.ram_go()
-    c = QCheckBox(tr("Version légère ({leger} au lieu de {normal}) : conseillée jusqu'à 32 Go de mémoire vive, un peu "
-                     "moins précise.\nDécochez pour la version normale, conseillée au-delà (ce PC : {ram} Go)",
+    c = QCheckBox(tr("Version légère ({leger} au lieu de {normal}) : pour les PC avec 16 Go de mémoire vive, moins précise."
+                     "\nDécochez pour la version normale, la plus belle (ce PC : {ram} Go)",
                      leger=go(TAILLE_FOND_LEGER), normal=go(TAILLE_FOND),
                      ram=round(ram) if ram else "?"))
     c.setChecked(fond_leger_voulu() if leger is None else leger)
@@ -998,7 +998,7 @@ def main():
     a.add_argument("--sans-visages", action="store_true", help="restaurer les visages refusé dans l'installateur")
     a.add_argument("--description", action="store_true", help="description automatique choisie dans l'installateur")
     a.add_argument("--fond", action="store_true", help="récupérer le fond choisi dans l'installateur")
-    a.add_argument("--fond-leger", action="store_true", help="version légère de Qwen-Image-Edit (jusqu'à 32 Go de mémoire)")
+    a.add_argument("--fond-leger", action="store_true", help="version légère de Qwen-Image-Edit (16 Go de mémoire)")
     a.add_argument("--fond-normal", action="store_true", help="version normale de Qwen-Image-Edit")
     args = a.parse_args()
 
