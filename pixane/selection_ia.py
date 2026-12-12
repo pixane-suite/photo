@@ -185,8 +185,12 @@ class SelectionAuto(QObject):
             finally:
                 QApplication.restoreOverrideCursor()
             base = None if mode == "nouvelle" else masque(doc.selection).copy()
-            self._t = {"doc": doc, "rect": (x0, y0, x1, y1), "an": an, "base": base, "mode": mode}
+            seules = self.lettres_seules() if base is not None else None     # (textes d'avant, sans leur lueur)
+            self._t = {"doc": doc, "rect": (x0, y0, x1, y1), "an": an, "base": base, "mode": mode,
+                       "base_seules": base if seules is None else seules}
             self._appliquer_texte(tr("Sélection de texte"))
+            if self._dire_sans_lueur():
+                return
             self.f.statusBar().showMessage(tr("Texte sélectionné. Pour corriger : Alt+clic sur un morceau en trop, "
                                               "Maj+clic sur un morceau oublié (Ctrl en plus : toute cette couleur)."),
                                            10000)
@@ -216,14 +220,45 @@ class SelectionAuto(QObject):
         W, H = doc.taille()
         a = np.zeros((H, W), np.uint8)
         a[y0:y1, x0:x1] = t["an"].calculer(self.f.opt_pleines.isChecked())
+        seules = combiner(t["base_seules"], a, t["mode"])
+        t["seules"], t["sans_lueur"] = (seules if t["base_seules"] is not t["base"] else None), False
+        if self.f.opt_lueur.isChecked():
+            from . import fond_choix
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                rgb = np.ascontiguousarray(a_plat(tableau(doc.image.convertToFormat(FORMAT_IMAGE))))
+                lueur = fond_choix.lueur_autour(rgb, a > 127)
+            finally:
+                QApplication.restoreOverrideCursor()
+            if lueur.any():
+                t["seules"] = seules
+                a = np.maximum(a, np.where(lueur, 255, 0).astype(np.uint8))
+            else:
+                t["sans_lueur"] = True
         self._historique(combiner(t["base"], a, t["mode"]), titre)
         t["empreinte"] = _empreinte(doc.selection)
 
+    def lettres_seules(self):
+        """Le dernier texte pris avec sa lueur : le masque des lettres sans elle (police semblable, remplacer un texte) ;
+        None si la sélection n'a pas de lueur ajoutée ou a changé depuis."""
+        t, doc = self._t, self.f.doc
+        if t is None or t["doc"] is not doc or t.get("seules") is None or t.get("empreinte") != _empreinte(doc.selection):
+            return None
+        return t["seules"]
+
+    def _dire_sans_lueur(self) -> bool:
+        if self._t is None or not self._t.get("sans_lueur"):
+            return False
+        self.f.statusBar().showMessage(tr("Pas de lueur trouvée autour de ce texte : les lettres seules sont sélectionnées."),
+                                       8000)
+        return True
+
     def texte_relancer(self):
-        """Case « Lettres pleines » changée : le dernier cadre est recalculé (s'il est toujours la sélection)."""
+        """Case « Lettres pleines » ou « Avec la lueur » changée : le dernier cadre est recalculé (s'il est toujours la sélection)."""
         t, doc = self._t, self.f.doc
         if t is not None and t["doc"] is doc and t.get("empreinte") == _empreinte(doc.selection):
             self._appliquer_texte(tr("Sélection de texte"))
+            self._dire_sans_lueur()
 
     def fin_session(self):
         """Échap, autre outil, autre photo : la prochaine sélection rapide commence un nouvel objet."""

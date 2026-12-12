@@ -529,7 +529,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         sur blanc), ou None avec un message."""
         from .document import masque as masque_selection
         rect = self.doc.rect_selection()
-        m = masque_selection(self.doc.selection)
+        m = self.selection_auto.lettres_seules()              # (« Avec la lueur » : sans elle, les formes seraient fausses)
+        if m is None:
+            m = masque_selection(self.doc.selection)
         if rect is None or rect.width() < 8 or rect.height() < 8:
             QMessageBox.information(self, titre, tr(
                 "Sélectionne d'abord les lettres du texte : outil Sélection de texte (Y), un cadre autour du texte."))
@@ -1443,12 +1445,19 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.opt_pleines.toggled.connect(lambda v: self.reglages.setValue("texte_pleines", v))
         self.opt_pleines.toggled.connect(lambda _v: self.selection_auto.texte_relancer())
         lay.addWidget(self.opt_pleines)
+        self.opt_lueur = QCheckBox(tr("Avec la lueur"))
+        self.opt_lueur.setToolTip(tr("Coché : la lueur autour des lettres (néon, lueur externe) est prise aussi. Utile pour "
+                                     "Remplir, Modifier ou copier. Effacer et Récupérer le fond la prennent toujours."))
+        self.opt_lueur.setChecked(self.reglages.value("texte_lueur", False, type=bool))
+        self.opt_lueur.toggled.connect(lambda v: self.reglages.setValue("texte_lueur", v))
+        self.opt_lueur.toggled.connect(lambda _v: self.selection_auto.texte_relancer())
+        lay.addWidget(self.opt_lueur)
         b_police = QPushButton(tr("Police semblable…"))
         b_police.setToolTip(tr("Cherche parmi tes polices celles qui ressemblent le plus aux lettres sélectionnées"))
         b_police.clicked.connect(self.police_semblable)
         lay.addWidget(b_police)
         self.b_police = b_police
-        aide = QLabel(tr("Alt+clic : enlever · Maj+clic : ajouter · Ctrl : toute la couleur"))
+        aide = QLabel(tr("Alt / Maj + clic : corriger"))
         aide.setToolTip(tr("Alt+clic : enlever un morceau · Maj+clic : ajouter · Ctrl en plus : toute la couleur"))
         aide.setEnabled(False)
         lay.addWidget(aide)

@@ -473,6 +473,8 @@ similar colour touches it. No AI, in less than a second. In the magic wand's gro
 3. **Shift + frame**: adds another text; **Alt + frame**: removes the text in that frame.
 - **Solid letters** (tick box): the inside of the letters is taken too (patterns in a letter, inside of O and A).
   Handy to erase or move a text. Without it, only small holes (JPEG grain) are filled.
+- **With the glow** (tick box): the glow around the letters (neon, outer glow) is taken too, for Fill, Edit or copying.
+  Erase and Recover the background always take it, ticked or not.
 - Tips: a frame that cuts the letters a little on one side does not matter. If the background behind the text is a
   busy photo, a tight frame helps; a piece of photo entirely inside the frame is removed with Alt + click.
 - Ctrl+Z undoes the last frame or the last correction.
