@@ -777,6 +777,7 @@
  "Avec la lueur": "With the glow",
  "Coché : la lueur autour des lettres (néon, lueur externe) est prise aussi. Utile pour Remplir, Modifier ou copier. Effacer et Récupérer le fond la prennent toujours.": "Ticked: the glow around the letters (neon, outer glow) is taken too. Useful for Fill, Edit or copying. Erase and Recover the background always take it.",
  "Pas de lueur trouvée autour de ce texte : les lettres seules sont sélectionnées.": "No glow found around this text: only the letters are selected.",
+ "Texte et lueur sélectionnés. La lueur est prise avec sa transparence : elle se voit moins dans la sélection, mais elle y est.": "Text and glow selected. The glow is taken with its transparency: it shows less in the selection, but it is there.",
  "Lueur du texte ajoutée à la sélection": "Text glow added to the selection",
  "Texte enlevé sans IA : la couleur du fond a été prolongée. Ctrl+Z pour annuler.": "Text removed without AI: the background colour was extended. Ctrl+Z to undo.",
  "Recadré : {l} × {h} px (Ctrl+Z pour revenir)": "Cropped: {l} × {h} px (Ctrl+Z to go back)",

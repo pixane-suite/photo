@@ -493,6 +493,80 @@ def _lueur(rgb: np.ndarray, sel: np.ndarray, visible: np.ndarray | None, portee:
     return out, False
 
 
+def _decor_continue(img: np.ndarray, connu: np.ndarray) -> np.ndarray:
+    """img (float, h, w, 3) : les pixels pas connus reçoivent la couleur des connus voisins, en douceur (moyennes de plus
+    en plus petites, puis retour)."""
+    poids = connu.astype(np.float32)
+    somme = img * poids[..., None]
+    niveaux = [(somme, poids)]
+    while min(poids.shape) > 2 and (poids < 0.01).any():
+        h, w = poids.shape
+        t = (max(1, (w + 1) // 2), max(1, (h + 1) // 2))
+        somme, poids = cv2.resize(somme, t, interpolation=cv2.INTER_AREA), cv2.resize(poids, t, interpolation=cv2.INTER_AREA)
+        niveaux.append((somme, poids))
+    res = None
+    for somme, poids in reversed(niveaux):
+        ici = somme / np.maximum(poids, 1e-4)[..., None]
+        if res is None:
+            res = ici
+        else:
+            res = cv2.resize(res, (poids.shape[1], poids.shape[0]), interpolation=cv2.INTER_LINEAR)
+            k = np.clip(poids * 4, 0, 1)[..., None]
+            res = ici * k + res * (1 - k)
+    return res
+
+
+def lueur_douce(rgb: np.ndarray, sel: np.ndarray, zone: np.ndarray):
+    """La lueur trouvée (zone, voir lueur_autour) avec sa transparence : (force 0..255 (H, W), cadre (x0, y0, x1, y1),
+    pixels RGBA du cadre, sans le décor mélangé). Une seule couleur de lueur, sa force mesurée à chaque point et tenue
+    près de la force moyenne à cette distance des lettres : un visage derrière la lueur ne s'y voit presque pas."""
+    H, W = zone.shape
+    dur = sel > 127
+    ys, xs = np.nonzero(zone | dur)
+    m = 12 + int(0.02 * max(H, W))
+    y0, y1, x0, x1 = max(0, ys.min() - m), min(H, ys.max() + m + 1), max(0, xs.min() - m), min(W, xs.max() + m + 1)
+    z, l = zone[y0:y1, x0:x1], dur[y0:y1, x0:x1]
+    img = rgb[y0:y1, x0:x1].astype(np.float32)
+    decor = _decor_continue(img, ~(cv2.dilate((z | l).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0))
+    d = cv2.distanceTransform(1 - l.astype(np.uint8), cv2.DIST_L2, 5)
+    large = max(3.0, float(d[z].max()))
+    # couleur de la lueur : celle du bord des lettres, poussée à fond (blanc, rouge vif…) ; sa force fait le reste
+    anneau = z & (d >= 2) & (d <= max(5.0, 0.12 * large))
+    if not anneau.any():
+        anneau = z
+    fond, pres = np.median(decor[anneau], axis=0), np.median(img[anneau], axis=0)
+    u = pres - fond
+    marge = np.where(u > 0, 255 - fond, fond) / np.maximum(np.abs(u), 1e-3)
+    couleur = np.clip(fond + u * float(marge[np.abs(u) >= 0.2 * np.abs(u).max()].min()), 0, 255)
+    v = couleur - decor
+    force = (((img - decor) * v).sum(axis=2) / np.maximum((v * v).sum(axis=2), 400.0)).clip(0, 1)
+    n = int(np.ceil(large)) + 1
+    cran = np.minimum(d.astype(int), n)
+    moyenne = np.array([np.median(force[q]) if (q := z & (cran == e)).sum() >= 8 else np.nan for e in range(n + 1)], np.float32)
+    ok = ~np.isnan(moyenne)
+    moyenne = np.minimum.accumulate(np.interp(np.arange(n + 1), np.nonzero(ok)[0], moyenne[ok]))
+    moyenne = np.interp(d, np.arange(n + 1), cv2.GaussianBlur(moyenne[None].astype(np.float32), (5, 1), 0)[0])
+    eclat = np.abs(img - couleur).max(axis=2) < 60                 # étincelle, rayon : aussi fort qu'on le voit
+    # ailleurs, adoucie d'autant plus qu'on est loin des lettres : cheveux et traits du décor n'y laissent pas de dessin
+    net = np.clip(force, 0.6 * moyenne, 1.35 * moyenne)
+    compte = (z & ~eclat).astype(np.float32)
+    sigma = max(1.0, 0.1 * large)
+    flou = cv2.GaussianBlur(net.astype(np.float32) * compte, (0, 0), sigma) / np.maximum(cv2.GaussianBlur(compte, (0, 0), sigma), 1e-3)
+    k = np.clip((d - 3) / max(2.0, 0.15 * large), 0, 1)
+    force = np.where(eclat, force, net * (1 - k) + flou * k)
+    bord = cv2.distanceTransform(np.pad((z | l).astype(np.uint8), 1), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    force = force * np.clip(bord / max(2.0, 0.2 * large), 0, 1) * z
+    # bord adouci des lettres : un peu de lettre, le reste de lueur
+    part = sel[y0:y1, x0:x1].astype(np.float32) / 255 * z
+    lettre = np.median(img[l], axis=0)
+    total = part + (1 - part) * force
+    teinte = (part[..., None] * lettre + ((1 - part) * force)[..., None] * couleur) / np.maximum(total, 1e-3)[..., None]
+    propre = np.dstack([np.clip(teinte + 0.5, 0, 255), np.clip(total * 255 + 0.5, 0, 255) * z]).astype(np.uint8)
+    out = np.zeros((H, W), np.uint8)
+    out[y0:y1, x0:x1] = propre[..., 3]
+    return out, (x0, y0, x1, y1), propre
+
+
 def halo(rgb: np.ndarray, lt: np.ndarray) -> np.ndarray:
     """Lueur autour des lettres (néon, ombre portée colorée) : les pixels proches des lettres qui tirent vers leur
     couleur plutôt que vers celle du fond tout autour. Sans elle, une lueur rouge restait autour du titre effacé

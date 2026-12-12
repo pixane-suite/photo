@@ -401,8 +401,10 @@ son bouton) ou touche **Y**.
 - **Lettres pleines** (case) : l'intérieur des lettres est pris aussi (motifs dans une lettre, intérieur des O et
   des A). Pratique pour effacer ou déplacer un texte. Sans la case, seuls les petits trous (grain d'un JPEG) sont
   bouchés.
-- **Avec la lueur** (case) : la lueur autour des lettres (néon, lueur externe) est prise aussi, pour Remplir, Modifier ou
-  copier. Effacer et Récupérer le fond la prennent toujours, case cochée ou non.
+- **Avec la lueur** (case) : la lueur autour des lettres (néon, lueur externe) est prise aussi, **avec sa transparence**
+  (forte près des lettres, puis de plus en plus légère). **Copier** (Ctrl+C) la donne sans le décor qui était derrière :
+  collé sur une autre image, le texte garde un vrai halo. Effacer, Remplir, Modifier et Récupérer le fond prennent
+  toute la zone de la lueur ; Effacer et Récupérer le fond la trouvent même sans la case.
 - Conseils : un cadre qui coupe un peu les lettres d'un côté n'est pas grave. Si le fond derrière le texte est une
   photo chargée, un cadre bien serré aide ; une partie de photo entièrement dans le cadre se retire par Alt + clic.
 - Ctrl+Z annule le dernier cadre ou la dernière correction.

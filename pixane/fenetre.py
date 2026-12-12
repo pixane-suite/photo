@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
 
 from .fenetre_travail import DialogueTravail
 from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
-from .document import vectoriel
+from .document import _masque_vers_selection, vectoriel
 from .icones import icone
 from .langue import tr
 from .actions_calques import ActionsCalques
@@ -2845,6 +2845,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if not self.doc:
             return False
         img, place = self.doc.pixels_choisis()
+        img = self.selection_auto.sans_decor(img, place)     # texte pris avec sa lueur : sans le décor derrière
         donnees = QMimeData()
         donnees.setImageData(img)
         tampon = QBuffer()
@@ -4066,7 +4067,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
     def ia_effacer(self):
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
-                and self._analyser_avant_effacer()):
+                and self._lueur_entiere() and self._analyser_avant_effacer()):
             self._prendre_lueur()
             plus = self._fond_propre()
             traces = self._traces_texte()
@@ -4245,6 +4246,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         controler.elargir = np.where(large, 255, 0).astype(np.uint8)
         return controler
 
+    def _lueur_entiere(self) -> bool:
+        """Avant une action de l'IA : un texte pris « Avec la lueur » a une lueur transparente dans la sélection ; l'IA doit
+        refaire toute la zone, sinon il en resterait des traces (Ctrl+Z remet la sélection transparente)."""
+        entiere = self.selection_auto.zone_entiere() if self.doc else None
+        if entiere is not None:
+            avant = self.doc.etat()
+            self.doc.selection = _masque_vers_selection(entiere).convertToFormat(self.doc.selection.format())
+            self.doc.change.emit()
+            self._selection_modifiee(avant, tr("Lueur du texte ajoutée à la sélection"))
+        return True
+
     def _prendre_lueur(self):
         """Effacer : la lueur autour des lettres choisies est ajoutée à la sélection (visible, Ctrl+Z l'enlève)."""
         from . import fond_choix
@@ -4282,7 +4294,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 if (img.width(), img.height()) == (w, h) else img}
 
     def ia_remplir(self):
-        if self.doc and self._verifier_verrou(tr("Remplir")) and self._verifier_selection():
+        if self.doc and self._verifier_verrou(tr("Remplir")) and self._verifier_selection() and self._lueur_entiere():
             texte = self.texte_remplir.text().strip()
             plus = {}
             if not texte:
@@ -4680,6 +4692,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         from . import modifier_ia
         from .consigne import DialogueConsigne
         doc = self.doc
+        self._lueur_entiere()
         zone = None if doc.selection_vide() else masque(doc.selection).copy()
         prep = modifier_ia.preparer(doc, zone, self.a_ia_nouveau_calque.isChecked())
         d = DialogueConsigne(self, transparent=prep.transparent, avec_selection=zone is not None,

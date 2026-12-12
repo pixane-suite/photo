@@ -12,7 +12,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 - **Regarder l'image pendant un calcul** : zoom et déplacement possibles, la fenêtre d'attente se met dans un coin.
 - **Réduire / agrandir / fermer** sur les fenêtres de travail (propositions, réglages, filtres, listes).
-- **Sélection de texte, case « Avec la lueur »** : la lueur autour des lettres est prise dans la sélection, même très large ou faible.
+- **Sélection de texte, case « Avec la lueur »** : la lueur autour des lettres est prise dans la sélection avec sa transparence, même très large
+  ou faible ; copiée sans le décor derrière, elle garde un vrai halo sur une autre image.
 - **Puissance de l'IA** (Préférences) : minimum, normal ou maximum, au choix, avec avertissement ; commune à la Suite,
   change tout de suite.
 

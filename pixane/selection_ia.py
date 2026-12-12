@@ -6,8 +6,8 @@ from __future__ import annotations
 import threading
 
 import numpy as np
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QObject, QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import recettes
@@ -187,9 +187,15 @@ class SelectionAuto(QObject):
             base = None if mode == "nouvelle" else masque(doc.selection).copy()
             seules = self.lettres_seules() if base is not None else None     # (textes d'avant, sans leur lueur)
             self._t = {"doc": doc, "rect": (x0, y0, x1, y1), "an": an, "base": base, "mode": mode,
-                       "base_seules": base if seules is None else seules}
+                       "base_seules": base if seules is None else seules,
+                       "base_entiere": base if seules is None else self._t["entiere"],
+                       "base_propres": [] if seules is None else self._t["propres"]}
             self._appliquer_texte(tr("Sélection de texte"))
             if self._dire_sans_lueur():
+                return
+            if self._t["propres"] and self.f.opt_lueur.isChecked():
+                self.f.statusBar().showMessage(tr("Texte et lueur sélectionnés. La lueur est prise avec sa transparence : "
+                                                  "elle se voit moins dans la sélection, mais elle y est."), 10000)
                 return
             self.f.statusBar().showMessage(tr("Texte sélectionné. Pour corriger : Alt+clic sur un morceau en trop, "
                                               "Maj+clic sur un morceau oublié (Ctrl en plus : toute cette couleur)."),
@@ -221,6 +227,7 @@ class SelectionAuto(QObject):
         a = np.zeros((H, W), np.uint8)
         a[y0:y1, x0:x1] = t["an"].calculer(self.f.opt_pleines.isChecked())
         seules = combiner(t["base_seules"], a, t["mode"])
+        propres, entiere = list(t["base_propres"]), None
         t["seules"], t["sans_lueur"] = (seules if t["base_seules"] is not t["base"] else None), False
         if self.f.opt_lueur.isChecked():
             from . import fond_choix
@@ -231,11 +238,52 @@ class SelectionAuto(QObject):
                 QApplication.restoreOverrideCursor()
             if lueur.any():
                 t["seules"] = seules
-                a = np.maximum(a, np.where(lueur, 255, 0).astype(np.uint8))
+                entiere = np.maximum(a, np.where(lueur, 255, 0).astype(np.uint8))
+                rgb = np.ascontiguousarray(a_plat(tableau(doc.image.convertToFormat(FORMAT_IMAGE))))
+                force, cadre, propre = fond_choix.lueur_douce(rgb, a, lueur)
+                a = np.where(a > 127, a, np.maximum(a, force))
+                if t["mode"] != "retirer":
+                    propres = propres + [(cadre, propre)]
             else:
                 t["sans_lueur"] = True
+        t["propres"] = propres
+        t["entiere"] = combiner(t["base_entiere"], a if entiere is None else entiere, t["mode"])
         self._historique(combiner(t["base"], a, t["mode"]), titre)
         t["empreinte"] = _empreinte(doc.selection)
+
+    def zone_entiere(self):
+        """Sélection prise « Avec la lueur » : toute la zone à 100 % (Effacer, Remplir… : la lueur transparente laisserait
+        des traces). None si la sélection n'a pas de lueur ou a changé depuis."""
+        return self._t["entiere"] if self.lettres_seules() is not None else None
+
+    def sans_decor(self, img: QImage, place) -> QImage:
+        """Copier : la lueur sans le décor mélangé dedans (img : pixels choisis, posés en place). Rien ne change si la
+        sélection a changé depuis, ou si le calque copié n'est pas ce qu'on voit à cet endroit."""
+        if self.lettres_seules() is None or not self._t["propres"]:
+            return img
+        doc = self.f.doc
+        calque = tableau(doc.calque_actif.image.convertToFormat(FORMAT_IMAGE))
+        vue = tableau(doc.image.convertToFormat(FORMAT_IMAGE))
+        sel = masque(doc.selection)
+        img = img.copy()
+        for (x0, y0, x1, y1), propre in self._t["propres"]:
+            ici = (propre[..., 3] > 0) & (sel[y0:y1, x0:x1] <= 127 + 128 * (propre[..., 3] > 127))
+            # (un autre mot ajouté ou retiré à cet endroit : la sélection fait foi)
+            p = propre.copy()
+            p[..., 3] = np.where(ici, np.minimum(propre[..., 3], sel[y0:y1, x0:x1]), 0)
+            if not ici.any() or np.abs(calque[y0:y1, x0:x1][ici].astype(int) - vue[y0:y1, x0:x1][ici]).mean() > 3:
+                continue
+            coin = QPoint(x0 - place.x(), y0 - place.y())
+            trou = np.zeros_like(p)
+            trou[..., 3] = np.where(ici, 255, 0)
+            peintre = QPainter(img)
+            for a, mode in ((trou, QPainter.CompositionMode_DestinationOut), (p, QPainter.CompositionMode_SourceOver)):
+                a = np.ascontiguousarray(a)
+                q = QImage(a.data, a.shape[1], a.shape[0], a.shape[1] * 4, QImage.Format_RGBA8888)
+                peintre.setCompositionMode(mode)
+                peintre.drawImage(coin, q)
+            peintre.end()
+        return img
 
     def lettres_seules(self):
         """Le dernier texte pris avec sa lueur : le masque des lettres sans elle (police semblable, remplacer un texte) ;

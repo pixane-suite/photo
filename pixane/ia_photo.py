@@ -675,6 +675,8 @@ class ActionsPhotoIA:
             if self._verifier_verrou(titre) and self._fond_present(titre) and self._sam_present(titre):
                 self._fond_choisir(titre)
             return
+        if self.doc:
+            self._lueur_entiere()
         if not (self.doc and self._verifier_verrou(titre) and self._verifier_selection()
                 and self._fond_present(titre)):
             return

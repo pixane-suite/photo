@@ -297,6 +297,8 @@ class FenetrePlusMixin:
         from . import recettes
         from .fenetre import CommandeEtat
         img, place = doc.pixels_choisis()
+        if hasattr(self, "selection_auto"):
+            img = self.selection_auto.sans_decor(img, place)
         nouvelle_place = QPoint(place.x() + dx, place.y() + dy)
         nom = doc.calque_actif.nom
 
