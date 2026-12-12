@@ -11,6 +11,7 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QGridLayout, QLabel, QToolButton, QVBoxLayout
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 DOSSIER = Path(__file__).resolve().parent / "ressources" / "exemples"
@@ -22,7 +23,7 @@ def vignette(nom: str) -> Path | None:
     return f if f.is_file() else None
 
 
-class ChoixExemple(QDialog):
+class ChoixExemple(DialogueTravail):
     """Grille de vignettes ; un clic choisit, un double-clic choisit et valide."""
 
     def __init__(self, parent, titre: str, consigne: str, noms: dict, prefixe: str, dernier: str | None = None):

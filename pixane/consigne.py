@@ -6,6 +6,7 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QMessageBox,
                                QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from . import durees, traduction
 from .langue import tr
 
@@ -41,7 +42,7 @@ def _reglages() -> QSettings:
     return QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane"))
 
 
-class DialogueConsigne(QDialog):
+class DialogueConsigne(DialogueTravail):
     def __init__(self, parent=None, transparent: bool = False, avec_selection: bool = True, nb: int = 2,
                  creer: bool = False, image_ouverte: bool = False):
         """creer : « Créer une image d'après un texte » (Flux Schnell) au lieu de « Modifier » ; image_ouverte :

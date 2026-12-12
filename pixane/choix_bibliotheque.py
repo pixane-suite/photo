@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QListView, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QSlider, QSplitter, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .bibliotheque import MOTIFS, PINCEAUX, SIMPLES, STYLES, Bibliotheque, Motif, bibliotheque
 from .formats_pinceaux import EXT_IMAGES, EXT_MOTIFS, EXT_PAQUETS, EXT_PINCEAUX
 from .langue import tr
@@ -58,7 +59,7 @@ def _qimage(rgba: np.ndarray) -> QImage:
     return QImage(rgba.data, w, h, 4 * w, QImage.Format_RGBA8888).copy()
 
 
-class ChoixBibliotheque(QDialog):
+class ChoixBibliotheque(DialogueTravail):
     """genre : PINCEAUX ou MOTIFS. Après exec(), self.choisi = l'élément choisi (ou None)."""
 
     def __init__(self, genre: str, parent=None, cle: str | None = None, biblio: Bibliotheque | None = None,

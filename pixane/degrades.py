@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QDialogButtonBo
                                QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QSpinBox,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 PEINTURE = "peinture"
@@ -470,7 +471,7 @@ class BarreDegrade(QWidget):
 
 
 # ------------------------------------------------------------------ fenêtre
-class EditeurDegrade(QDialog):
+class EditeurDegrade(DialogueTravail):
     """Éditeur de dégradé. Après exec() : self.degrade (dict normalisé). Signal en_direct(dict) à chaque
     changement (aperçu sur le calque pendant qu'on règle)."""
     en_direct = Signal(object)

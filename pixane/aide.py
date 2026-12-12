@@ -16,6 +16,7 @@ from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QPlainTextEdit, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import langue as langue_active, tr
 from .theme import CLAIR_C, Couleurs
 
@@ -163,7 +164,7 @@ def chapitres(md: str) -> list[Chapitre]:
     return resultat
 
 
-class FenetreGuide(QDialog):
+class FenetreGuide(DialogueTravail):
     """Guide de Pixane : liste des chapitres (avec recherche) à gauche, chapitre mis en forme à droite."""
 
     def __init__(self, couleurs: Couleurs | None = None, parent=None):
@@ -310,7 +311,7 @@ TELECHARGES = [
 ]
 
 
-class FenetreTiers(QDialog):
+class FenetreTiers(DialogueTravail):
     def __init__(self, couleurs: Couleurs | None = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Éléments tiers"))
@@ -375,7 +376,7 @@ def image_licence(largeur: int = 480) -> QLabel | None:
     return l
 
 
-class FenetreLicence(QDialog):
+class FenetreLicence(DialogueTravail):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Licence Pixane 1.3"))

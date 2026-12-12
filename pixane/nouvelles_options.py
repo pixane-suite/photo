@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 REGLAGE = "options_connues"          # clés des options déjà vues (proposées, installées, ou là avant)
@@ -67,7 +68,7 @@ def ecrire_connues(reglages, cles: set[str]) -> None:
     reglages.setValue(REGLAGE, ",".join(sorted(cles)))
 
 
-class DialogueNouvellesOptions(QDialog):
+class DialogueNouvellesOptions(DialogueTravail):
     """Les options apparues avec la mise à jour : une case par option (ce qu'elle fait, taille, licence)."""
 
     def __init__(self, options: list[Option], parent=None):

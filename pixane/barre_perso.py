@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QHeaderVi
                                QListWidgetItem, QMenu, QMenuBar, QPushButton, QToolBar, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 SEPARATEUR = "|"
@@ -84,7 +85,7 @@ def remplir(barre: QToolBar, fenetre: QWidget, ids: list[str]) -> None:
         avant = True
 
 
-class DialogueBarre(QDialog):
+class DialogueBarre(DialogueTravail):
     def __init__(self, fenetre, actuels: list[str], defaut: list[str]):
         super().__init__(fenetre)
         self.fenetre = fenetre

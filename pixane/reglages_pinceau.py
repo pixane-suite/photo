@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QPushButton,
                                QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .bibliotheque import MOTIFS, PINCEAUX, bibliotheque
 from .langue import tr
 from .pointe import Pointe, Reglages
@@ -83,7 +84,7 @@ def apercu_trait(pointe: Pointe | None, r: Reglages, taille: float, durete: floa
     return fond
 
 
-class ReglagesPinceau(QDialog):
+class ReglagesPinceau(DialogueTravail):
     """Après exec() accepté : self.reglages (Reglages)."""
 
     def __init__(self, reglages: Reglages, pointe: Pointe | None, taille: float, durete: float, couleur: QColor,

@@ -8,11 +8,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from . import calque_dynamique
 from .langue import tr
 
 
-class DialogueDynamique(QDialog):
+class DialogueDynamique(DialogueTravail):
     """Liste des réglages et filtres de l'objet dynamique choisi, du premier posé au dernier. Chaque changement est
     une étape d'Annuler, visible tout de suite sur la photo."""
 

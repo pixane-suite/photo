@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPen, QPix
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QGridLayout,
                                QHBoxLayout, QLabel, QPushButton, QSlider, QSpinBox, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .mises_a_jour import version_affichee
 from .document import taille_redressee
 from .langue import tr
@@ -148,7 +149,7 @@ class TailleImage(QDialog):
         return self.largeur.value(), self.hauteur.value()
 
 
-class EchelleContenu(QDialog):
+class EchelleContenu(DialogueTravail):
     """Image > Mise à l'échelle d'après le contenu : nouvelle largeur / hauteur ; les zones sans détails (ciel, mur,
     fond uni) s'étirent ou se tassent, le sujet garde ses proportions. Aperçu sur une petite image."""
 
@@ -264,7 +265,7 @@ class EchelleContenu(QDialog):
         self.apercu.setPixmap(QPixmap.fromImage(qimage_rgba(echelle_contenu.deformer(self._petite, cx, cy))))
 
 
-class Redresser(QDialog):
+class Redresser(DialogueTravail):
     """Tourner d'un petit angle (horizon penché), avec aperçu et grille."""
 
     def __init__(self, image: QImage, parent=None):

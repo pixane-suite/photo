@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBo
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QRadioButton, QSpinBox, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 from .loupe import rendre_zoomable
 
@@ -303,7 +304,7 @@ def cadrages(sujet: np.ndarray | None, W: int, H: int) -> list[tuple[str, QRect]
     return res
 
 
-class DialogueCadrages(QDialog):
+class DialogueCadrages(DialogueTravail):
     def __init__(self, image: QImage, props: list[tuple[str, QRect]], parent):
         super().__init__(parent)
         self.setWindowTitle(tr("Recadrage conseillé"))
@@ -411,7 +412,7 @@ def blanchir_document(rgb: np.ndarray, mode: str = "couleur", force: int = 100) 
     return norm.astype(np.uint8)
 
 
-class DialogueDocument(QDialog):
+class DialogueDocument(DialogueTravail):
     def __init__(self, rgb: np.ndarray, parent):
         super().__init__(parent)
         self.setWindowTitle(tr("Nettoyer un document photographié"))
@@ -585,7 +586,7 @@ class VueMarionnette(QWidget):
         self.update()
 
 
-class DialogueMarionnette(QDialog):
+class DialogueMarionnette(DialogueTravail):
     """Déformation de la marionnette : épingles posées d'un clic, déplacées en glissant, retirées au clic droit."""
 
     def __init__(self, image: QImage, parent):
@@ -664,7 +665,7 @@ def consigne_vetements(cle: str, couleur: str) -> str:
     return ""
 
 
-class DialogueChoix(QDialog):
+class DialogueChoix(DialogueTravail):
     """Une liste de choix (boutons ronds), une couleur facultative, un texte libre facultatif, le nombre de
     propositions."""
 

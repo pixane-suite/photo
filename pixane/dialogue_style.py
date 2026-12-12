@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QMessageBox, QPushButton, QScrollArea, QSlider, QSpinBox, QDoubleSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 from .styles import REGLAGES, TYPES, Effet, Style, bout_ombre_sol, nom_effet, rendre_style, styles_prets
 
@@ -152,7 +153,7 @@ class Bloqueur(QObject):
 
 
 # ------------------------------------------------------------------ la fenêtre
-class DialogueStyle(QDialog):
+class DialogueStyle(DialogueTravail):
     fini = Signal()
 
     def __init__(self, fenetre, index: int):

@@ -8,6 +8,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont, QRawFont
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 RECENTS_MAX = 24
@@ -45,7 +46,7 @@ def nom_caractere(ch: str) -> str:
     return f"U+{ord(ch):04X}" + (f" — {nom}" if nom else "")
 
 
-class FenetreGlyphes(QDialog):
+class FenetreGlyphes(DialogueTravail):
     choisi = Signal(str)          # caractère à insérer
 
     def __init__(self, parent=None, recents: list[str] | None = None):

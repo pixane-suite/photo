@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QProgressBar, QPushButton, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from . import polices_semblables as ps
 from .langue import tr
 
@@ -33,7 +34,7 @@ def echantillon(texte: str, r: ps.Resultat, taille: QSize = ECHANTILLON) -> QPix
     return QPixmap.fromImage(img)
 
 
-class FenetrePolices(QDialog):
+class FenetrePolices(DialogueTravail):
     def __init__(self, lettres_image: QImage, masque: np.ndarray, texte_depart: str, peut_appliquer: bool,
                  parent=None, remplacer: bool = False):
         super().__init__(parent)

@@ -14,6 +14,7 @@ from PySide6.QtPrintSupport import QPrinter, QPrinterInfo
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
                                QLabel, QSpinBox, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .langue import langue, tr
 from .loupe import rendre_zoomable
 
@@ -67,7 +68,7 @@ def imprimer_sur(printer: QPrinter, image: QImage, place_mm: QRectF) -> None:
     p.end()
 
 
-class DialogueImprimer(QDialog):
+class DialogueImprimer(DialogueTravail):
     APERCU = 300
 
     def __init__(self, image: QImage, dpi: float, parent=None):

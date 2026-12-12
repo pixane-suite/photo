@@ -15,6 +15,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QSpinBox,
                                QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .document import FORMAT_CALQUE, FORMAT_IMAGE, masque, qimage_rgba, tableau
 from .langue import tr
 
@@ -140,7 +141,7 @@ def auto(img: QImage, selection: QImage | None = None) -> dict:
     return {"luminosite": round(b), "contraste": round(c), "temperature": round(temp)}
 
 
-class FenetreReglages(QDialog):
+class FenetreReglages(DialogueTravail):
     """Curseurs des réglages, aperçu en direct sur la photo (signal `change`, envoyé après une courte pause)."""
     change = Signal(dict)
 

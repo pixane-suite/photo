@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
                                QSlider, QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 LARGEUR = 290
@@ -513,7 +514,7 @@ class RechercheCommande(QDialog):
 
 
 # ====================================================================== raccourcis personnalisables
-class DialogueRaccourcis(QDialog):
+class DialogueRaccourcis(DialogueTravail):
     def __init__(self, commandes, defauts: dict, parent):
         super().__init__(parent)
         self.setWindowTitle(tr("Raccourcis clavier"))
@@ -609,7 +610,7 @@ class DialogueRaccourcis(QDialog):
 
 
 # ====================================================================== plans de travail
-class DialoguePlans(QDialog):
+class DialoguePlans(DialogueTravail):
     """Image > Plans de travail… : des zones nommées de la même image (ex. « Instagram », « Bannière »), montrées en
     pointillés bleus, exportées d'un coup, chacune dans son fichier."""
 

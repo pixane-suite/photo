@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy, QSlider,
                                QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox)
 
+from .fenetre_travail import DialogueTravail
 from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
 from .document import vectoriel
 from .icones import icone
@@ -125,7 +126,7 @@ class Tache(QObject):
             self.echec.emit(f"{type(e).__name__} : {e}")
 
 
-class FenetreNouveautes(QDialog):
+class FenetreNouveautes(DialogueTravail):
     """Nouvelle version trouvée : ce qui change (nouveautés, corrections) dans toutes les versions pas encore
     installées, puis Télécharger ou Plus tard."""
 

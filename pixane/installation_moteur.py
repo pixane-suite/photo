@@ -29,6 +29,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, Signal
 
+from .fenetre_travail import DialogueTravail
 from .ancien_nom import adopter_moteur, migrer
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QProgressBar, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
@@ -696,7 +697,7 @@ def avertissement_qualite() -> QLabel:
     return e
 
 
-class FenetreInstallation(QDialog):
+class FenetreInstallation(DialogueTravail):
     """Montre ce qui sera téléchargé (taille, source, licence), fait accepter la licence FLUX.1 [dev], installe."""
     installe = Signal(str)                       # dossier de ComfyUI, une fois tout installé
 

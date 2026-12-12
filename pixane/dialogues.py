@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
-from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGraphicsOpacityEffect, QGridLayout, QGroupBox, QHBoxLayout,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGraphicsOpacityEffect, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QRadioButton, QSpinBox,
                                QSlider, QVBoxLayout, QWidget, QCheckBox)
 
+from .fenetre_travail import DialogueTravail
 from . import astuces
 from .langue import tr
 
@@ -167,7 +168,7 @@ class BoutonComparer(QPushButton):
         super().mouseReleaseEvent(e)
 
 
-class ChoixResultat(QDialog):
+class ChoixResultat(DialogueTravail):
     """Montre les propositions en vignettes ; on en garde une (comme Photoshop)."""
     autres_demandees = Signal()
     variante_demandee = Signal(int, int)       # (proposition choisie, glissière Proche 0 .. Libre 100)
@@ -710,6 +711,7 @@ class Attente(QDialog):
         """astuce : rappel sur l'IA et astuces, en petit (case des Préférences ; False quand on ne calcule pas avec l'IA : téléchargement)."""
         super().__init__(parent)
         self.setWindowTitle(titre)
+        self.verrou = None                   # posé à l'affichage : l'image reste consultable (attente_libre.py)
         self.setModal(True)
         self.titre = QLabel(f"<b>{titre}</b>")
         self.etape = QLabel(tr("Envoi de l'image au moteur…"))
@@ -727,6 +729,11 @@ class Attente(QDialog):
         lay.addWidget(self.etape)
         lay.addWidget(self.barre)
         lay.addWidget(self.temps)
+        self.libre = QLabel(tr("L'image reste consultable : roulette pour zoomer, glisser pour la déplacer."))
+        self.libre.setObjectName("discret")
+        self.libre.setWordWrap(True)
+        self.libre.hide()
+        lay.addWidget(self.libre)
         self.astuce = self.defile = None
         r = getattr(parent, "reglages", None)
         if astuce and (r is None or r.value(astuces.CLE, True, type=bool)):
@@ -741,6 +748,23 @@ class Attente(QDialog):
         if self.defile is not None:          # place de la plus longue : la fenêtre ne bouge pas d'une astuce à l'autre
             m = lay.contentsMargins()
             self.defile.reserver(440 - m.left() - m.right())
+
+    def setVisible(self, visible: bool):
+        """Sur la fenêtre principale avec une photo ouverte : zoom et déplacement restent possibles, le reste est
+        bloqué. Ailleurs (par-dessus une autre fenêtre de travail) : tout est bloqué, comme avant."""
+        from . import attente_libre
+        f = self.parent()
+        if visible and self.verrou is None and getattr(f, "canevas", None) is not None and f.doc is not None \
+                and f.isVisible() and QApplication.activeModalWidget() is None:
+            self.setModal(False)
+            self.verrou = attente_libre.Verrou(f, self)
+            self.verrou.poser()
+            self.libre.show()
+            attente_libre.placer(self, f)
+        elif not visible and self.verrou is not None:
+            self.verrou.enlever()
+            self.verrou = None
+        super().setVisible(visible)
 
     def maj(self, info: dict):
         self.etape.setText(info["etape"])

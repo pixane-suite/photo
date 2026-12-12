@@ -8,6 +8,7 @@ from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 
@@ -29,7 +30,7 @@ def remplacer_tout(t, rx: re.Pattern, par: str):
     return t, len(trouves)
 
 
-class FenetreRechercher(QDialog):
+class FenetreRechercher(DialogueTravail):
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.fenetre = fenetre

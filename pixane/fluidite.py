@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QToolButton, QVBoxLayout,
                                QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 POUSSER, GONFLER, CONTRACTER, TOURBILLON, RECONSTRUIRE = "pousser", "gonfler", "contracter", "tourbillon", "reconstruire"
@@ -172,7 +173,7 @@ class _Apercu(QWidget):
         self.update()
 
 
-class DialogueFluidite(QDialog):
+class DialogueFluidite(DialogueTravail):
     """Après exec() accepté : `resultat()` donne le calque déformé (tableau RGBA à sa taille)."""
 
     def __init__(self, parent, rgba: np.ndarray):

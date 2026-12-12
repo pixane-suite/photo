@@ -153,6 +153,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.consulter = False            # calcul en cours : zoom et déplacement seulement
         self._init_plume()
         self._init_plus()
         self._sur_masque = False             # coup de pinceau / gomme en cours sur le masque du calque
@@ -2430,8 +2431,19 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             p.indice = 0                  # pinceau animé : chaque trait repart de la première forme
         return p
 
+    def consultation(self, oui: bool):
+        """Pendant un calcul : la souris ne fait que déplacer la photo (et la roulette zoomer)."""
+        self.consulter = oui
+        self._glisse = None
+        self.setCursor(Qt.OpenHandCursor) if oui else self._curseur()
+
     def mousePressEvent(self, e):
         if not self.doc:
+            return
+        if self.consulter:
+            if e.button() in (Qt.LeftButton, Qt.MiddleButton):
+                self._glisse = e.position()
+                self.setCursor(Qt.ClosedHandCursor)
             return
         if self.comparer and e.button() == Qt.LeftButton:
             self._rideau_glisse = True
@@ -2569,6 +2581,13 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     def mouseMoveEvent(self, e):
         pos = e.position()
+        if self.consulter:
+            if self._glisse is not None:
+                self.decalage += pos - self._glisse
+                self._glisse = pos
+                self._ajuste = False
+                self.update()
+            return
         if self.comparer:
             if self._rideau_glisse:
                 self._placer_rideau(pos)
@@ -2719,6 +2738,10 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.update()
 
     def mouseReleaseEvent(self, e):
+        if self.consulter:
+            self._glisse = None
+            self.setCursor(Qt.OpenHandCursor)
+            return
         if self.comparer:
             self._rideau_glisse = False
             return
@@ -2811,6 +2834,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.update()
 
     def mouseDoubleClickEvent(self, e):
+        if self.consulter:
+            return
         if self.style_ouvert:
             return
         if self.outil == LASSO_MAG and self.magnetique_en_cours() and e.button() == Qt.LeftButton:
@@ -3000,6 +3025,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.update()
 
     def _curseur(self):
+        if self.consulter:
+            self.setCursor(Qt.OpenHandCursor)
+            return
         if self.style_ouvert:
             self.setCursor(Qt.OpenHandCursor)
             return

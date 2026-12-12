@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDoubleSpinBox, QGridLayout, QHBoxLayout,
                                QLabel, QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from . import ajustements, filtres
 from .langue import tr
 
@@ -711,7 +712,7 @@ class _Liste(QWidget):
         self.l.setCurrentIndex(int(v))
 
 
-class DialogueReglage(QDialog):
+class DialogueReglage(DialogueTravail):
     """Fenêtre d'un réglage ou d'un filtre. `change(params)` après une courte pause ; Appliquer / Annuler."""
     change = Signal(object)
 

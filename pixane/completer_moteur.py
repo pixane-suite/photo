@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from . import recettes
 from .installation_moteur import (DOSSIER_APP, GO, LICENCE_FLUX, TAILLE_FOND, Element, Installation, catalogue,
                                  go)
@@ -135,7 +136,7 @@ def ajoute_extensions(elements: list[Element]) -> bool:
     return any(e.genre == "zip" for e in elements)
 
 
-class FenetreCompleter(QDialog):
+class FenetreCompleter(DialogueTravail):
     """Liste ce qui manque au ComfyUI existant (taille, source, licence, dossier), puis le télécharge."""
     fini = Signal(bool)                       # réussi
 

@@ -15,6 +15,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 TAILLE_APERCU = 360
@@ -316,7 +317,7 @@ def panneau_remplacer(rgba: np.ndarray):
 
 
 # ------------------------------------------------------------------ Plage de couleurs (sélection)
-class DialoguePlage(QDialog):
+class DialoguePlage(DialogueTravail):
     """Sélection > Plage de couleurs. `apercu(masque | None)` montre la sélection sur la photo pendant qu'on règle ;
     après exec() : `masque()` (h, w) uint8 et `mode()` (« nouvelle », « ajouter », « retirer »)."""
     apercu = Signal(object)

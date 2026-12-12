@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSlider,
                                QToolButton, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 from .loupe import rendre_zoomable
 
@@ -116,7 +117,7 @@ def appliquer(im: Image.Image, f: dict) -> Image.Image:
     return res.convert(mode) if mode != res.mode else res
 
 
-class DialogueFiligrane(QDialog):
+class DialogueFiligrane(DialogueTravail):
     """Fichier > Filigrane… : texte ou logo, place (9 positions ou mosaïque), taille, opacité, angle ; aperçu sur
     l'image ouverte."""
 

@@ -10,6 +10,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
                                QPushButton, QSlider, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from . import profondeur as prof
 from .langue import tr
 from .loupe import rendre_zoomable
@@ -35,7 +36,7 @@ def _curseur(mini: float, maxi: float, pas: float, valeur: float, suffixe: str =
     return ligne, b
 
 
-class DialogueVirage(QDialog):
+class DialogueVirage(DialogueTravail):
     """Image > Mode > 16 / 8 bits depuis 32 bits. valeurs() : dict pour profondeur.virage."""
 
     def __init__(self, parent, image: QImage, bits: int):
@@ -88,7 +89,7 @@ class DialogueVirage(QDialog):
         self._apercu.setPixmap(QPixmap.fromImage(img))
 
 
-class DialogueExposition(QDialog):
+class DialogueExposition(DialogueTravail):
     """Affichage > Exposition 32 bits : l'aperçu change en direct ; l'image ne change pas."""
 
     def __init__(self, parent, rafraichir):

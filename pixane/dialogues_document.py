@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QColo
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from . import formats as fmt
 from .formats import Format, depuis_px, mm_vers_px, vers_px
 from .langue import tr
@@ -180,7 +181,7 @@ class ChampLongueur(QDoubleSpinBox):
 
 
 # ======================================================================== Nouvelle image
-class NouvelleImage(QDialog):
+class NouvelleImage(DialogueTravail):
     """Nouvelle image : formats tout prêts à gauche, réglages à droite (comme Photoshop)."""
 
     def __init__(self, largeur: int | None = None, hauteur: int | None = None, reglages=None, parent=None):
@@ -482,7 +483,7 @@ class NouvelleImage(QDialog):
 
 
 # ======================================================================== Taille de la zone de travail
-class ZoneTravail(QDialog):
+class ZoneTravail(DialogueTravail):
     """Agrandir (ou rogner) la feuille sans étirer l'image : nouvelle taille, point d'ancrage, couleur ajoutée."""
 
     def __init__(self, largeur: int, hauteur: int, dpi: float, parent=None, image: QImage | None = None):
@@ -622,7 +623,7 @@ class ZoneTravail(QDialog):
 
 
 # ======================================================================== Exporter pour l'impression
-class ExportImpression(QDialog):
+class ExportImpression(DialogueTravail):
     """Format (TIFF, JPEG, PDF), profil CMJN de Windows, intention de rendu, compensation du point noir, résolution."""
 
     def __init__(self, dpi: float, reglages=None, parent=None):

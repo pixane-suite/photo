@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColo
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 from .loupe import rendre_zoomable
 
@@ -74,7 +75,7 @@ def svg_vers_image(svg: str, w: int, h: int) -> QImage:
     return img
 
 
-class DialogueVectoriser(QDialog):
+class DialogueVectoriser(DialogueTravail):
     """Image > Vectoriser… : aperçu ; le résultat va dans un nouveau calque, et peut être enregistré en SVG."""
 
     def __init__(self, image: QImage, parent):
@@ -233,7 +234,7 @@ def gif_anime(images: list[QImage], chemin: str | Path, duree_ms: int = 200, bou
     return len(pil)
 
 
-class DialogueGif(QDialog):
+class DialogueGif(DialogueTravail):
     def __init__(self, calques: list, parent):
         """calques : [(nom, QImage)] (de bas en haut)."""
         super().__init__(parent)
@@ -357,7 +358,7 @@ def planche(photo: QImage, largeur_mm=150, hauteur_mm=100, ecart_mm=2) -> tuple[
     return res, nx * ny
 
 
-class DialogueIdentite(QDialog):
+class DialogueIdentite(DialogueTravail):
     """Deux points : le haut de la tête (cheveux compris) et le menton ; le cadre en découle, aux règles du format.
     « Trouver la tête (IA) » les pose avec SAM 3.1."""
 
@@ -540,7 +541,7 @@ def collage(images: list[QImage], colonnes: int, largeur: int, hauteur: int, esp
     return f, calques
 
 
-class DialogueCollage(QDialog):
+class DialogueCollage(DialogueTravail):
     def __init__(self, parent, chemins: list[str] | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Nouveau collage de photos"))
@@ -721,7 +722,7 @@ def consigne_visage(choix: list[str], liste, couleur: str = "red") -> str:
     return ", ".join(parties).capitalize() + ". " + GARDER
 
 
-class DialogueVisage(QDialog):
+class DialogueVisage(DialogueTravail):
     def __init__(self, parent, maquillage: bool = False):
         super().__init__(parent)
         self.maquillage = maquillage

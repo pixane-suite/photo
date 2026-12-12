@@ -11,6 +11,7 @@ from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPushButton, QVBoxLayout)
 
+from .fenetre_travail import DialogueTravail
 from .document import FORMAT_IMAGE, qimage_rgba, tableau
 from .langue import tr
 from .loupe import rendre_zoomable
@@ -74,7 +75,7 @@ class _Apercu(QLabel):
                 self.clic.emit(*uv)
 
 
-class ChoixPersonnes(QDialog):
+class ChoixPersonnes(DialogueTravail):
     """resultat() après exec() : « effacer » ou « selectionner » ; coches() : une case par masque."""
     LARGEUR = 760
     HAUTEUR = 500

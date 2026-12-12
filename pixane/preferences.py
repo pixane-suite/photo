@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
+from .fenetre_travail import DialogueTravail
 from . import astuces, langue, theme
 from .langue import tr
 
@@ -67,7 +68,7 @@ def dossier_moteur() -> str | None:
     return str(d["dir"]) if d else None
 
 
-class DialoguePreferences(QDialog):
+class DialoguePreferences(DialogueTravail):
     def __init__(self, fenetre):
         super().__init__(fenetre)
         self.f = fenetre

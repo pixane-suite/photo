@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
                                QLineEdit, QMessageBox, QProgressBar, QPushButton, QSlider, QSpinBox, QVBoxLayout,
                                QWidget)
 
+from .fenetre_travail import DialogueTravail
 from .langue import tr
 
 FORMATS = {"jpg": ("JPEG", ".jpg"), "webp": ("WebP", ".webp"), "avif": ("AVIF", ".avif"), "png": ("PNG", ".png")}
@@ -74,7 +75,7 @@ def encoder(im: Image.Image, fmt: str, qualite: int, metadonnees: bool = False, 
     return tampon.getvalue()
 
 
-class DialogueExport(QDialog):
+class DialogueExport(DialogueTravail):
     """Exporter pour le web : réglages, poids estimé en direct."""
 
     def __init__(self, fenetre, image: Image.Image, nom: str, exif=None, icc=None):
@@ -276,7 +277,7 @@ def _ia(moteur, im: Image.Image, quoi: str, opts: dict, annuler) -> Image.Image:
     return res
 
 
-class DialogueLot(QDialog):
+class DialogueLot(DialogueTravail):
     """Traitement par lot : choix des dossiers et des opérations, puis avancement."""
     avance = Signal(int, str)
     termine = Signal(int, list)
