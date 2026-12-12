@@ -703,7 +703,7 @@ class ActionsPhotoIA:
             return t.getvalue()
 
         envoi = rgb
-        aplat: dict = {}                                   # texte sur couleur unie, rempli sans IA (image, seul)
+        aplat: dict = {}                                   # texte sur couleur unie, déjà rempli sans IA (image)
         if bouche is not None and bouche.shape == zone.shape and bouche.any():   # texte coché : lettres bouchées
             from . import fond_choix
             envoi = fond_choix.boucher(rgb, bouche & zone)
@@ -726,20 +726,41 @@ class ActionsPhotoIA:
             zones = [fond.zone_elargie(np.where(m, 255, 0).astype(np.uint8)) & zone for _, m, _ in elements]
             # texte posé sur une couleur unie : rempli sans IA, et pas envoyé à Qwen (il y dessinait autre chose)
             from . import fond_uni
-            textes = [i for i, el in enumerate(elements) if el[0] == fond_choix.TEXTE]
-            rempli, faits = fond_uni.aplats(rgb, [elements[i][1] & zone for i in textes])
-            faits = {i for i, ok in zip(textes, faits) if ok}
-            if faits:
+            fini = np.zeros_like(zone)                     # déjà rempli sans IA
+            rempli = rgb
+            # texte seul sur un fond uni ou un dégradé doux : le fond prolongé sans IA ; Qwen y inventait de faux mots
+            # ou des photos (essais du 09/12/2026)
+            for g in fond_choix.grouper(zones):
+                if any(elements[i][0] != fond_choix.TEXTE for i in g):
+                    continue
+                zg = np.logical_or.reduce([zones[i] for i in g])
+                if proteger is not None and proteger.shape == zg.shape:
+                    zg &= ~proteger
+                if not zg.any():
+                    continue
+                try:
+                    fu = fond_uni.analyser(rgb, zg, rgba[..., 3] < 250)
+                    fu = fu if fu is not None and fond_uni.tout_autour(rgb, fu) else None
+                except Exception:
+                    fu = None
+                if fu is not None:
+                    rempli = fu.remplir(rempli)
+                    fini |= zg
+                    for i in g:
+                        zones[i] = np.zeros_like(zone)
+            # puis lettre par lettre (un petit panneau de couleur) : après, car une couleur unie par lettre se verrait
+            # sur un dégradé (écart de 24 niveaux au lieu de 2)
+            textes = [i for i, el in enumerate(elements) if el[0] == fond_choix.TEXTE and zones[i].any()]
+            rempli, faits = fond_uni.aplats(rempli, [elements[i][1] & zone for i in textes])
+            for i in [i for i, ok in zip(textes, faits) if ok]:
+                fini |= zones[i]
+                zones[i] = np.zeros_like(zone)
+            if fini.any():
                 aplat["image"] = rempli
-                aplat["seul"] = len(faits) == len(elements)
                 envoi = rempli
                 if bouche is not None and bouche.shape == zone.shape:
-                    fini = np.logical_or.reduce([zones[i] for i in faits])
                     reste = bouche & zone & ~fini
                     envoi = fond_choix.boucher(rempli, reste) if reste.any() else rempli
-                if not aplat["seul"]:
-                    for i in faits:
-                        zones[i] = np.zeros_like(zone)
             groupes = []
             mini = max(256, min(768, int(0.4 * max(H, W))))
             for g in fond_choix.grouper(zones):
@@ -799,6 +820,9 @@ class ActionsPhotoIA:
                 png = en_png(np.ascontiguousarray(envoi[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]))
             else:
                 groupes = None
+                if fini.any():                             # tout est rempli : ni Qwen, ni attente, ni mémoire prise
+                    self._fond_sans_ia(doc, titre, rgb, rempli, rgba[:, :, 3], proteger)
+                    return
 
         noms_groupes: dict = {}
         canevas_nom: dict = {}
@@ -833,19 +857,8 @@ class ActionsPhotoIA:
                     res = cv2.resize(res, (c[2], c[3]), interpolation=cv2.INTER_LANCZOS4)
                 sans = np.zeros(zone.shape, bool)
                 from . import fond_uni
-                for g in ([] if aplat.get("seul") else groupes):
+                for g in groupes:
                     x, y, w, h = g["c"]
-                    if not g["objets"]:
-                        # texte seul sur un fond uni (noir, blanc, aplat) : le fond prolongé sans IA ; Qwen y
-                        # inventait de faux mots ou des photos (essais du 09/12/2026)
-                        try:
-                            fu = fond_uni.analyser(rgb, g["zone"], rgba[..., 3] < 250)
-                            fu = fu if fu is not None and fond_uni.tout_autour(rgb, fu) else None
-                        except Exception:
-                            fu = None
-                        if fu is not None:
-                            out = fu.remplir(out)
-                            continue
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
                 # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond,
@@ -874,7 +887,8 @@ class ActionsPhotoIA:
         # défaut 2, la brume brune du défaut 3) est refaite une fois avec un autre tirage ; la meilleure est gardée
         tache = None
         if groupes and bouche is not None and bouche.shape == zone.shape:
-            b = cv2.erode((bouche & zone).astype(np.uint8), np.ones((15, 15), np.uint8))[c[1]:c[1] + c[3], c[0]:c[0] + c[2]] > 0
+            # (sans le texte déjà rempli sans IA : uni, il passait pour une tache et faisait recalculer Qwen pour rien)
+            b = cv2.erode((bouche & zone & ~fini).astype(np.uint8), np.ones((15, 15), np.uint8))[c[1]:c[1] + c[3], c[0]:c[0] + c[2]] > 0
             e = max(15, int(0.05 * max(zone.shape))) | 1
             tour = ((cv2.dilate(zone.astype(np.uint8), np.ones((e, e), np.uint8)) > 0) & ~zone)[c[1]:c[1] + c[3],
                                                                                                     c[0]:c[0] + c[2]]
@@ -1041,6 +1055,19 @@ class ActionsPhotoIA:
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,
                      placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+
+    def _fond_sans_ia(self, doc, titre: str, rgb: np.ndarray, rempli: np.ndarray, opacite: np.ndarray, proteger):
+        """Récupérer le fond quand tout ce qui est coché est du texte sur une couleur unie : posé tout de suite."""
+        from .document import qimage_rgba
+        out = rempli.copy()
+        if proteger is not None and proteger.shape == out.shape[:2]:
+            out[proteger] = rgb[proteger]
+        a = np.where(np.any(out != rgb, axis=2), 255, opacite).astype(np.uint8)
+        nouveau = self.a_ia_nouveau_calque.isChecked()
+        self._appliquer_resultat(doc, qimage_rgba(np.dstack([out, a])), titre,
+                                 lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+        self.statusBar().showMessage(tr("Texte enlevé sans IA : la couleur du fond a été prolongée. Ctrl+Z pour "
+                                        "annuler."), 10000)
 
     def _fond_choisir(self, titre: str):
         """IA > Récupérer le fond sans sélection (fond_choix.py) : textes (PP-OCRv4) et personnes / objets (SAM 3.1)

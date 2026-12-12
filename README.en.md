@@ -904,7 +904,8 @@ light is often part of the scenery:
   (a bow, an arrow, a stick), that the AI left as it was is erased the same way. When what remains is large (a whole
   person), erasing it would leave a blurry patch: that proposal is then shown only if there is no clean one;
 - **Text on a plain colour** (a banner, a small panel, a white background): Pixane Photo extends the colour under the
-  letters, without AI; the panel stays intact;
+  letters, without AI; the panel stays intact. When everything ticked is like this, the result is applied at once,
+  with no proposals window (Ctrl+Z to undo);
 - **Only select**: what is ticked becomes the selection, to complete if the AI missed something, then run Recover
   the background again.
 - **Spotting takes time**: the AI looks for each kind of item **one after another** (more than 110 kinds: people,

@@ -25,7 +25,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
   d'une guitare sous un titre) n'est plus pris en entier.
 - **Récupérer le fond : texte sur une couleur unie** (même un petit panneau) : la couleur est prolongée sous les lettres,
   sans IA ; plus de léger contour, d'ombre pâle oubliée ni de bavure sur le panneau voisin
-  quand une personne est enlevée d'un fond uni.
+  quand une personne est enlevée d'un fond uni. Si tout ce qui est coché est dans ce cas, le résultat est posé tout de
+  suite, sans charger le gros modèle (Ctrl+Z pour annuler).
 - **Agrandir : photo posée dans un cadre** (bord noir ou blanc inventé par l'IA) : proposition écartée s'il y en a
   une autre.
 - **Mémoire rendue après un calcul** : quand il reste moins de 8 Go libres, le moteur IA vide ses modèles une demi-minute
