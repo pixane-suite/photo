@@ -2229,6 +2229,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.reglages.setValue(CLE_ASTUCES, v["astuces"])
         from . import memoire
         self.reglages.setValue(memoire.CLE_PREVENIR, v["prevenir"])
+        from . import puissance
+        puissance.ecrire(v["puissance"])                   # (commun à la Suite ; le gardien l'applique tout de suite)
         moteur_change = (v["memoire"] != self.reglages.value(memoire.CLE_MODE, "auto")
                          or v["fond_version"] != self.reglages.value(memoire.CLE_FOND, "auto"))
         self.reglages.setValue(memoire.CLE_MODE, v["memoire"])

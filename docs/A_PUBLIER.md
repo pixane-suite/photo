@@ -10,6 +10,11 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Nouveautés
 
+- **Regarder l'image pendant un calcul** : zoom et déplacement possibles, la fenêtre d'attente se met dans un coin.
+- **Réduire / agrandir / fermer** sur les fenêtres de travail (propositions, réglages, filtres, listes).
+- **Puissance de l'IA** (Préférences) : minimum, normal ou maximum, au choix, avec avertissement ; commune à la Suite,
+  change tout de suite.
+
 ## Corrections
 
 - **Effacer, Remplir, Agrandir : plus de faux mots ni de personnage inventé** : chaque proposition est relue ; des

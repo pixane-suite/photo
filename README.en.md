@@ -200,7 +200,9 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
 - **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*;
-  **AI engine memory** (automatic, normal or reduced: reduced is meant for PCs with 16 GB of RAM); **Recover the
+  **AI power** (*Minimum*: processor and graphics card limited, about twice as slow, the PC stays usable; *Normal*: full
+  speed, other programs go first; *Maximum*: the fastest, other programs may slow down; the choice also applies to Pixane
+  Video and changes at once, even during a calculation); **AI engine memory** (automatic, normal or reduced: reduced is meant for PCs with 16 GB of RAM); **Recover the
   background** (automatic, normal or light version); *Warn when this PC has little RAM*; the AI engine folder and the
   *Install or complete the AI engine…* button. Memory and version are used the next time the AI engine starts.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
@@ -657,7 +659,8 @@ A window shows the current step, a **progress bar**, the elapsed time and the **
 A reminder is written there in small print (AI is not magic, you move forward by small edits), followed by **tips** that
 change every 10 seconds, those of the current action first. To hide them: Edit > Preferences > Artificial
 intelligence, *Tips during calculations*.
-**Cancel** stops the computation.
+**Cancel** stops the computation. **You can still look at the picture**: wheel (or Ctrl++ / Ctrl+-) to zoom, drag to
+move it; the tools that change it wait until the end.
 
 ### Erase (Shift+E)
 Removes what is painted in red and rebuilds the background.

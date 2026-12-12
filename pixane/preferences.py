@@ -151,6 +151,35 @@ class DialoguePreferences(DialogueTravail):
         self.astuces.setChecked(fenetre.reglages.value(astuces.CLE, True, type=bool))
         self.astuces.setToolTip(tr("Montre des conseils dans la fenêtre de calcul de l'IA, l'un après l'autre."))
         form.addRow("", self.astuces)
+        # puissance : un seul choix pour toute la Suite (12/12/2026)
+        from . import puissance
+        noms = {"minimum": tr("Minimum"), "normal": tr("Normal"), "maximum": tr("Maximum")}
+        self.puissance = QComboBox()
+        self.puissance.addItem(tr("Automatique (ce PC → {niveau})", niveau=noms[puissance.conseille()]), "auto")
+        for cle, nom in noms.items():
+            self.puissance.addItem(nom, cle)
+        self.puissance.setCurrentIndex(max(0, self.puissance.findData(puissance.lire())))
+        self.puissance_note = QLabel()
+        self.puissance_note.setObjectName("discret")
+        self.puissance_note.setWordWrap(True)
+        explications = {
+            "minimum": tr("⚠ Les calculs prennent environ deux fois plus de temps, parfois plus. Le processeur et la carte "
+                          "graphique sont limités : le PC reste utilisable, chauffe moins et fait moins de bruit."),
+            "normal": tr("Les calculs vont à pleine vitesse, mais laissent passer les autres logiciels d'abord."),
+            "maximum": tr("⚠ Le plus rapide, mais les autres logiciels peuvent ramer pendant un calcul. Le PC chauffe et "
+                          "ses ventilateurs s'entendent."),
+        }
+
+        def expliquer():
+            n = self.puissance.currentData()
+            self.puissance_note.setText(explications[puissance.conseille() if n == "auto" else n])
+        self.puissance.currentIndexChanged.connect(expliquer)
+        expliquer()
+        self.puissance.setToolTip(tr("Le même choix vaut pour Pixane Photo et Pixane Video, qui partagent le moteur IA. "
+                                     "Il change tout de suite, même pendant un calcul. La mémoire vive utilisée reste "
+                                     "presque la même."))
+        form.addRow(tr("Puissance de l'IA"), self.puissance)
+        form.addRow("", self.puissance_note)
         # mémoire vive : PC avec 16 Go (09/12/2026)
         from . import memoire
         ram = memoire.ram_go()
@@ -261,7 +290,7 @@ class DialoguePreferences(DialogueTravail):
                 "google": self.google.isChecked(),
                 "nouveau_calque": self.nouveau_calque.isChecked(), "pleine": self.pleine.isChecked(),
                 "analyse": self.analyse.isChecked(), "astuces": self.astuces.isChecked(),
-                "memoire": self.memoire.currentData(), "fond_version": self.fond_version.currentData(),
+                "memoire": self.memoire.currentData(), "puissance": self.puissance.currentData(), "fond_version": self.fond_version.currentData(),
                 "prevenir": self.prevenir.isChecked(),
                 "recuperation": self.recuperation.currentData(), "dossier": self.dossier.text().strip(),
                 "annulations": self.annulations.value(),

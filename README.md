@@ -202,7 +202,10 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
-  définition*, *Astuces pendant les calculs* ; **Mémoire du moteur IA** (automatique, normale ou réduite : la réduite
+  définition*, *Astuces pendant les calculs* ; **Puissance de l'IA** (*Minimum* : processeur et carte graphique limités, environ deux
+  fois plus lent, le PC reste utilisable ; *Normal* : pleine vitesse, les autres logiciels passent d'abord ; *Maximum* : le
+  plus rapide, les autres logiciels peuvent ramer ; le choix vaut aussi pour Pixane Video et change tout de suite, même
+  pendant un calcul) ; **Mémoire du moteur IA** (automatique, normale ou réduite : la réduite
   est faite pour les PC avec 16 Go de mémoire vive) ; **Récupérer le fond** (version automatique, normale ou légère) ;
   *Prévenir quand ce PC a peu de mémoire vive* ; le dossier du moteur IA et le bouton *Installer ou compléter le
   moteur IA…*. La mémoire et la version servent au prochain démarrage du moteur IA.
@@ -673,7 +676,8 @@ avant de lancer.
 
 ### Pendant le calcul
 Une fenêtre affiche l'étape en cours, une **barre de progression**, le temps écoulé et le **temps restant estimé**.
-**Annuler** arrête le calcul. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
+**Annuler** arrête le calcul. **L'image reste consultable** : roulette (ou Ctrl++ / Ctrl+-) pour zoomer, glisser pour la
+déplacer ; les outils qui la modifient attendent la fin. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
 changent toutes les 10 secondes, celles de l'action en cours d'abord. Pour ne plus les voir : Édition > Préférences >
 Intelligence artificielle, *Astuces pendant les calculs*.
 
