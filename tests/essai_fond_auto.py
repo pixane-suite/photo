@@ -228,6 +228,18 @@ bo = fond_choix.boucher(titre, bz)
 verifier(np.array_equal(bo[~bz], titre[~bz]) and np.abs(bo[bz].astype(int) - img[bz].astype(int)).mean() < 30,
          "texte coché bouché avec les couleurs voisines avant l'envoi (le reste intact)")
 
+# texte sur un petit panneau de couleur, pochette blanche (C+C Music Factory, 12/12/2026) : rempli sans IA
+from pixane import fond_uni
+pan = np.full((400, 700, 3), 255, np.uint8); pan[220:380, 480:680] = (40, 5, 10)
+nu = pan.copy()
+cv2.putText(pan, "make", (500, 310), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (200, 30, 70), 4)
+lp = cv2.dilate(np.any(pan != nu, axis=2).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+rp, op = fond_uni.aplats(pan, [lp])
+verifier(op == [True] and np.abs(rp.astype(int) - nu).max() <= 4, "texte sur un petit panneau uni : rempli sans IA, panneau intact")
+photo_b = np.random.default_rng(1).integers(0, 255, (400, 700, 3), dtype=np.uint8)
+rb, ob = fond_uni.aplats(photo_b, [lp])
+verifier(ob == [False] and np.array_equal(rb, photo_b), "texte sur un décor : laissé à l'IA")
+
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
     _memoire.disponible_go = _vraie_mesure       # vrai moteur : vraie mémoire libre (sinon la protection est coupée)

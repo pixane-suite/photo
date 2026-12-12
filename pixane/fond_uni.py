@@ -16,6 +16,7 @@ import numpy as np
 HALO_MAXI = 14          # px : largeur du halo cherchée autour de la zone
 HALO_ECART = 45         # au-delà de cet écart avec le fond (0..255), ce n'est plus un halo mais un objet voisin
 PART_MINI = 0.55        # part du tour de la zone qui doit être du fond
+APLAT_ECART = 16.0      # aplats() : écart maximal (0..255) du tour d'une lettre avec sa couleur médiane
 ECART_MAXI = 5.0        # écart typique (0..255) entre le fond mesuré et ses pixels : au-delà, fond pas assez propre
 
 
@@ -76,6 +77,17 @@ class Fond:
         if origine is not None:
             out, m = origine.copy(), origine[y0:y1, x0:x1].astype(np.float32)
         out[y0:y1, x0:x1] = np.clip(m * (1 - k) + n * k + 0.5, 0, 255).astype(np.uint8)
+        return out
+
+    def sans_contour(self, rgb: np.ndarray, origine: np.ndarray) -> np.ndarray:
+        """Autour de la zone, là où la photo était déjà du fond et où l'IA l'a à peine changé : la photo d'origine
+        remise (le bord fondu du recollage dessinait un fin contour de la personne enlevée, C+C, 12/12/2026)."""
+        x0, y0, x1, y1 = self.rect
+        o, m = origine[y0:y1, x0:x1], rgb[y0:y1, x0:x1]
+        fond = np.abs(o.astype(np.float32) - self.lisse).max(axis=2) <= 4 + 3 * float(self.sigma.max())
+        peu = np.abs(o.astype(np.int16) - m.astype(np.int16)).max(axis=2) <= 24
+        out = rgb.copy()
+        out[y0:y1, x0:x1] = np.where((fond & peu & ~self.zone)[..., None], o, m)
         return out
 
 
@@ -192,3 +204,53 @@ def tout_autour(rgb: np.ndarray, fond: Fond, ecart: float = 18.0, part: float = 
         return False
     d = np.abs(rgb[y0:y1, x0:x1].astype(np.float32) - fond.lisse).max(axis=2)[tour]
     return float((d <= ecart + 3 * float(fond.sigma.max())).mean()) >= part
+
+
+def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[bool]]:
+    """Textes posés sur une couleur unie, jugée lettre par lettre (ou groupe de lettres) tout contre elles : remplis
+    sans IA. Un petit panneau de couleur sur une pochette blanche n'est pas vu par analyser(), qui regarde plus loin
+    que le panneau ; Qwen y dessinait des ronds (C+C Music Factory, 12/12/2026).
+    -> (image remplie, pour chaque texte : rempli en entier ou non ; un texte à moitié uni n'est pas touché)."""
+    H, W = rgb.shape[:2]
+    out, faits = rgb.copy(), []
+    tous = np.zeros((H, W), np.uint8)
+    for t in textes:
+        tous |= t.astype(np.uint8)
+    k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
+    e = max(4, round(0.006 * max(H, W)))                       # largeur du tour regardé
+    tous = cv2.dilate(tous, k(1))
+    for t in textes:
+        n, lab, st, _c = cv2.connectedComponentsWithStats(cv2.dilate(t.astype(np.uint8), k(1)))
+        neuf, ok = out.copy(), n > 1
+        for i in range(1, n):
+            x, y, w, h = st[i][:4]
+            x0, y0, x1, y1 = max(0, x - 2 * e), max(0, y - 2 * e), min(W, x + w + 2 * e), min(H, y + h + 2 * e)
+            z = (lab[y0:y1, x0:x1] == i).astype(np.uint8)
+            m = rgb[y0:y1, x0:x1].astype(np.float32)
+            for e2 in (e, max(3, e // 2)):                    # plus près : lettre au bord de son panneau
+                tour = (cv2.dilate(z, k(e2)) > 0) & ~(tous[y0:y1, x0:x1] > 0)
+                if tour.sum() < 40:
+                    uni = False
+                    break
+                med = np.median(m[tour], axis=0)
+                d = np.abs(m - med).max(axis=2)
+                uni = float(np.percentile(d[tour], 95)) <= APLAT_ECART
+                if uni:
+                    break
+            if not uni:
+                ok = False
+                break
+            # couleur du tour prolongée doucement (léger dégradé suivi), avec son grain
+            p = (tour & (d <= APLAT_ECART)).astype(np.float32)
+            sig = max(4.0, 0.35 * min(w, h))
+            poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
+            doux = (cv2.GaussianBlur(m * p[..., None], (0, 0), sig) + med * 1e-3) / (poids + 1e-3)
+            sigma = np.minimum(1.4826 * np.median(np.abs(m[tour] - med), axis=0), 6.0)
+            grain = np.random.default_rng(i).standard_normal(m.shape).astype(np.float32) * sigma
+            a = np.clip(cv2.GaussianBlur(z.astype(np.float32), (0, 0), 1.2) * 2, 0, 1)[..., None]
+            c = neuf[y0:y1, x0:x1].astype(np.float32)
+            neuf[y0:y1, x0:x1] = np.clip(c * (1 - a) + (doux + grain) * a + 0.5, 0, 255).astype(np.uint8)
+        if ok:
+            out = neuf
+        faits.append(ok)
+    return out, faits

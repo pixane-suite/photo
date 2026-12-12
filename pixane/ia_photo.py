@@ -703,6 +703,7 @@ class ActionsPhotoIA:
             return t.getvalue()
 
         envoi = rgb
+        aplat: dict = {}                                   # texte sur couleur unie, rempli sans IA (image, seul)
         if bouche is not None and bouche.shape == zone.shape and bouche.any():   # texte coché : lettres bouchées
             from . import fond_choix
             envoi = fond_choix.boucher(rgb, bouche & zone)
@@ -723,6 +724,22 @@ class ActionsPhotoIA:
         if consigne and elements:                         # un morceau par groupe d'éléments (meilleure définition)
             H, W = zone.shape
             zones = [fond.zone_elargie(np.where(m, 255, 0).astype(np.uint8)) & zone for _, m, _ in elements]
+            # texte posé sur une couleur unie : rempli sans IA, et pas envoyé à Qwen (il y dessinait autre chose)
+            from . import fond_uni
+            textes = [i for i, el in enumerate(elements) if el[0] == fond_choix.TEXTE]
+            rempli, faits = fond_uni.aplats(rgb, [elements[i][1] & zone for i in textes])
+            faits = {i for i, ok in zip(textes, faits) if ok}
+            if faits:
+                aplat["image"] = rempli
+                aplat["seul"] = len(faits) == len(elements)
+                envoi = rempli
+                if bouche is not None and bouche.shape == zone.shape:
+                    fini = np.logical_or.reduce([zones[i] for i in faits])
+                    reste = bouche & zone & ~fini
+                    envoi = fond_choix.boucher(rempli, reste) if reste.any() else rempli
+                if not aplat["seul"]:
+                    for i in faits:
+                        zones[i] = np.zeros_like(zone)
             groupes = []
             mini = max(256, min(768, int(0.4 * max(H, W))))
             for g in fond_choix.grouper(zones):
@@ -811,17 +828,17 @@ class ActionsPhotoIA:
                 n = len(list(Path(os.environ["PIXANE_TRACE_FOND"]).glob("retour*.png")))
                 Image.fromarray(np.ascontiguousarray(res)).save(Path(os.environ["PIXANE_TRACE_FOND"]) / f"retour{n}.png")
             if groupes:                                    # groupe par groupe : couleurs et lumière calées sur
-                out = rgb.copy()                           # le tour de chaque zone (une marque restait au bord)
+                out = aplat.get("image", rgb).copy()        # le tour de chaque zone (une marque restait au bord)
                 if res.shape[:2] != (c[3], c[2]):
                     res = cv2.resize(res, (c[2], c[3]), interpolation=cv2.INTER_LANCZOS4)
                 sans = np.zeros(zone.shape, bool)
-                for g in groupes:
+                from . import fond_uni
+                for g in ([] if aplat.get("seul") else groupes):
                     x, y, w, h = g["c"]
                     if not g["objets"]:
                         # texte seul sur un fond uni (noir, blanc, aplat) : le fond prolongé sans IA ; Qwen y
                         # inventait de faux mots ou des photos (essais du 09/12/2026)
                         try:
-                            from . import fond_uni
                             fu = fond_uni.analyser(rgb, g["zone"], rgba[..., 3] < 250)
                             fu = fu if fu is not None and fond_uni.tout_autour(rgb, fu) else None
                         except Exception:
@@ -831,6 +848,12 @@ class ActionsPhotoIA:
                             continue
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
+                # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond
+                for nom_el, m_el, _o in elements:
+                    if nom_el != fond_choix.TEXTE:
+                        fu = fond_uni.analyser(rgb, m_el & zone, rgba[..., 3] < 250)
+                        if fu is not None:
+                            out = fu.sans_contour(fu.corriger(out), rgb)
             else:
                 out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
             if proteger is not None and proteger.shape == zone.shape:

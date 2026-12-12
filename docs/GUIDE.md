@@ -845,6 +845,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   (un arc, une flèche, un bâton), que l'IA aurait laissé tel quel est effacé de la même façon. Quand ce qui reste est
   grand (une personne entière), l'effacement laisserait une tache floue : la proposition n'est alors montrée que s'il
   n'y en a pas de propre ;
+- **Texte sur une couleur unie** (un bandeau, un petit panneau, un fond blanc) : Pixane Photo prolonge la couleur sous
+  les lettres, sans IA ; le panneau reste intact ;
 - **Seulement sélectionner** : ce qui est coché devient la sélection, à compléter si l'IA a oublié quelque chose,
   puis relancez Récupérer le fond.
 - **Le repérage prend du temps** : l'IA cherche chaque sorte d'élément **l'une après l'autre** (plus de 110 sortes :
