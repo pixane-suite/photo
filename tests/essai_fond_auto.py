@@ -240,6 +240,18 @@ photo_b = np.random.default_rng(1).integers(0, 255, (400, 700, 3), dtype=np.uint
 rb, ob = fond_uni.aplats(photo_b, [lp])
 verifier(ob == [False] and np.array_equal(rb, photo_b), "texte sur un décor : laissé à l'IA")
 
+# personne enlevée d'un fond blanc : ombre pâle enlevée, panneau voisin intact, bout mal découpé jamais remis
+sc = np.full((400, 700, 3), 255, np.uint8)
+om = np.zeros((400, 700), np.float32); om[330:350, 150:420] = 1
+sc = np.clip(sc - cv2.GaussianBlur(om, (0, 0), 5)[..., None] * 45, 0, 255).astype(np.uint8)
+sc[100:340, 200:300] = (20, 20, 30); sc[90:350, 330:450] = (40, 5, 10)
+mp = np.zeros((400, 700), bool); mp[100:340, 200:296] = True                 # 4 px de la personne oubliés à droite
+ia = sc.copy(); ia[60:380, 160:340] = 251                                    # l'IA a débordé sur le panneau
+fp = fond_uni.analyser(sc, mp)
+rp = fp.finir(fp.corriger(ia), sc, np.zeros(mp.shape, bool)) if fp is not None else ia
+verifier(fp is not None and np.array_equal(rp[100:320, 332:338], sc[100:320, 332:338]), "fond uni : panneau voisin remis tel quel")
+verifier(rp[110:320, 190:315].min() > 235, "fond uni : bout de la personne mal découpé pas remis")
+
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
     _memoire.disponible_go = _vraie_mesure       # vrai moteur : vraie mémoire libre (sinon la protection est coupée)

@@ -79,15 +79,45 @@ class Fond:
         out[y0:y1, x0:x1] = np.clip(m * (1 - k) + n * k + 0.5, 0, 255).astype(np.uint8)
         return out
 
-    def sans_contour(self, rgb: np.ndarray, origine: np.ndarray) -> np.ndarray:
-        """Autour de la zone, là où la photo était déjà du fond et où l'IA l'a à peine changé : la photo d'origine
-        remise (le bord fondu du recollage dessinait un fin contour de la personne enlevée, C+C, 12/12/2026)."""
+    def ombre_douce(self, rgb: np.ndarray) -> np.ndarray:
+        """(h, w) bool, dans rect : ombre pâle au sol reliée à la zone (un peu plus sombre que le fond, sans bord net,
+        sans couleur vive). SAM ne la voit pas toujours : un bout en restait (danseur de C+C, 12/12/2026)."""
         x0, y0, x1, y1 = self.rect
-        o, m = origine[y0:y1, x0:x1], rgb[y0:y1, x0:x1]
-        fond = np.abs(o.astype(np.float32) - self.lisse).max(axis=2) <= 4 + 3 * float(self.sigma.max())
-        peu = np.abs(o.astype(np.int16) - m.astype(np.int16)).max(axis=2) <= 24
+        m = cv2.GaussianBlur(rgb[y0:y1, x0:x1].astype(np.float32), (0, 0), 1.0)
+        d = self.lisse - m
+        s = 3 * float(self.sigma.max())
+        pale = (d.max(axis=2) > 2.5 + s) & (d.min(axis=2) > -2 - s) & (d.max(axis=2) < 75) \
+            & (d.max(axis=2) - d.min(axis=2) < 40)
+        g = m.mean(axis=2)
+        net = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0) / 8, cv2.Sobel(g, cv2.CV_32F, 0, 1) / 8) > 14
+        z = cv2.dilate(self.zone.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        _n, lab = cv2.connectedComponents(((pale & ~net) | z).astype(np.uint8))
+        relies = np.unique(lab[z])
+        o = np.isin(lab, relies[relies > 0]) & pale & ~self.zone
+        if o.sum() < 30 or o.sum() > 0.8 * self.zone.sum():        # trop grand : un dégradé du décor, pas une ombre
+            return np.zeros_like(self.zone)
+        return cv2.dilate(o.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & (d.max(axis=2) < 75) & ~self.zone
+
+    def finir(self, rgb: np.ndarray, origine: np.ndarray, autres: np.ndarray) -> np.ndarray:
+        """Objet enlevé d'un fond uni : son ombre pâle remplacée par le fond, et la photo d'origine remise tout autour
+        (aucun fondu n'est utile sur un fond uni : il dessinait un fin contour de la personne et débordait sur le
+        panneau d'à côté). autres : (H, W) bool, ce qui est enlevé d'autre, à ne pas remettre."""
+        x0, y0, x1, y1 = self.rect
+        ombre = self.ombre_douce(origine) & ~autres[y0:y1, x0:x1]
+        o, m = origine[y0:y1, x0:x1], rgb[y0:y1, x0:x1].copy()
+        # tout près seulement, et jamais un morceau qui touche la zone : un bout de la personne mal découpé reviendrait
+        loin = cv2.distanceTransform(1 - self.zone.astype(np.uint8), cv2.DIST_L2, 5)
+        pas_fond = np.abs(o.astype(np.float32) - self.lisse).max(axis=2) > 4 + 3 * float(self.sigma.max())
+        _n, lab = cv2.connectedComponents((pas_fond & ~self.zone & ~ombre).astype(np.uint8))
+        touche = np.unique(lab[(loin > 0) & (loin <= 6)])
+        a_part = pas_fond & (lab > 0) & ~np.isin(lab, touche[touche > 0])
+        garder = (loin > 1.5) & (loin <= max(48, 0.05 * max(rgb.shape[:2]))) & (~pas_fond | a_part) & ~ombre \
+            & ~autres[y0:y1, x0:x1]
+        m[garder] = o[garder]
+        if ombre.any():
+            m[ombre] = np.clip(self.lisse + self.grain(2) + 0.5, 0, 255).astype(np.uint8)[ombre]
         out = rgb.copy()
-        out[y0:y1, x0:x1] = np.where((fond & peu & ~self.zone)[..., None], o, m)
+        out[y0:y1, x0:x1] = m
         return out
 
 

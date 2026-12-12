@@ -848,12 +848,20 @@ class ActionsPhotoIA:
                             continue
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
-                # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond
-                for nom_el, m_el, _o in elements:
-                    if nom_el != fond_choix.TEXTE:
-                        fu = fond_uni.analyser(rgb, m_el & zone, rgba[..., 3] < 250)
-                        if fu is not None:
-                            out = fu.sans_contour(fu.corriger(out), rgb)
+                # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond,
+                # l'ombre pâle enlevée, la photo d'origine remise tout autour
+                objets_el = [m_el & zone for nom_el, m_el, _o in elements if nom_el != fond_choix.TEXTE]
+                for m_el in objets_el:
+                    fu = fond_uni.analyser(rgb, m_el, rgba[..., 3] < 250) if m_el.any() else None
+                    if fu is not None:
+                        autres = np.zeros(zone.shape, bool)
+                        for _nom, a_el, _o in elements:
+                            if not np.array_equal(a_el & zone, m_el):
+                                autres |= a_el & zone
+                        autres = cv2.dilate(autres.astype(np.uint8), np.ones((25, 25), np.uint8)) > 0
+                        if "image" in aplat:                  # texte déjà rempli sans IA : gardé
+                            autres |= np.any(aplat["image"] != rgb, axis=2)
+                        out = fu.finir(fu.corriger(out), rgb, autres)
             else:
                 out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
             if proteger is not None and proteger.shape == zone.shape:
