@@ -165,10 +165,10 @@ class DialoguePreferences(QDialog):
                                    "prochain démarrage du moteur IA."))
         form.addRow(tr("Mémoire du moteur IA"), self.memoire)
         self.fond_version = QComboBox()
-        self.fond_version.addItem(tr("Automatique (légère sous 24 Go de mémoire vive)"), "auto")
+        self.fond_version.addItem(tr("Automatique (légère jusqu'à 32 Go de mémoire vive)"), "auto")
         from .installation_moteur import ELEMENTS_FOND, FOND_LEGER, go
         self.fond_version.addItem(tr("Normale ({taille}, la plus précise)", taille=go(ELEMENTS_FOND[0][4])), "normale")
-        self.fond_version.addItem(tr("Légère ({taille}, pour les PC avec 16 Go)", taille=go(FOND_LEGER[4])), "legere")
+        self.fond_version.addItem(tr("Légère ({taille}, pour les PC jusqu'à 32 Go)", taille=go(FOND_LEGER[4])), "legere")
         self.fond_version.setCurrentIndex(max(0, self.fond_version.findData(
             fenetre.reglages.value(memoire.CLE_FOND, "auto"))))
         self.fond_version.setToolTip(tr("Version de Qwen-Image-Edit utilisée par « Récupérer le fond » et « Supprimer "

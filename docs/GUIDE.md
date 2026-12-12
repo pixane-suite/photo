@@ -58,9 +58,14 @@ ne tiennent pas tous dans la carte graphique : le reste passe par la mémoire vi
 tout seul :
 - le moteur IA démarre en **mode « mémoire réduite »** : il ne garde pas les modèles chargés entre deux calculs (un peu
   plus lent, mais il ne remplit pas la mémoire) ;
-- l'installation propose la **version légère** de Qwen-Image-Edit (environ 5 Go de moins, un peu moins précise) ;
 - avant « Récupérer le fond », un message prévient que le calcul peut être long (de 10 à 30 minutes au lieu de 2 ou 3)
   et donne des conseils (fermer les autres programmes…), avec une case « Ne plus prévenir ».
+
+**Version légère ou normale de Qwen-Image-Edit** (« Récupérer le fond »). La version normale occupe environ 25 Go de
+mémoire vive pendant un calcul : elle remplit presque un PC de 32 Go. La **version légère** (environ 5 Go de moins, un
+peu moins précise) est donc proposée d'office jusqu'à 32 Go, et la **version normale** au-delà. Vous gardez le choix :
+case « Version légère » à l'installation des modules (cochée = légère, décochée = normale), ou Préférences. Une version
+normale déjà installée est gardée.
 
 **Sur tous les PC**, avant un calcul qui charge un gros modèle, Pixane Photo vérifie qu'il reste assez de mémoire
 libre. Sinon, il vide d'abord le moteur IA (même des modèles laissés par Pixane Video, Pixane Motion ou une session
@@ -861,8 +866,8 @@ qui n'existent pas, et un lampadaire fait souvent partie du décor :
   utilisation (il est partagé avec Pixane Video).
 
 - Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
-  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Avec 16 Go, choisissez la **version légère** (case sous
-  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Jusqu'à 32 Go, la **version légère** est proposée d'office ; au-delà,
+  la version normale (case sous « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
   dans le moteur IA).
 
 ### Supprimer les personnes (menu IA)
