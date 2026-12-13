@@ -19,6 +19,8 @@ Les installateurs fabriqués depuis portent le numéro 0.32.0, sans la marque «
 
 ## Corrections
 
+- **Effacer, Remplir sans texte, Déplacer un objet : fond refait bien plus net**. Une trace floue restait à la place de
+  l'objet, surtout s'il était fin (poteau, roue) ; pavés, herbe et murs gardent maintenant leur matière.
 - **Récupérer le fond : panneaux et étiquettes gardés intacts** : un texte écrit sur un panneau de couleur unie est effacé
   avec la couleur du panneau, sans IA ; le panneau garde sa forme exacte (l'IA le redessinait de travers).
 - **Récupérer le fond : morceau de titre oublié** quand un autre texte, juste à côté, était sur un fond uni.

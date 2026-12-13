@@ -494,11 +494,17 @@ def _flux_fill(p: dict, pixels, masque, assembleur, nb: int, texte: str = "", de
         p["32"] = _n("PreviewImage", images=["31", 0])
 
 
+# Effacer : consigne donnée à Flux. Sans elle, il reconnaissait parfois la forme de l'objet enlevé et en dessinait un
+# autre à la place (un animal dans la forme d'un vélo, 13/12/2026).
+DECOR_VIDE = "Empty background only, the surroundings continue naturally. Nothing and nobody here."
+
+
 def effacer(image: str, nb: int = NB_EFFACER, graine: int | None = None, chargeur: dict | None = None,
-            force: float = 0.6):
-    """LaMa remplit la zone, puis Flux Fill la repeint (force = part refaite). 0,6 : le décor de LaMa est gardé ;
-    il y reste parfois une tache floue en forme de lettres, mais à 0,85 Flux inventait du faux texte à la place
-    d'un titre (essai du 07/12/2026) : 0,6 gardé, même sur du texte."""
+            force: float = 0.72):
+    """LaMa remplit la zone, puis Flux Fill la repeint (force = part refaite). Flux reçoit la zone franche : avec le
+    bord adouci, une zone étroite (poteau, roue) n'était presque pas refaite et le flou de LaMa restait. Le bord
+    adouci sert toujours au raccord. 0,72 avec la consigne « décor vide » : matière nette ; à 0,6 un grand
+    fond restait flou (un gros meuble peut encore être remplacé par un autre), à 0,85 Flux inventait un objet ou du faux texte (essais des 07 et 13/12/2026)."""
     p = {"10": _n("LoadImage", image=image),
          "11": _n("InpaintCropImproved", image=["10", 0], mask=["10", 1], **_decoupe()),
          "12": _n("INPAINT_LoadInpaintModel", model_name="big-lama.pt"),
@@ -509,7 +515,8 @@ def effacer(image: str, nb: int = NB_EFFACER, graine: int | None = None, chargeu
                   seed=graine or _graine()),
          "14": _n("InpaintStitchImproved", stitcher=["11", 0], inpainted_image=["13", 0]),
          "15": _n("PreviewImage", images=["14", 0])}
-    _flux_fill(p, ["13", 0], ["11", 2], ["11", 0], nb, denoise=force, steps=20, graine=graine, chargeur=chargeur)
+    _flux_fill(p, ["13", 0], ["16", 0], ["11", 0], nb, texte=DECOR_VIDE, denoise=force, graine=graine,
+               chargeur=chargeur, calcul=("dpmpp_2m", "beta"))
     return p, {"32": "Flux", "15": tr("LaMa seul")}
 
 
@@ -528,11 +535,10 @@ def remplir(image: str, texte: str = "", nb: int = NB_REMPLIR, graine: int | Non
             chargeur: dict | None = None):
     if not texte.strip():
         # Sans texte, Flux devine d'après les alentours : près d'un titre, il réinventait des lettres. On part
-        # donc du fond nettoyé par LaMa, que Flux refait presque entièrement (0,85) : vrai remplissage, sans texte.
-        p, _ = effacer(image, nb, graine, chargeur)
+        # donc du fond nettoyé par LaMa, que Flux refait en partie, à la même force qu'Effacer : à 0,85 sur la zone
+        # franche, il dessinait un objet dans la forme de celui qui était sélectionné (vélo, 13/12/2026).
+        p, _ = effacer(image, nb, graine, chargeur, force=float(os.environ.get("PIXANE_ESSAI_REMPLIR_FORCE", "0.72")))
         del p["15"]
-        p["29"]["inputs"]["denoise"] = float(os.environ.get("PIXANE_ESSAI_REMPLIR_FORCE", "0.85"))   # essais : autre force
-        p["29"]["inputs"]["steps"] = 24
         return p, {"32": tr("Proposition")}
     p = {"10": _n("LoadImage", image=image),
          "11": _n("InpaintCropImproved", image=["10", 0], mask=["10", 1], **_decoupe())}
