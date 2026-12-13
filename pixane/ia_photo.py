@@ -805,6 +805,8 @@ class ActionsPhotoIA:
                 # le fondu attrapait la couture entre le refait et l'original (fin trait clair, défaut 7 en 4400 px)
                 k = max(41, 5 * max(12, int(0.012 * max(H, W))) + 1)
                 tour = cv2.dilate(zg.astype(np.uint8), np.ones((k, k), np.uint8))[y:y + h, x:x + w] * 255
+                t_b = tour > 0
+                tour[fond.ilots(None, None, t_b)] = 255    # un îlot de décor : recoller() juge sur le dessin de l'IA
                 tw, th = fond.taille_envoi(w, h)
                 agrandir = (tw, th) if tw > 1.5 * w else None     # petit morceau : agrandi par RealESRGAN
                 brut = np.ascontiguousarray(envoi[y:y + h, x:x + w]) if agrandir else fond.morceau(envoi, zg, cg)
@@ -870,11 +872,14 @@ class ActionsPhotoIA:
                 if res.shape[:2] != (c[3], c[2]):
                     res = cv2.resize(res, (c[2], c[3]), interpolation=cv2.INTER_LANCZOS4)
                 sans = np.zeros(zone.shape, bool)
+                garder = np.logical_or.reduce([sans] + [t for t in [proteger, *temoins]
+                                                        if t is not None and t.shape == zone.shape])
                 from . import fond_uni
                 for g in groupes:
                     x, y, w, h = g["c"]
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
-                    out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"])
+                    out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"],
+                                        garder=garder)
                 # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond,
                 # l'ombre pâle enlevée, la photo d'origine remise tout autour
                 objets_el = [m_el & zone for nom_el, m_el, _o in elements if nom_el != fond_choix.TEXTE]

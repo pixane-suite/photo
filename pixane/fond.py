@@ -379,8 +379,60 @@ def bordure_unie(rgb: np.ndarray, maxi: float = 0.05) -> np.ndarray:
     return out
 
 
+ILOT_MAXI = 0.06         # un îlot de décor gardé : au plus 6 % du morceau…
+ILOT_TOUR = 0.6          # … entouré à plus de 60 % par ce qui est refait…
+ILOT_ECART = 30.0        # … et que l'IA a redessiné tout autrement (écart médian, 0..255)
+
+
+def ilots(org: np.ndarray | None, res: np.ndarray | None, zone: np.ndarray, garder: np.ndarray | None = None) -> np.ndarray:
+    """Morceaux de la photo restés entre les personnes enlevées, alors que l'IA a dessiné autre chose à cet endroit :
+    un bout de table et un pied de micro flottaient au milieu du mur refait (concert, 13/12/2026). Ils sont refaits
+    aussi. Un décor que l'IA a gardé tel quel ne change pas, ni ce que l'utilisateur garde (garder).
+    org et res None : tous les morceaux de cette forme (masque du moteur, qui doit rendre son dessin là aussi).
+    -> (h, w) bool, à ajouter à la zone."""
+    h, w = zone.shape
+    out = np.zeros((h, w), bool)
+    if zone.mean() < 0.2:
+        return out
+    e = min(1.0, 700 / max(h, w))                            # calcul sur une copie réduite
+    petit = (max(1, round(w * e)), max(1, round(h * e)))
+    z = cv2.resize(zone.astype(np.uint8), petit, interpolation=cv2.INTER_NEAREST)
+    d = None
+    if org is not None:
+        a, b = (cv2.resize(np.clip(i, 0, 255).astype(np.uint8), petit, interpolation=cv2.INTER_AREA) for i in (org, res))
+        d = np.abs(cv2.GaussianBlur(a, (0, 0), 3).astype(np.float32) - cv2.GaussianBlur(b, (0, 0), 3)).max(axis=2)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    r = max(3, round(0.025 * max(petit)))                    # un îlot tient parfois au reste par un couloir étroit
+    ajout = np.zeros_like(z)
+    for _tour in range(2):                                   # 2e fois : le milieu d'un îlot dont les bords sont pris
+        libre = 1 - (z | ajout)
+        n, lab, _st, _c = cv2.connectedComponentsWithStats(cv2.erode(libre, k(r), borderValue=1), connectivity=4)
+        grands = [((cv2.dilate((lab == i).astype(np.uint8), k(r + 1)) > 0) & (libre > 0)) for i in range(1, n)]
+        # les morceaux minces comptent aussi : ce qui reste quand les grands sont remis à leur taille
+        reste = (libre > 0) & ~np.logical_or.reduce(grands) if grands else libre > 0
+        n2, lab2 = cv2.connectedComponents(reste.astype(np.uint8), connectivity=4)
+        for m in grands + [lab2 == i for i in range(1, n2)]:
+            if not 20 <= m.sum() <= ILOT_MAXI * z.size or (d is not None and float(np.median(d[m])) < ILOT_ECART):
+                continue
+            tour = (cv2.dilate(m.astype(np.uint8), k(1)) > 0) & ~m
+            if tour.sum() and float((libre[tour] == 0).mean()) >= ILOT_TOUR:
+                ajout |= m.astype(np.uint8)
+    if not ajout.any():
+        return out
+    # 1 px réduit de plus : pas de fin liseré entre l'îlot et la zone
+    out = cv2.resize(cv2.dilate(ajout, k(1)), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+    out &= ~zone
+    if garder is not None and garder.any():
+        _n, lab = cv2.connectedComponents(out.astype(np.uint8))
+        touche = np.bincount(lab[garder], minlength=int(lab.max()) + 1) > 0.1 * np.bincount(lab.ravel())
+        touche[0] = False
+        out &= ~touche[lab]
+    return out
+
+
 def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int = 12,
-             avec_ombres: bool = True, ombres_de: np.ndarray | None = None, proches: bool = False) -> np.ndarray:
+             avec_ombres: bool = True, ombres_de: np.ndarray | None = None, proches: bool = False,
+             garder: np.ndarray | None = None) -> np.ndarray:
     """rgb : photo (h, w, 3) uint8 ; res : résultat de Qwen pour le morceau c (à la taille du morceau) ; zone : bool
     (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu.
     ombres_de : seulement l'ombre de cette partie de la zone (les personnes et objets, pas le texte : un texte n'a
@@ -395,6 +447,7 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     objet = zone[y:y + h, x:x + w]
     res, _cc = caler(org8, res, objet)
     res = raccord_local(org8, res, objet).astype(np.float32)
+    objet = objet | ilots(org8, res, objet, None if garder is None else garder[y:y + h, x:x + w])
     org = org8.astype(np.float32)
     mm = objet.astype(np.float32)
     if ombres_de is not None:

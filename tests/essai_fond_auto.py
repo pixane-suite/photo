@@ -272,6 +272,22 @@ verifier(fond_choix.meme_dessin(_s, np.roll(_s, 3, 1), _m) > 0.6 > fond_choix.ME
 _t = np.zeros((200, 300), bool); _t[40:180, 60:240] = True; _t[90:110, 130:150] = False; _t[60:120, 160:230] = False
 _c = fond_choix.combler_trous(_t)
 verifier(_c[100, 140] and not _c[90, 200] and not _c[10, 10], "petit trou de la zone comblé ; grand trou et dehors laissés")
+from pixane import fond as _fond
+_o = np.full((400, 600, 3), 90, np.uint8)
+_o[150:230, 200:290] = (40, 45, 40)                       # bout de table resté entre deux personnes
+_zi = np.ones((400, 600), bool)
+_zi[:90] = False
+_zi[150:230, 200:290] = False
+_zi[90:150, 240:246] = False                              # relié au reste par un mince couloir
+_ri = np.full((400, 600, 3), 200, np.uint8)
+_ri[:90] = 90
+_i1 = _fond.ilots(_o, _ri, _zi)
+_i2 = _fond.ilots(_o, _o, _zi)
+_g = np.zeros((400, 600), bool)
+_g[150:230, 200:290] = True
+verifier(_i1[160:220, 210:280].all() and not _i1[:85].any(), "îlot de décor entre les personnes enlevées : refait aussi")
+verifier(not _i2.any() and not _fond.ilots(_o, _ri, _zi, _g)[160:220, 210:280].any(),
+         "îlot gardé tel quel par l'IA, ou objet non coché : laissé")
 _p = np.full((200, 300, 3), 90, np.uint8); cv2.circle(_p, (150, 100), 30, (20, 60, 200), -1); cv2.line(_p, (130, 100), (170, 100), (240, 240, 240), 6)
 _r = np.zeros((200, 300), np.uint8); cv2.circle(_r, (150, 100), 32, 1, -1); _r = _r > 0
 _q = _p.copy(); _q[95:] = 90; _z = np.ones((200, 300), bool); _v = np.zeros((200, 300), bool); _v[150:190, 50:250] = True
