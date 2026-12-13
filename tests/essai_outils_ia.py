@@ -1,7 +1,7 @@
 """Essai d'un outil IA avec le vrai moteur, sur une image : Pixane est ouvert, l'outil lancé comme par l'utilisateur
 (réglages par défaut, consigne fixe pour Modifier / Créer), les propositions et le résultat enregistrés.
 Zone pour les outils qui en demandent une : « centre » (ellipse au milieu, 15 % de l'image) ou le texte trouvé.
-Usage : essai_outils_ia.py dossier_sortie image outil
+Usage : essai_outils_ia.py dossier_sortie image outil [zone.png]     (zone : blanc = ce qu'il faut refaire)
 Outils : effacer, remplir, fond (Récupérer le fond sur la zone), agrandir, upscale, debruiter, nettete, restaurer,
 modifier, creer, coloriser, lumiere, ciel (sélection du ciel), remplacer_ciel, personnes, portrait, flou_profondeur,
 visages_flous, fluidite_visages, nouveau_fond, vetements, visage, maquillage."""
@@ -57,7 +57,11 @@ def poser_zone():
     if ZONE.get(outil) != "centre":
         return
     m = np.zeros((H, W), np.uint8)
-    cv2.ellipse(m, (W // 2, H // 2), (int(W * 0.22), int(H * 0.22)), 0, 0, 360, 255, -1)
+    if len(sys.argv) > 4 and sys.argv[4].strip():
+        z = cv2.imdecode(np.fromfile(sys.argv[4].strip(), np.uint8), cv2.IMREAD_GRAYSCALE)
+        m[cv2.resize(z, (W, H), interpolation=cv2.INTER_NEAREST) > 127] = 255
+    else:
+        cv2.ellipse(m, (W // 2, H // 2), (int(W * 0.22), int(H * 0.22)), 0, 0, 360, 255, -1)
     f._poser_selection(m, "zone d'essai")
     cv2.imwrite(str(sortie / "zone.png"), m)
 
