@@ -304,6 +304,12 @@ _e, _ok = _fu.aplats(_o, [_l, _y])
 verifier(_ok == [True, True] and np.abs(_e[10:110, 190:280].astype(int) - (50, 42, 36)).max() < 12
          and np.array_equal(_e[:8], _o[:8]), "symbole à côté d'un mot du même panneau : effacé sans IA, cadre intact")
 c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
+_plein = np.ones(milieu.shape, bool); _peu = np.zeros(milieu.shape, bool); _peu[: milieu.shape[0] // 4] = True
+verifier(fond_choix.trop_de_texte(["text"], [_plein]) and not fond_choix.trop_de_texte(["text"], [_peu])
+         and not fond_choix.trop_de_texte(["person"], [_plein])
+         and "smudges" not in fond_choix.consigne(["text"], [_plein], lisible=True)
+         and "every sign" in fond_choix.consigne(["text"], [_plein], lisible=True),
+         "texte presque partout (enseignes) : image envoyée lisible, pas un grand flou")
 c2 = fond_choix.consigne(["car", "person", "car"], [milieu, gauche, milieu])
 verifier(c1.startswith("Remove the person in the middle of the picture. Some areas are blurry smudges")
          and c2.startswith("Remove the person on the left of the picture. Remove the car in the middle of the picture, with its shadow and its reflection. Show")

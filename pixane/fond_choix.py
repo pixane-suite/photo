@@ -892,11 +892,22 @@ def trace_collage(vue: np.ndarray, origine: np.ndarray, zones: list[np.ndarray])
     return any(iou(vue, z) > max(0.8, propre + 0.15) for z in zones)
 
 
-def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -> str:
+TROP_TEXTE = 0.4     # part de l'image couverte par le texte coché au-delà de laquelle les lettres ne sont plus bouchées
+
+
+def trop_de_texte(mots: list[str], masques: list[np.ndarray]) -> bool:
+    """Façade couverte d'enseignes (66 % de texte, essai du 13/12/2026) : lettres bouchées, l'IA ne voyait plus qu'un
+    grand flou gris et le rendait tel quel. Les autres images essayées ont moins de 24 % de texte."""
+    t = [m > 0 for mot, m in zip(mots, masques) if mot == TEXTE]
+    return bool(t) and float(np.logical_or.reduce(t).mean()) > TROP_TEXTE
+
+
+def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False, lisible: bool = False) -> str:
     """Consigne de Qwen-Image-Edit pour ce qui est coché : une phrase par personne ou objet, placé dans l'image (tout
     en une phrase, Qwen gardait la personne). Le texte, lui, est bouché avant l'envoi (voir boucher) : Qwen repeint
     seulement les taches. Lui demander d'enlever le texte ne marchait pas toujours : il gardait le titre d'une pochette
-    (pris pour un logo) ou effaçait aussi le disque rouge derrière (essais du 08/12/2026)."""
+    (pris pour un logo) ou effaçait aussi le disque rouge derrière (essais du 08/12/2026).
+    lisible : le texte n'est pas bouché (trop_de_texte), l'IA doit vider les enseignes."""
     phrases = []
     gens = [m for mot, m in zip(mots, masques) if mot == "person"]
     devant = sujet_devant(gens)
@@ -918,7 +929,10 @@ def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -
             avec = ", with its shadow and its reflection" if GENRE.get(mot, "gene") == "gene" else ""
             phrases.append(f"Remove the {mot} {_place(m)} the picture{avec}.")
     phrases = list(dict.fromkeys(phrases))
-    if TEXTE in mots or taches:
+    if lisible and TEXTE in mots:
+        phrases.append("Remove all the writing, letters, numbers and logos from every sign, banner and poster: the signs "
+                       "stay in place, blank, with their own plain colours, without any letters.")
+    elif TEXTE in mots or taches:
         phrases.append("Some areas are blurry smudges where text or shadows were erased: repaint them so they look exactly like "
                        "the rest of the picture (same textures, details, colours and light), without any letters.")
     if any(m != TEXTE for m in mots):

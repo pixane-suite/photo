@@ -713,6 +713,11 @@ class ActionsPhotoIA:
             Image.fromarray(np.ascontiguousarray(a), "RGB").save(t, "PNG", compress_level=1)
             return t.getvalue()
 
+        # texte presque partout : rien n'est bouché, l'IA n'aurait plus d'image pour se repérer
+        lisible = bool(consigne and elements) and fond_choix.trop_de_texte(
+            [el[0] for el in elements], [el[1] & zone for el in elements])
+        if lisible:
+            bouche = None
         envoi = rgb
         aplat: dict = {}                                   # texte sur couleur unie, déjà rempli sans IA (image)
         if bouche is not None and bouche.shape == zone.shape and bouche.any():   # texte coché : lettres bouchées
@@ -817,7 +822,8 @@ class ActionsPhotoIA:
                 groupes.append({"zone": zg, "c": cg, "objets": objets_g, "net": fond.net_utile(cg), "png": en_png(brut), "agrandir": agrandir,
                                 "masque": en_png(np.dstack([tour] * 3)),
                                 "consigne": fond_choix.consigne([elements[i][0] for i in g], [elements[i][1] for i in g],
-                                                                any(elements[i][2] for i in g))})
+                                                                any(elements[i][2] for i in g) and not lisible,
+                                                                lisible)})
             import os
             trace = os.environ.get("PIXANE_TRACE_FOND")      # essais : ce qui part vers Qwen et ce qui revient
             if trace and groupes:
