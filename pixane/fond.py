@@ -163,7 +163,23 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
     lum = lambda i: cv2.GaussianBlur(i.mean(axis=2), (0, 0), bloc / 2)
     l_org, l_res = lum(org), lum(res)
     energie = np.array([np.abs(g_org[sy:sy + bloc, sx:sx + bloc]).mean() for sy, sx in sources])
-    sources = [s for s, k in zip(sources, energie <= np.percentile(energie, 50)) if k]    # pas de contours
+    # le vrai grain est partout : sa force se lit dans les parties les plus lisses. La moitié la plus lisse ne suffisait
+    # pas : entourée de feuillage, c'était encore du feuillage, posé sur un panneau et une barrière (13/12/2026)
+    base = max(float(np.percentile(energie, 5)), 0.15)
+    garde = energie <= 1.7 * base
+    if garde.sum() < 8:
+        garde = energie <= np.sort(energie)[min(len(energie), 8) - 1]
+    sources = [s for s, k in zip(sources, garde) if k]
+    force = float(energie[garde].mean())
+    # rien de lisse tout autour (un buisson, du goudron) : le grain du reste de la photo fait foi (le ciel, un mur)
+    moyen = cv2.boxFilter(np.abs(g_org).mean(axis=2), -1, (bloc, bloc))
+    clair = cv2.boxFilter(org.mean(axis=2).astype(np.float32), -1, (bloc, bloc))
+    juge = (clair > 12) & (clair < 243) & (cv2.dilate(zone.astype(np.uint8), np.ones((bloc, bloc), np.uint8)) == 0)
+    if juge.sum() > 4000:                                 # (ni le noir ni le blanc purs, qui n'ont pas de grain)
+        photo = max(0.15, 1.3 * float(np.percentile(moyen[juge], 5)))
+        if force > 1.5 * photo:
+            g_org = g_org * (photo / force)
+            force = photo
     l_src = np.array([l_org[sy + bloc // 2, sx + bloc // 2] for sy, sx in sources])
     nouveau = np.zeros_like(res)
     poids = np.zeros((H, W, 1), np.float32)
@@ -178,7 +194,11 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
             nouveau[yy:yy + bloc, xx:xx + bloc] += g_org[sy:sy + bloc, sx:sx + bloc] * fen
             poids[yy:yy + bloc, xx:xx + bloc] += fen ** 2
     nouveau = nouveau / np.sqrt(np.maximum(poids, 1e-6))
-    return np.where(zone[..., None], res - hp(res) + nouveau, res)
+    # le grain de Qwen est remplacé là où il n'y a que du grain ; un vrai détail (bord, feuille, fissure) est gardé
+    fin = hp(res)
+    local = cv2.GaussianBlur(np.abs(fin).mean(axis=2), (0, 0), 2.0)
+    k = np.clip(2.0 - local / (1.5 * force + 0.3), 0, 1)[..., None]
+    return np.where(zone[..., None], res - k * fin + nouveau, res)
 
 
 def _taches_claires(img: np.ndarray, ou: np.ndarray, contraste: float = 10.0):
@@ -320,6 +340,7 @@ def nettete_accordee(org: np.ndarray, res: np.ndarray, zone: np.ndarray, sig: fl
     d_res = detail(gris(res))
     k = np.clip(vise / np.maximum(d_res, 0.3), 1.0, 2.0)
     k = np.where(k < 1 / 0.75, 1.0, k) - 1          # seulement là où c'est nettement plus doux
+    k = k * np.clip(d_res - 0.8, 0, 1)                # une partie lisse n'a rien à renforcer que son grain
     k = cv2.GaussianBlur(k.astype(np.float32), (0, 0), 8)[..., None] * zone[..., None]
     if not k.any():
         return res

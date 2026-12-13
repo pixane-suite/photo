@@ -809,6 +809,89 @@ def _place(m: np.ndarray) -> str:
     return f"on the {h} of" if h else "in the middle of"
 
 
+def sujet_devant(gens: list[np.ndarray]) -> int | None:
+    """Rang de la personne au premier plan, nettement plus grande que les autres (essais du 13/12/2026) ; sinon None."""
+    if len(gens) < 2:
+        return None
+    tailles = [int(m.sum()) for m in gens]
+    i = int(np.argmax(tailles))
+    autres = max(t for j, t in enumerate(tailles) if j != i)
+    return i if tailles[i] > 0.05 * gens[i].size and tailles[i] > 3 * autres else None
+
+
+def combler_trous(zone: np.ndarray) -> np.ndarray:
+    """Petits trous de la zone à refaire, entourés de tous côtés, comblés (moins de 3 % de l'image et de 10 % de la
+    zone). Un bout de passant jamais repéré restait dans un trou et, pris pour repère au recollage, il tordait la barre
+    refaite tout à côté (essais du 13/12/2026)."""
+    import cv2
+    H, W = zone.shape
+    n, e, s, _ = cv2.connectedComponentsWithStats((~zone).astype(np.uint8), connectivity=4)
+    out = zone.copy()
+    maxi = min(0.03 * zone.size, 0.1 * zone.sum())
+    for i in range(1, n):
+        x, y, w, h, aire = s[i]
+        if x > 0 and y > 0 and x + w < W and y + h < H and aire < maxi:
+            out |= e == i
+    return out
+
+
+MEME_DESSIN = 0.3    # ressemblance des contours au-delà de laquelle un petit objet est encore là (gardé : 0,6 à 1 ; enlevé : 0)
+
+
+def meme_dessin(avant: np.ndarray, apres: np.ndarray, m: np.ndarray) -> float:
+    """Ressemblance des contours dans la zone m, -1 à 1, au meilleur décalage de quelques pixels. Un sac noir enlevé
+    devant un mur noir change à peine de couleur : pris pour un sac resté (essais du 13/12/2026)."""
+    import cv2
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return 0.0
+    b = 12
+    y0, y1, x0, x1 = max(0, ys.min() - b), ys.max() + 1 + b, max(0, xs.min() - b), xs.max() + 1 + b
+    k = cv2.dilate(m[y0:y1, x0:x1].astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+
+    def contours(a):
+        g = cv2.GaussianBlur(cv2.cvtColor(np.ascontiguousarray(a[y0:y1, x0:x1]), cv2.COLOR_RGB2GRAY).astype(np.float32),
+                             (0, 0), 1.5)
+        return np.stack([cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)], 2)
+
+    ga, gb, mieux = contours(avant), contours(apres), -1.0
+    va = ga[k]
+    for dy in range(-6, 7, 2):
+        for dx in range(-6, 7, 2):
+            vb = np.roll(gb, (dy, dx), (0, 1))[k]
+            mieux = max(mieux, float((va * vb).sum() / max(1e-6, np.sqrt((va ** 2).sum() * (vb ** 2).sum()))))
+    return mieux
+
+
+TEMOINS = {"sign", "traffic light", "street light", "clock", "painting", "picture frame", "poster", "television"}
+
+
+def temoins(mots: list[str], masques: list[np.ndarray], coches: list[bool]) -> list[np.ndarray]:
+    """Objets fixes non cochés, à côté ou devant ce qu'on enlève : ils doivent se retrouver dans le résultat (le panneau
+    rond devant une voiture, à moitié effacé dans une proposition sur deux, 13/12/2026). Pas un panneau dont le texte
+    est coché : il change, c'est voulu."""
+    enleves = np.zeros(masques[0].shape, bool) if masques else None
+    for m, c in zip(masques, coches):
+        if c:
+            enleves |= m
+    return [m for mot, m, c in zip(mots, masques, coches)
+            if not c and mot in TEMOINS and 0.0005 * m.size < m.sum() <= 0.1 * m.size
+            and (m & enleves).sum() <= 0.02 * m.sum()]
+
+
+def temoin_abime(avant: np.ndarray, apres: np.ndarray, gardes: list[np.ndarray], zone: np.ndarray) -> bool:
+    """Un objet à garder, pris pour moitié au moins dans la zone refaite, n'a plus son dessin."""
+    return any((m & zone).sum() > 0.5 * m.sum() and meme_dessin(avant, apres, m) < 0.5 for m in gardes)
+
+
+def trace_collage(vue: np.ndarray, origine: np.ndarray, zones: list[np.ndarray]) -> bool:
+    """La forme vue par SAM dans le résultat est celle du collage (le bord de la zone refaite), pas la personne : sur du
+    sable bien refait, SAM voyait une « personne » à 0,84 qui avait la forme exacte de la zone (0,96 contre 0,59)."""
+    iou = lambda a, b: (a & b).sum() / max(1, (a | b).sum())
+    propre = iou(vue, origine)
+    return any(iou(vue, z) > max(0.8, propre + 0.15) for z in zones)
+
+
 def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -> str:
     """Consigne de Qwen-Image-Edit pour ce qui est coché : une phrase par personne ou objet, placé dans l'image (tout
     en une phrase, Qwen gardait la personne). Le texte, lui, est bouché avant l'envoi (voir boucher) : Qwen repeint
@@ -816,7 +899,11 @@ def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -
     (pris pour un logo) ou effaçait aussi le disque rouge derrière (essais du 08/12/2026)."""
     phrases = []
     gens = [m for mot, m in zip(mots, masques) if mot == "person"]
-    if len(gens) >= 2:              # une phrase par personne : avec cinq phrases, Qwen n'en enlevait qu'une (défaut 6)
+    devant = sujet_devant(gens)
+    if devant is not None:          # « Remove all 5 people » : Qwen enlevait les passants et gardait la personne devant
+        phrases.append("Remove the person in the foreground, who is the main subject of the picture: they must not "
+                       "appear any more. Also remove every other person in the background.")
+    elif len(gens) >= 2:            # une phrase par personne : avec cinq phrases, Qwen n'en enlevait qu'une (défaut 6)
         places = list(dict.fromkeys(_place(m).replace(" of", "").replace("at the ", "").replace("in the ", "")
                                     .replace("on the ", "") for m in gens))
         phrases.append(f"Remove all {len(gens)} people from the picture (" + ", ".join(places) + "), "

@@ -684,6 +684,7 @@ class ActionsPhotoIA:
         sel = masque(doc.selection).copy()
         zone = fond.zone_elargie(sel)
         proteger, self._fond_proteger = getattr(self, "_fond_proteger", None), None
+        temoins, self._fond_temoins = getattr(self, "_fond_temoins", None) or [], None
         bouche, self._fond_boucher = getattr(self, "_fond_boucher", None), None
         consigne, self._fond_consigne = getattr(self, "_fond_consigne", None), None
         ombres_de, self._fond_ombres_de = getattr(self, "_fond_ombres_de", None), None
@@ -790,6 +791,8 @@ class ActionsPhotoIA:
                         zo |= zones[i]
                 ferme = (cv2.morphologyEx(zo.astype(np.uint8), cv2.MORPH_CLOSE,
                                           cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))) > 0) | zg
+                if zo.any():
+                    ferme |= fond_choix.combler_trous(zo | ferme)
                 if hors_comble is not None and hors_comble.shape == zg.shape:
                     ferme &= ~hors_comble | zg
                 zg = ferme
@@ -969,8 +972,17 @@ class ActionsPhotoIA:
             # assez grande, presque entièrement dans celle d'origine
             iou = lambda a, b: (a & b).sum() / max(1, (a | b).sum())
             morceau = lambda v, mc: v.sum() > 0.001 * v.size and (v & mc).sum() > 0.7 * v.sum()
+            collages = []                                   # les zones refaites, dans le canevas
+            for g in groupes:
+                zt = np.zeros((c[3], c[2]), bool)
+                x, y = g["c"][0] - c[0], g["c"][1] - c[1]
+                t = np.asarray(Image.open(io.BytesIO(g["masque"])).convert("L")) > 127
+                zt[y:y + t.shape[0], x:x + t.shape[1]] = t
+                nt, et = cv2.connectedComponents(zt.astype(np.uint8))
+                collages += [et == j for j in range(1, min(nt, 9))]
             restes = []
             for mot, mc in personnes_c:
+                vues[mot] = [v for v in vues[mot] if not fond_choix.trace_collage(v, mc, collages)]
                 entiers = [v for v in vues[mot] if iou(v, mc) > 0.35]
                 # un morceau seul : seulement lui est effacé en dernier recours (pas toute la place de la personne)
                 bouts = [v for v in vues[mot] if mot == "person" and iou(v, mc) <= 0.35 and morceau(v, mc)]
@@ -982,6 +994,13 @@ class ActionsPhotoIA:
                 d_t = __import__("os").environ["PIXANE_TRACE_FOND"]         # le résultat brut de l'IA, pour l'essai
                 img.save(__import__("os").path.join(d_t, f"brut_{len(__import__('glob').glob(d_t + '/brut_*'))}.png"))
             return n, restes
+
+        def recaler(r: np.ndarray) -> np.ndarray:
+            """Résultat remis en face de la photo avant de comparer des contours : Qwen décale parfois toute l'image
+            (10 px sur les panneaux routiers, 13/12/2026)."""
+            dans = lambda a: np.ascontiguousarray(a[c[1]:c[1] + c[3], c[0]:c[0] + c[2]])
+            r = fond.caler(dans(rgb), np.ascontiguousarray(r), dans(zone))[0]
+            return np.clip(fond.raccord_local(dans(rgb), r, dans(zone)), 0, 255).astype(np.uint8)
 
         def objets_restes(img: QImage) -> list:
             """Petits objets cochés que Qwen a laissés tels quels (l'arc et la flèche de Robin des Bois, essais du
@@ -997,7 +1016,10 @@ class ActionsPhotoIA:
                 ecart = np.abs(r.astype(np.int16) - org.astype(np.int16)).max(axis=2)
                 garde = ~zone[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
                 base = float(np.median(ecart[garde])) if garde.any() else 4.0
-                return [mc for mc in fins if float(np.median(ecart[mc])) < max(RESTE, 3.0 * base)]   # arc gardé : 19 ; enlevé : 139
+                from . import fond_choix
+                cale = recaler(r)
+                return [mc for mc in fins if float(np.median(ecart[mc])) < max(RESTE, 3.0 * base)
+                        and fond_choix.meme_dessin(org, cale, mc) > fond_choix.MEME_DESSIN]   # arc gardé : 19 ; enlevé : 139
             except Exception:
                 return []
 
@@ -1036,7 +1058,31 @@ class ActionsPhotoIA:
             except Exception:                               # LaMa refuse (ou annulé) : le résultat tel quel
                 return img
 
+        def temoin_abime(img: QImage) -> bool:
+            """Un objet fixe non coché (panneau, lampadaire) abîmé par Qwen : cette proposition passe après les autres."""
+            if not temoins or not groupes:
+                return False
+            try:
+                from . import fond_choix
+                r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+                if r.shape[:2] != (c[3], c[2]):
+                    r = cv2.resize(np.ascontiguousarray(r), (c[2], c[3]), interpolation=cv2.INTER_AREA)
+                dans = lambda a: a[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+                z = np.logical_or.reduce([g["zone"] for g in groupes])
+                r = recaler(r)
+                return fond_choix.temoin_abime(dans(rgb), r, [dans(t) for t in temoins if t.shape == zone.shape], dans(z))
+            except Exception:
+                return False
+
         def controler(img, annuler, progres):
+            img, propre = controler_restes(img, annuler, progres)
+            if propre and not annuler.is_set() and temoin_abime(img):
+                if __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                    print("objet gardé abîmé : proposition écartée", flush=True)
+                propre = False
+            return img, propre
+
+        def controler_restes(img, annuler, progres):
             if (tache is None and not personnes_c and not fins) or "nom" not in canevas_nom:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
@@ -1278,6 +1324,7 @@ class ActionsPhotoIA:
         for mm, m, c in zip(masques, mots, coches):          # texte coché posé sur une personne gardée : enlevé
             if c and m == fond_choix.TEXTE:                     # quand même (« VOL. 01 » sur un passant, défaut 3)
                 gardes[mm] = 0
+        self._fond_temoins = fond_choix.temoins(mots, masques, coches)
         self._fond_proteger = cv2.dilate(gardes, np.ones((5, 5), np.uint8)) > 0 if gardes.any() else None
         self._fond_hors_comble = hors_comble & ~enleves if hors_comble.any() else None
         # pas de recherche d'ombre au recollage : les ombres et reflets sont trouvés par SAM, ajoutés aux objets et

@@ -22,8 +22,17 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 - **Récupérer le fond : panneaux et étiquettes gardés intacts** : un texte écrit sur un panneau de couleur unie est effacé
   avec la couleur du panneau, sans IA ; le panneau garde sa forme exacte (l'IA le redessinait de travers).
 - **Récupérer le fond : morceau de titre oublié** quand un autre texte, juste à côté, était sur un fond uni.
-- **Récupérer le fond : moins de calculs inutiles** : une personne déjà enlevée n'est plus cherchée « encore là » sur un
-  doute ; moins d'attente, et la deuxième proposition n'est plus perdue.
+- **Récupérer le fond : personne au premier plan vraiment enlevée**. Avec des passants derrière, l'IA enlevait les passants
+  et gardait la personne ; elle était alors effacée par un remplissage flou. Le décor est maintenant refait par l'IA.
+- **Récupérer le fond : beau résultat rejeté par erreur**. Le bord de la zone refaite, ou un objet sombre enlevé devant un
+  fond sombre, passait pour un élément encore là : calcul refait, fond flou, une seule proposition. Environ un tiers de
+  temps en moins sur ces photos.
+- **Récupérer le fond : lignes tordues** près d'un petit morceau oublié au milieu de ce qu'on enlève (barre, trace).
+- **Récupérer le fond : partie refaite granuleuse ou adoucie** : la matière d'un feuillage ou du goudron était prise pour le
+  grain de la photo et posée sur des surfaces lisses (panneau, barrière) ; les bords refaits restent maintenant nets.
+- **Récupérer le fond : symbole sur un panneau** effacé avec la couleur du panneau, comme les lettres.
+- **Récupérer le fond : panneau, lampadaire ou tableau non coché** abîmé par l'IA : cette proposition est écartée s'il y en
+  a une meilleure.
 - **Récupérer le fond sans sélection : liste d'éléments plus juste** : la note de confiance de l'IA est prise en compte ; les
   objets qui n'existent pas (avion, bateau, chariot élévateur…) ne sont plus cochés, ni le plus souvent proposés ; chaque
   élément garde son nom le plus sûr. Avertissement avant le calcul si presque toute l'image est cochée, et mention

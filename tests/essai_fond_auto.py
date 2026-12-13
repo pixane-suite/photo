@@ -256,6 +256,37 @@ verifier("guitar" in fond_choix.PORTES and "sofa" not in fond_choix.PORTES and "
          "objets portés (guitare…) enlevés avec la personne qui les tient ; pas les meubles")
 milieu = np.zeros((H, W), bool); milieu[100:500, 400:500] = True
 gauche = np.zeros((H, W), bool); gauche[100:500, 20:120] = True
+_f = np.zeros((200, 300), bool); _g = _f.copy(); _f[40:200, 100:200] = True; _g[80:110, 10:25] = True
+_h = _f.copy(); _h[30:200, 80:220] = True
+verifier("foreground" in fond_choix.consigne(["person", "person"], [_g, _f])
+         and "Remove all 2 people" in fond_choix.consigne(["person", "person"], [_f, np.roll(_f, 90, 1)])
+         and "foreground" not in fond_choix.consigne(["person"], [_f]),
+         "la personne au premier plan est nommée ; deux personnes de même taille : « toutes »")
+verifier(fond_choix.trace_collage(_h, _f, [_h]) and not fond_choix.trace_collage(_f, _f, [_h]),
+         "bord du collage : pas une personne restée ; la vraie personne restée est vue")
+_n = np.random.default_rng(3).normal(22, 3, (200, 300, 3)).clip(0, 255).astype(np.uint8)      # mur sombre
+_s = _n.copy(); cv2.rectangle(_s, (120, 80), (170, 150), (34, 34, 36), -1); cv2.line(_s, (125, 100), (165, 100), (52, 52, 52), 3)
+_m = np.zeros((200, 300), bool); _m[78:153, 118:173] = True
+verifier(fond_choix.meme_dessin(_s, np.roll(_s, 3, 1), _m) > 0.6 > fond_choix.MEME_DESSIN > fond_choix.meme_dessin(_s, _n, _m),
+         "sac sombre devant un mur sombre : reconnu comme enlevé ; gardé et un peu décalé : reconnu comme resté")
+_t = np.zeros((200, 300), bool); _t[40:180, 60:240] = True; _t[90:110, 130:150] = False; _t[60:120, 160:230] = False
+_c = fond_choix.combler_trous(_t)
+verifier(_c[100, 140] and not _c[90, 200] and not _c[10, 10], "petit trou de la zone comblé ; grand trou et dehors laissés")
+_p = np.full((200, 300, 3), 90, np.uint8); cv2.circle(_p, (150, 100), 30, (20, 60, 200), -1); cv2.line(_p, (130, 100), (170, 100), (240, 240, 240), 6)
+_r = np.zeros((200, 300), np.uint8); cv2.circle(_r, (150, 100), 32, 1, -1); _r = _r > 0
+_q = _p.copy(); _q[95:] = 90; _z = np.ones((200, 300), bool); _v = np.zeros((200, 300), bool); _v[150:190, 50:250] = True
+verifier(len(fond_choix.temoins(["sign", "car"], [_r, _v], [False, True])) == 1 and not fond_choix.temoins(["sign", "text"], [_r, _r], [False, True])
+         and fond_choix.temoin_abime(_p, _q, [_r], _z) and not fond_choix.temoin_abime(_p, np.roll(_p, 2, 0), [_r], _z),
+         "panneau gardé à moitié effacé : vu ; intact ou un peu décalé : accepté")
+from pixane import fond_uni as _fu
+_o = np.full((120, 300, 3), (50, 42, 36), np.uint8); cv2.rectangle(_o, (4, 4), (295, 115), (220, 190, 110), 3)
+cv2.putText(_o, "Roma", (30, 78), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (230, 200, 120), 5)
+cv2.rectangle(_o, (200, 30), (260, 90), (235, 235, 235), -1); cv2.rectangle(_o, (212, 55), (248, 80), (20, 20, 20), -1)
+_w = np.zeros((120, 300), bool); _w[30:95, 25:180] = True; _y = np.zeros((120, 300), bool); _y[22:98, 192:268] = True
+_l = _fu.lettres_plaque(_o, _w)
+_e, _ok = _fu.aplats(_o, [_l, _y])
+verifier(_ok == [True, True] and np.abs(_e[10:110, 190:280].astype(int) - (50, 42, 36)).max() < 12
+         and np.array_equal(_e[:8], _o[:8]), "symbole à côté d'un mot du même panneau : effacé sans IA, cadre intact")
 c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
 c2 = fond_choix.consigne(["car", "person", "car"], [milieu, gauche, milieu])
 verifier(c1.startswith("Remove the person in the middle of the picture. Some areas are blurry smudges")

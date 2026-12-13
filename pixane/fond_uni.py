@@ -301,7 +301,45 @@ def lettres_plaque(rgb: np.ndarray, mot: np.ndarray, autres: np.ndarray | None =
     return out
 
 
-def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.ndarray) -> np.ndarray | None:
+def _symbole_plaque(rgb: np.ndarray, t: np.ndarray, mot: np.ndarray) -> np.ndarray | None:
+    """Petit symbole pris pour du texte, à côté d'un mot déjà effacé du même panneau (l'usine d'un panneau routier,
+    13/12/2026) : ses formes pleines, d'après la couleur du panneau prise contre le mot ; None sinon. Confié à l'IA, il
+    laissait une trace granuleuse, abîmait les panneaux voisins et coûtait un calcul entier."""
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    ys, xs = np.nonzero(t)
+    ym = np.nonzero(mot)[0]
+    if len(xs) < 30 or not len(ym):
+        return None
+    haut = ym.max() - ym.min() + 1
+    g = max(8, int(haut))
+    H, W = t.shape
+    if ys.max() - ys.min() + 1 > 3 * haut or xs.max() - xs.min() + 1 > 4 * haut:
+        return None                                          # bien plus grand que le mot : pas un symbole à côté
+    x0, y0, x1, y1 = max(0, xs.min() - g), max(0, ys.min() - g), min(W, xs.max() + g + 1), min(H, ys.max() + g + 1)
+    b, v = t[y0:y1, x0:x1], mot[y0:y1, x0:x1].astype(np.uint8)
+    tour = (cv2.dilate(v, k(3)) > 0) & ~(v > 0) & ~b
+    if tour.sum() < 20:
+        return None                                          # le mot n'est pas juste à côté
+    m = rgb[y0:y1, x0:x1].astype(np.float32)
+    coul = np.median(m[tour], axis=0)
+    d = np.abs(m - coul).max(axis=2)
+    if float((d[tour] <= PLAQUE_ECART).mean()) < 0.7:
+        return None
+    _n, lab = cv2.connectedComponents(((d > PLAQUE_ECART) & ~(v > 0)).astype(np.uint8))
+    tailles, dedans = np.bincount(lab.ravel()), np.bincount(lab[b], minlength=int(lab.max()) + 1)
+    siens = np.nonzero((dedans >= 0.95 * tailles) & (tailles >= 6))[0]
+    f = np.isin(lab, siens[siens > 0]).astype(np.uint8)
+    if f.sum() < 30:
+        return None
+    contours, _h = cv2.findContours(f, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(f, contours, -1, 1, -1)                 # le dessin sombre à l'intérieur part avec
+    out = np.zeros((H, W), bool)
+    out[y0:y1, x0:x1] = cv2.dilate(f, k(2)) > 0
+    return out
+
+
+def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.ndarray,
+                    symbole: bool = False) -> np.ndarray | None:
     """Lettres exactes (lettres_plaque) remplies avec la couleur du panneau prise tout contre elles ; None si t n'est
     pas dans ce cas (bord large d'un halo : c'est aplats() qui juge)."""
     if t.sum() < 30:
@@ -326,8 +364,8 @@ def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.nd
             break
     else:
         return None
-    if float((d[z] > 2 * PLAQUE_ECART).mean()) < 0.3 or _pave(
-            z & (d > 0.6 * np.median(d[z & (d > 2 * PLAQUE_ECART)])), z.size):
+    if not symbole and (float((d[z] > 2 * PLAQUE_ECART).mean()) < 0.3 or _pave(
+            z & (d > 0.6 * np.median(d[z & (d > 2 * PLAQUE_ECART)])), z.size)):
         return None
     p = (~tous & (d <= 1.5 * PLAQUE_ECART)).astype(np.float32)
     sig = 5.0
@@ -393,4 +431,17 @@ def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[
         if ok:
             out = neuf
         faits.append(ok)
+    for i in [i for i, ok in enumerate(faits) if not ok]:      # un symbole à côté d'un mot effacé du même panneau
+        for j in [j for j, ok in enumerate(faits) if ok]:
+            s = _symbole_plaque(rgb, textes[i], textes[j])
+            if s is None:
+                continue
+            autres = s.astype(np.uint8)
+            for a, u in enumerate(textes):
+                if a != i:
+                    autres |= u.astype(np.uint8)
+            neuf = _remplir_plaque(rgb, out, s, cv2.dilate(autres, k(1)) > 0, symbole=True)
+            if neuf is not None:
+                out, faits[i] = neuf, True
+                break
     return out, faits
