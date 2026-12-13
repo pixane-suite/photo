@@ -801,12 +801,16 @@ class ActionsPhotoIA:
                 objets_g = any(elements[i][0] != fond_choix.TEXTE for i in g)
                 cg = fond.cadre(zg, mini=mini)
                 x, y, w, h = cg
-                # masque refait par Qwen plus large que le bord fondu du recollage (environ 2 fois le fondu) : sinon
-                # le fondu attrapait la couture entre le refait et l'original (fin trait clair, défaut 7 en 4400 px)
-                k = max(41, 5 * max(12, int(0.012 * max(H, W))) + 1)
-                tour = cv2.dilate(zg.astype(np.uint8), np.ones((k, k), np.uint8))[y:y + h, x:x + w] * 255
-                t_b = tour > 0
-                tour[fond.ilots(None, None, t_b)] = 255    # un îlot de décor : recoller() juge sur le dessin de l'IA
+                # masque refait par Qwen plus large que le bord fondu du recollage : sinon le fondu attrapait la couture
+                # entre le refait et l'original (fin trait clair, défaut 7 en 4400 px). Le fondu va jusqu'à 3 fois sa largeur, plus le décalage de Qwen rattrapé au recollage : avec 2,5 fois,
+                # la couture se voyait (bandes jaunes coupées, rebord décalé, essais du 13/12/2026)
+                k = 8 * max(12, int(0.012 * max(H, W))) + 1
+                tour = cv2.dilate(zg.astype(np.uint8), np.ones((k, k), np.uint8))
+                tour = tour[y:y + h, x:x + w] * 255
+                tour[fond.ilots(None, None, tour > 0)] = 255     # îlot de décor : recoller() juge sur le dessin de l'IA
+                for i, z_autre in enumerate(zones):        # jamais par-dessus la zone refaite d'un autre groupe
+                    if i not in g:
+                        tour[(z_autre & ~zg)[y:y + h, x:x + w]] = 0
                 tw, th = fond.taille_envoi(w, h)
                 agrandir = (tw, th) if tw > 1.5 * w else None     # petit morceau : agrandi par RealESRGAN
                 brut = np.ascontiguousarray(envoi[y:y + h, x:x + w]) if agrandir else fond.morceau(envoi, zg, cg)
