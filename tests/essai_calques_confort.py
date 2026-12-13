@@ -201,6 +201,19 @@ plat = np.clip(np.stack([150 + 40 * xx / W, 170 + 20 * yy / H, 120 + 0 * xx], -1
                0, 255).astype(np.uint8)
 verifier(analyser(plat, (xx - 400) ** 2 + (yy - 280) ** 2 < 60 ** 2).vide(), "analyse : rien sur un fond uni")
 from PIL import Image
+# un meuble sombre collé à l'objet, plus loin que la limite de recherche : ce n'est pas son ombre
+meuble = photo.copy()
+meuble[ombre] = np.clip(meuble[ombre] / 0.55, 0, 255)
+meuble[(yy > 330) & (xx > 400) & ~objet] = (meuble[(yy > 330) & (xx > 400) & ~objet] * 0.5).astype(meuble.dtype)
+verifier(analyser(meuble, (xx - 400) ** 2 + (yy - 280) ** 2 < 82 ** 2).ombre is None,
+         "analyse : sol sombre qui continue plus loin, pas pris pour l'ombre")
+# une tache sombre en haut de l'objet (feuillage, vitrine) : pas son ombre non plus
+tache = photo.copy()
+tache[ombre] = np.clip(tache[ombre] / 0.55, 0, 255)
+haut = ((xx - 440) ** 2 + (yy - 180) ** 2 * 4 < 110 ** 2) & ~objet
+tache[haut] = (tache[haut] * 0.55).astype(tache.dtype)
+verifier(analyser(tache, (xx - 400) ** 2 + (yy - 280) ** 2 < 82 ** 2).ombre is None,
+         "analyse : tache sombre au-dessus de l'objet, pas prise pour l'ombre")
 pp = str(sortie / "ombre.png")
 Image.fromarray(photo).save(pp)
 f.charger(pp)

@@ -57,6 +57,44 @@ def _fond_local(rgb: np.ndarray, poids: np.ndarray, sigma: float) -> np.ndarray:
     return res
 
 
+COUPE_MAXI = 0.12         # part du tour d'une ombre qui touche la limite de recherche, au plus
+PIED = 0.55               # l'ombre touche l'objet dans le bas de celui-ci (à partir de 55 % de sa hauteur)
+
+
+def _vraie_ombre(o: np.ndarray, sombre: np.ndarray, m: np.ndarray, rgb: np.ndarray) -> bool:
+    """Un morceau sombre collé à l'objet m est-il son ombre ? Essais du 13/12/2026 sur 204 objets de vraies photos :
+    presque toutes les « ombres » étaient un meuble, un vélo voisin, un feuillage ou une vitrine, et l'IA les
+    refaisait avec l'objet. Une ombre part du pied de l'objet, a une fin (elle ne continue pas plus loin que la
+    limite de recherche) et, de part et d'autre de son bord, c'est le même sol, plus clair dehors."""
+    ys = np.nonzero(m.any(axis=1))[0]
+    haut, bas = int(ys[0]), int(ys[-1])
+    pied = haut + PIED * (bas - haut)
+    contact = np.nonzero(_grossir(_grossir(_grossir(m))) & o)[0]
+    if not len(contact) or np.median(contact) < pied or (np.nonzero(o)[0] < pied).mean() > 0.15:
+        return False
+    tour = _grossir(o) & ~o & ~m
+    if not tour.any() or (tour & sombre).sum() > COUPE_MAXI * tour.sum():
+        return False
+    # bord : chaque point du tour, comparé à l'ombre juste à l'intérieur (2 px de chaque côté, la pénombre sautée)
+    g1 = _grossir(_grossir(o))
+    dehors = _grossir(_grossir(g1)) & ~g1 & ~_grossir(_grossir(m))
+    coeur = ~_grossir(_grossir(~o))
+    if coeur.sum() < 0.15 * o.sum():                                  # ombre fine (jambes, poteau) : tout le trait
+        coeur = o
+    if dehors.sum() < 8:
+        return False
+    dedans = _fond_local(rgb, coeur.astype(np.float32), 4.0)[dehors]
+    pres = flou(coeur.astype(np.float32), 4.0)[dehors] > 0.02         # l'ombre est bien à côté de ce point
+    if pres.sum() < 8:
+        return False
+    a, b = dedans[pres], rgb[dehors][pres]
+    la, lb = a.sum(axis=1) + 1.0, b.sum(axis=1) + 1.0
+    rapport = la / lb
+    teinte = np.abs(a / la[:, None] - b / lb[:, None]).sum(axis=1)
+    q1, q2, q3 = np.percentile(rapport, (25, 50, 75))
+    return bool(q2 < 0.85 and q3 - q1 < 0.2 and np.percentile(teinte, 75) < 0.09)
+
+
 def analyser(rgb: np.ndarray, masque: np.ndarray) -> Analyse:
     """rgb (H, W, 3) uint8, masque (H, W) bool (zone peinte) -> ce qui gênerait l'effacement."""
     H, W = masque.shape
@@ -122,17 +160,18 @@ def analyser(rgb: np.ndarray, masque: np.ndarray) -> Analyse:
         lum_ref = ref.sum(axis=2) + 1.0
         rapport = lum / lum_ref
         teinte = np.abs(img / lum[..., None] - ref / lum_ref[..., None]).sum(axis=2)
-        candidat = proche & (rapport < 0.82) & (rapport > 0.15) & (teinte < 0.09)
+        sombre = (rapport < 0.82) & (rapport > 0.15) & (teinte < 0.09)
+        candidat = proche & sombre
         if candidat.any():
             lab, tailles = etiquettes(candidat)
             colle = (dilater(zone, 3.0) > 0.5) & candidat
             gardes = np.unique(lab[colle])
-            gardes = gardes[gardes >= 0]
+            gardes = [g for g in gardes if g >= 0 and _vraie_ombre(lab == g, sombre, m, img)]
             ombre = np.isin(lab, gardes) if len(gardes) else np.zeros_like(candidat)
             part = float(ombre.sum()) / float(m.sum())
             # une vraie ombre : pas démesurée, lisse (pas plus de texture que le fond), plutôt d'un côté de l'objet
             lisse = decalee = False
-            if 0.04 < part < 1.2:
+            if 0.025 < part < 1.2:
                 gris = img.mean(axis=2)
                 texture = np.abs(np.diff(gris, axis=0))[:, :-1] + np.abs(np.diff(gris, axis=1))[:-1, :]
                 o2, f2 = ombre[:-1, :-1], tres_loin[:-1, :-1]
@@ -143,7 +182,7 @@ def analyser(rgb: np.ndarray, masque: np.ndarray) -> Analyse:
                 oy, ox = np.nonzero(ombre)
                 my, mx = np.nonzero(m)
                 decalee = math.hypot(oy.mean() - my.mean(), ox.mean() - mx.mean()) > t * 0.25
-            if 0.04 < part < 1.2 and lisse and decalee:
+            if 0.025 < part < 1.2 and lisse and decalee:
                 # bords adoucis puis remis à la taille de la photo
                 o = dilater(ombre.astype(np.float32), 1.5) > 0.5
                 pleine = np.zeros((H, W), bool)
