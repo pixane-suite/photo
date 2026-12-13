@@ -18,6 +18,7 @@ HALO_ECART = 45         # au-delà de cet écart avec le fond (0..255), ce n'est
 PART_MINI = 0.55        # part du tour de la zone qui doit être du fond
 PLAQUE_ECART = 22.0      # lettres_plaque() : écart (0..255) avec la couleur du panneau au-delà duquel c'est une lettre
 PLAQUE_PART = 0.35       # part du cadre du mot qui doit être de la couleur du panneau
+GRAND = 0.02             # _remplir_plaque() : zone plus épaisse que 2 % du grand côté de l'image (de part et d'autre)
 APLAT_ECART = 16.0      # aplats() : écart maximal (0..255) du tour d'une lettre avec sa couleur médiane
 ECART_MAXI = 5.0        # écart typique (0..255) entre le fond mesuré et ses pixels : au-delà, fond pas assez propre
 
@@ -351,6 +352,10 @@ def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.nd
     m = rgb[y0:y1, x0:x1].astype(np.float32)
     k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
     tous = tous[y0:y1, x0:x1]
+    # une grande zone pleine doit être entourée presque partout de la même couleur : un titre posé sur des rayons de
+    # lumière était bouché d'une tache grise au milieu d'une affiche dessinée (13/12/2026)
+    grande = cv2.distanceTransform(z.astype(np.uint8), cv2.DIST_L2, 5).max() > GRAND * max(H, W)
+    autour = 0.95 if grande else 0.8
     for plus in (0, 1, 2):                                   # bord adouci plus large (petite photo, lettres abîmées)
         if plus:
             z = (cv2.dilate(t[y0:y1, x0:x1].astype(np.uint8), k(plus)) > 0)
@@ -360,7 +365,7 @@ def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.nd
             return None
         med = np.median(m[tour], axis=0)
         d = np.abs(m - med).max(axis=2)
-        if float((d[tour] <= 1.5 * PLAQUE_ECART).mean()) >= 0.8:
+        if float((d[tour] <= 1.5 * PLAQUE_ECART).mean()) >= autour:
             break
     else:
         return None
