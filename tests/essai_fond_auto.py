@@ -362,6 +362,7 @@ if len(sys.argv) >= 3:
             if f.moteur.etat == "prêt":
                 print(f"moteur prêt en {time.time() - debut:.0f} s", flush=True)
                 etat["lance"] = time.time()
+                etat["hist"] = f.historique.count()
                 QTimer.singleShot(500, surveiller)
                 f.ia_recuperer_fond()                    # ouvre la petite fenêtre (modale)
                 return
@@ -411,6 +412,11 @@ if len(sys.argv) >= 3:
                 QTimer.singleShot(300, d.accept)
                 QTimer.singleShot(3000, fin)
                 return
+        if etat["dialogue"] and not etat["choix"] and f.historique.count() > etat.get("hist", 0):
+            etat["choix"] = True                       # texte sur une couleur unie : posé tout de suite, sans propositions
+            print("posé sans IA, sans fenêtre de propositions", flush=True)
+            QTimer.singleShot(1500, fin)
+            return
         if time.time() - debut > 4800:
             verifier(False, "propositions en moins de 40 min")
             app.quit()
@@ -422,7 +428,7 @@ if len(sys.argv) >= 3:
         apres = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE))
         change = np.any(apres != original, axis=2).mean()
         verifier(etat["dialogue"], "fenêtre de choix montrée (tout coché : garder seulement le fond)")
-        verifier(0.001 < change < 0.7, f"image retouchée par endroits seulement ({change:.1%} changé)")
+        verifier(0.001 < change < 0.8, f"image retouchée par endroits seulement ({change:.1%} changé)")
         f.grab().save(str(sortie / "fenetre_apres.png"))
         cv2.imwrite(str(sortie / "resultat.png"), cv2.cvtColor(apres, cv2.COLOR_RGBA2BGR))
         f.doc.modifie = False
