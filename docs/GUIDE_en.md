@@ -933,6 +933,8 @@ edge with Move or enlarged with Ctrl+T. What extends beyond **is not visible, bu
 it back, shrink it, show it again.
 - **Move**, **Transform (Ctrl+T)**, the handle frame, **Canvas size**, **Image size**, **rotations** and
   **flips** work on the whole layer. The handle frame also shows what extends beyond.
+- **Merge** (Ctrl+E) on layers of different sizes keeps the size of the largest one: what extends beyond from each
+  layer is combined, nothing is cut off.
 - The **brush**, the **eraser**, the **filters** and the AI only change what is inside the canvas; the part
   outside stays as it is.
 - **Image > Reveal all**: the canvas grows just enough to show everything that extends beyond (Ctrl+Z to undo).

@@ -357,6 +357,37 @@ def fusionner(calques, largeur: int, hauteur: int, seulement_visibles: bool = Tr
     return composition.fusionner(calques, largeur, hauteur, seulement_visibles)
 
 
+def fusionner_entiers(calques, W: int, H: int) -> Calque:
+    """Calques ordinaires réunis en un seul, sans rien couper : dans la feuille W × H, l'image vue ; ce qui dépasse
+    de la feuille (calque plus grand qu'elle, ou poussé au bord) est réuni de la même façon et gardé dans `hors`."""
+    res = Calque("", fusionner(calques, W, H))
+    feuille = QRect(0, 0, W, H)
+    r = QRect(feuille)
+    for c in calques:
+        if c.visible:
+            r = r.united(rect_entier(c))
+    if r == feuille:
+        return res
+    grands = []
+    for c in calques:
+        if not c.visible:
+            continue
+        img, x, y = image_entiere(c)
+        grande = image_vide(r.width(), r.height(), prof.bits(img))
+        p = QPainter(grande)
+        p.setCompositionMode(QPainter.CompositionMode_Source)
+        p.drawImage(x - r.x(), y - r.y(), img)
+        p.end()
+        m = c.masque
+        if m is not None:                 # hors de la feuille, le masque ne cache rien (comme partout)
+            a = np.full((r.height(), r.width()), 255, np.uint8)
+            a[-r.y():H - r.y(), -r.x():W - r.x()] = composition.masque_tableau(m)
+            m = masque_depuis(a)
+        grands.append(replace(c, image=grande, masque=m, hors=None, hors_x=0, hors_y=0))
+    entier = avec_image_entiere(res, fusionner(grands, r.width(), r.height()), r.x(), r.y(), W, H)
+    return replace(entier, image=res.image)     # dans la feuille : exactement ce qu'on voyait
+
+
 def calques_figes(calques, garder_groupes: bool = False, garder_masques: bool = False,
                   garder_modes: bool = True) -> list:
     """Pour les autres logiciels : styles mis dans les pixels ; calques de réglage remplacés par leur résultat
@@ -1908,9 +1939,10 @@ class Document(QObject):
         dessous, dessus = self.calques[self.actif - 1], self.calque_actif
         if dessous.special or dessus.special or dessous.dans != dessus.dans:
             return None
-        img = fusionner([replace(dessous, opacite=1.0, visible=True, dans=None, mode="normal"),
-                         replace(dessus, dans=None)], w, h)
-        fusion = replace(dessous, image=img, texte=None, style=None, masque=None)   # effets et masques : pixels
+        f = fusionner_entiers([replace(dessous, opacite=1.0, visible=True, dans=None, mode="normal"),
+                               replace(dessus, dans=None)], w, h)
+        fusion = replace(dessous, image=f.image, hors=f.hors, hors_x=f.hors_x, hors_y=f.hors_y, texte=None,
+                         style=None, masque=None)                                   # effets et masques : pixels
         calques = list(self.calques)
         calques[self.actif - 1:self.actif + 1] = [fusion]
         return self.etat_avec(calques, self.actif - 1)
@@ -1925,9 +1957,8 @@ class Document(QObject):
         if any(c.verrou or c.special for c in choisis):
             return None
         w, h = self.taille()
-        img = fusionner([replace(c, dans=None) for c in choisis], w, h)
         haut = choisis[-1]
-        fusion = Calque(haut.nom, img, dans=haut.dans)
+        fusion = replace(fusionner_entiers([replace(c, dans=None) for c in choisis], w, h), nom=haut.nom, dans=haut.dans)
         calques = []
         for i, c in enumerate(self.calques):
             if i == idx[-1]:

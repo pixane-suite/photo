@@ -19,6 +19,8 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Fusionner des calques de tailles différentes** : le résultat garde la taille du plus grand ; ce qui dépasse de la
+  feuille n'est plus coupé (fusion avec le calque du dessous ou de plusieurs calques choisis).
 - **Effacer, Remplir, Agrandir : plus de faux mots ni de personnage inventé** : chaque proposition est relue ; des
   lettres écrites par l'IA dans la zone (quand elle coupe un titre : « CHU9987 ») ou dans l'ajout d'Agrandir, et un
   personnage dessiné à la place de ce qu'on efface, sont refaits par LaMa ; rien ne change hors de la zone.

@@ -1061,6 +1061,8 @@ coupé** : on peut le ramener, le réduire, le réafficher.
 - **Déplacer**, **Transformer (Ctrl+T)**, le cadre à poignées, **Taille de la zone de travail**, **Taille de
   l'image**, les **rotations** et **miroirs** travaillent sur le calque entier. Le cadre à poignées montre aussi
   ce qui dépasse.
+- **Fusionner** (Ctrl+E) des calques de tailles différentes garde la taille du plus grand : ce qui dépasse de chacun
+  est réuni, rien n'est coupé.
 - Le **pinceau**, la **gomme**, les **filtres** et l'IA ne changent que ce qui est dans la feuille ; la partie
   dehors reste telle quelle.
 - **Image > Tout faire apparaître** : la feuille s'agrandit juste assez pour montrer tout ce qui dépasse
