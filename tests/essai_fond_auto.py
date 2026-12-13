@@ -344,6 +344,18 @@ rp = fp.finir(fp.corriger(ia), sc, np.zeros(mp.shape, bool)) if fp is not None e
 verifier(fp is not None and np.array_equal(rp[100:320, 332:338], sc[100:320, 332:338]), "fond uni : panneau voisin remis tel quel")
 verifier(rp[110:320, 190:315].min() > 235, "fond uni : bout de la personne mal découpé pas remis")
 
+# faux mot dessiné par l'IA à la place d'un texte enlevé : refait ; un mot ailleurs (pas coché) : jamais touché
+from pixane import inventions
+_fm = np.full((400, 800, 3), (200, 190, 60), np.uint8)
+cv2.putText(_fm, "CRDGSERO", (60, 120), cv2.FONT_HERSHEY_DUPLEX, 2.6, (20, 20, 90), 8)
+cv2.putText(_fm, "MUSIQUE", (60, 330), cv2.FONT_HERSHEY_DUPLEX, 2.6, (20, 20, 90), 8)
+_zt = np.zeros((400, 800), bool); _zt[30:170, 30:700] = True
+_lama0, inventions._lama = inventions._lama, lambda *a: None          # sans moteur : couleur unie seulement
+_rf = inventions.nettoyer_texte(None, _fm, _zt, np.ones((400, 800), bool), __import__("threading").Event())
+inventions._lama = _lama0
+verifier(np.abs(_rf[40:160, 40:690].astype(int) - (200, 190, 60)).max() < 40 and np.array_equal(_rf[200:], _fm[200:]),
+         "faux mot à la place du texte enlevé : refait ; l'autre mot intact")
+
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 3:
     _memoire.disponible_go = _vraie_mesure       # vrai moteur : vraie mémoire libre (sinon la protection est coupée)

@@ -267,6 +267,14 @@ def lettres_plaque(rgb: np.ndarray, mot: np.ndarray, autres: np.ndarray | None =
     code = q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2]
     v, n = np.unique(code, return_counts=True)
     coul = np.median(m[b][code == v[n.argmax()]], axis=0)
+    # lettres très grasses : elles couvrent plus que le panneau, et c'est lui qui était pris pour les lettres (trous des
+    # « D » et des « O » bouchés, mot gardé). Le tour du cadre du mot, lui, est presque tout de la couleur du panneau
+    liser = b & ~(cv2.erode(b.astype(np.uint8), np.ones((3, 3), np.uint8), borderValue=0) > 0)
+    if liser.sum() >= 40:
+        cb = np.median(m[liser], axis=0)
+        if (np.abs(cb - coul).max() > 2 * PLAQUE_ECART
+                and float((np.abs(m[liser] - cb).max(axis=1) <= PLAQUE_ECART).mean()) >= 0.6):
+            coul = cb
     for _ in range(2):                                       # la couleur du panneau, sans les bords de lettres
         pres = np.abs(m - coul).max(axis=2) <= PLAQUE_ECART
         if (pres & b).sum() < PLAQUE_PART * b.sum():

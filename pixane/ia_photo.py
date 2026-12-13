@@ -1089,8 +1089,34 @@ class ActionsPhotoIA:
             except Exception:
                 return False
 
+        def sans_faux_mots(img: QImage, annuler, progres) -> QImage:
+            """Texte enlevé : pas d'autres mots dessinés à sa place (voir inventions.faux_mots)."""
+            if not groupes or not elements:
+                return img
+            zt = np.zeros_like(zone)
+            for (nom, _m, _o), z_el in zip(elements, zones):      # (vide : déjà rempli sans IA)
+                if nom == fond_choix.TEXTE:
+                    zt |= z_el
+            if not zt.any():
+                return img
+            from . import inventions
+            try:
+                r = np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+                dans = lambda a: cv2.resize(a[c[1]:c[1] + c[3], c[0]:c[0] + c[2]].astype(np.uint8),
+                                            (r.shape[1], r.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
+                net_r = inventions.nettoyer_texte(
+                    self.moteur, r, dans(zt), dans(np.logical_or.reduce([g["zone"] for g in groupes])), annuler,
+                    lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots ni de personnage inventé"))))
+            except Exception:                               # la vérification ne doit jamais empêcher de finir
+                return img
+            if net_r is not r and __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                print("faux mots refaits", flush=True)
+            return img if net_r is r else qimage_rgba(np.dstack([net_r, np.full(net_r.shape[:2], 255, np.uint8)]))
+
         def controler(img, annuler, progres):
             img, propre = controler_restes(img, annuler, progres)
+            if not annuler.is_set():
+                img = sans_faux_mots(img, annuler, progres)
             if propre and not annuler.is_set() and temoin_abime(img):
                 if __import__("os").environ.get("PIXANE_TRACE_FOND"):
                     print("objet gardé abîmé : proposition écartée", flush=True)

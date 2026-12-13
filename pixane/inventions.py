@@ -113,6 +113,86 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     return np.ascontiguousarray(out), True
 
 
+FAUX_MOTS_MINI = 0.005   # part de l'image : moins, c'est un détail lu comme une lettre (bord d'un panneau vide)
+
+
+def faux_mots(rgb: np.ndarray, zone_texte: np.ndarray, zone: np.ndarray) -> np.ndarray | None:
+    """Récupérer le fond : mots redessinés par l'IA à la place d'un texte enlevé (concert et enseignes de nuit, essais
+    du 13/12/2026). Cherchés seulement là où il y avait du texte : ailleurs, de l'herbe ou un relief se lisaient comme
+    des lettres. Un mot trouvé est pris en entier, même s'il dépasse un peu de l'ancien texte. Bord mesuré mot par
+    mot, sur son petit côté : avec le plus grand mot (ou un mot vertical), toute l'enseigne était refaite."""
+    from . import fond_auto
+    if not fond_auto.modele_texte_present() or not zone_texte.any():
+        return None
+    rgb = np.ascontiguousarray(rgb[..., :3])
+    H, W = zone.shape
+    mini = max(2, round(0.003 * max(H, W)))
+    out = np.zeros(zone.shape, bool)
+    try:
+        for b in fond_auto.mots(rgb):
+            if (b & zone_texte).sum() < 0.3 * max(1, b.sum()):
+                continue
+            lt = fond_auto.lettres(rgb, [b]) & zone
+            if lt.any():
+                cote = min(int(np.ptp(i)) + 1 for i in np.nonzero(b))
+                r = max(mini, round(BORD_MOT * cote))
+                out |= cv2.dilate(lt.astype(np.uint8), cv2.getStructuringElement(
+                    cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+    except Exception:                         # le repérage ne doit jamais empêcher l'outil de finir
+        return None
+    out &= zone
+    return out if out.mean() >= FAUX_MOTS_MINI else None
+
+
+def _sur_panneau(rgb: np.ndarray, endroit_texte: np.ndarray, zone: np.ndarray) -> np.ndarray:
+    """Faux mots posés sur une couleur unie : remplis de cette couleur (LaMa étalait le panneau autour)."""
+    from . import fond_auto, fond_uni
+    try:
+        rgb_c = np.ascontiguousarray(rgb)
+        masques = []
+        for b in fond_auto.mots(rgb_c):
+            if (b & endroit_texte).sum() < 0.3 * max(1, b.sum()):
+                continue
+            lt = fond_uni.lettres_plaque(rgb_c, b)
+            lt = (fond_auto.lettres(rgb_c, [b]) if lt is None else lt) & zone
+            if lt.any():
+                masques.append(lt)
+        if not masques:
+            return rgb
+        out, faits = fond_uni.aplats(rgb_c, masques)
+        return np.where(zone[..., None], out, rgb_c) if any(faits) else rgb
+    except Exception:                         # LaMa prendra la suite
+        return rgb
+
+
+def nettoyer_texte(moteur, rgb: np.ndarray, zone_texte: np.ndarray, zone: np.ndarray, annuler: threading.Event,
+                   progres=lambda i: None) -> np.ndarray:
+    """Faux mots refaits par LaMa (il n'invente pas de lettres), puis bouchés s'il en reste. Même objet rendu quand il
+    n'y a rien à refaire."""
+    from . import fond_choix
+    a_refaire = faux_mots(rgb, zone_texte, zone)
+    if a_refaire is None:
+        return rgb
+    endroit, out = a_refaire, _sur_panneau(rgb, endroit_texte=zone_texte, zone=zone)
+    if out is not rgb:                        # mots posés sur une couleur unie : déjà remplis, proprement
+        a_refaire = faux_mots(out, zone_texte, zone)
+        if a_refaire is None:
+            return np.ascontiguousarray(out)
+        endroit = a_refaire
+    for _tour in range(TOURS):
+        refait = _lama(moteur, out, a_refaire, annuler, progres)
+        if refait is None:
+            break
+        out = np.where(a_refaire[..., None], refait, out)
+        a_refaire = faux_mots(out, endroit, zone)
+        if a_refaire is None:
+            break
+    reste = lettres_dans(out, endroit)
+    if reste is not None:
+        out = fond_choix.boucher(out, reste)
+    return np.ascontiguousarray(out)
+
+
 CADRE_UNI = 8.0          # écart type (Lab) sous lequel une bande du bord est un aplat
 CADRE_ECART = 35.0       # écart de couleur (Lab) avec l'image juste à l'intérieur au-delà duquel c'est un cadre
 
