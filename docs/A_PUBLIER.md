@@ -19,6 +19,10 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Récupérer le fond sans sélection : liste d'éléments plus juste** : la note de confiance de l'IA est prise en compte ; les
+  objets qui n'existent pas (avion, bateau, chariot élévateur…) ne sont plus cochés, ni le plus souvent proposés ; chaque
+  élément garde son nom le plus sûr. Avertissement avant le calcul si presque toute l'image est cochée, et mention
+  « imparfaite, à vérifier » quand aucune proposition n'est propre.
 - **Fusionner des calques de tailles différentes** : le résultat garde la taille du plus grand ; ce qui dépasse de la
   feuille n'est plus coupé (fusion avec le calque du dessous ou de plusieurs calques choisis).
 - **Effacer, Remplir, Agrandir : plus de faux mots ni de personnage inventé** : chaque proposition est relue ; des

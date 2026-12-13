@@ -1104,16 +1104,23 @@ class ActionsPhotoIA:
             t = io.BytesIO()
             Image.fromarray(cv2_resize(rgb, (sw, sh)), "RGB").save(t, "PNG", compress_level=1)
             nom = self.moteur.envoyer_image(t.getvalue())
-            p, sorties = recettes.objets(nom, fond_choix.OBJETS, (sw, sh), fond_choix.SEUILS)
+            p, sorties = recettes.objets(nom, fond_choix.OBJETS, (sw, sh), fond_choix.SEUILS, notes=True)
             trouves = []
+            notes_sam: dict[int, list[float]] = {}
             for lib, d in self.moteur.executer(p, sorties, annuler, progres):
                 parts = lib.split()
+                if parts[0] == "note":
+                    notes_sam[int(parts[1])] = fond_choix.note_de(d.decode("utf-8", "replace"))
+                    continue
                 if len(parts) < 2 or parts[1] == "1":           # masque vide mis en tête de chaque liste
                     continue
                 mm = np.asarray(Image.open(io.BytesIO(d)).convert("L")) > 127
                 if mm.mean() > 0.0002:
-                    trouves.append((fond_choix.OBJETS[int(parts[0])],
+                    trouves.append((int(parts[0]), int(parts[1]) - 2,
                                     cv2_resize(mm.astype(np.uint8), (W, H), proche=True) > 0))
+            # (note absente : ancien ComfyUI qui ne la donne pas ; l'objet est gardé, comme avant)
+            lire = lambda k, i: notes_sam[k][i] if i < len(notes_sam.get(k, [])) else 1.0
+            trouves = [(fond_choix.OBJETS[k], mm, lire(k, i)) for k, i, mm in trouves]
             sujet = None                                      # sujet principal, même sans nom dans la liste
             if recettes.detourage_disponible() and not annuler.is_set():
                 try:
@@ -1125,7 +1132,8 @@ class ActionsPhotoIA:
                     sujet = None
             possibles: list = []
             ombres: list = []
-            liste = fond_choix.elements(rgb, trouves, mots, sujet, possibles, ombres)
+            notes: list = []
+            liste = fond_choix.elements(rgb, trouves, mots, sujet, possibles, ombres, notes)
             if recettes.description_disponible():              # nom douteux : l'IA de description choisit
                 for i, ((mot, mm), cands) in enumerate(zip(liste, possibles)):
                     if len(cands) < 2 or annuler.is_set():
@@ -1140,7 +1148,7 @@ class ActionsPhotoIA:
                             liste[i] = (fond_choix.choisir_nom(res[0][1].decode("utf-8", "replace"), cands), mm)
                     except Exception:                         # le nom reste celui du premier mot
                         pass
-            return liste, ombres
+            return liste, ombres, notes
 
         attente = Attente(titre, self)
         attente.annuler.connect(annuler.set)
@@ -1168,7 +1176,7 @@ class ActionsPhotoIA:
         t.lancer()
         attente.show()
 
-    def _fond_choisi(self, titre: str, liste: list, ombres: list | None = None):
+    def _fond_choisi(self, titre: str, liste: list, ombres: list | None = None, notes: list | None = None):
         """Fenêtre de choix des éléments trouvés, puis Récupérer le fond sur ce qui est coché."""
         import cv2
         from . import fond_choix
@@ -1180,6 +1188,7 @@ class ActionsPhotoIA:
             return
         mots = [m for m, _ in liste]
         masques = [k for _, k in liste]
+        notes = notes if notes and len(notes) == len(liste) else [1.0] * len(liste)
         numeros: dict = {}
         noms = []
         for m in mots:
@@ -1187,7 +1196,7 @@ class ActionsPhotoIA:
             n = fond_choix.nom_affiche(m)
             noms.append(n if mots.count(m) == 1 else f"{n} {numeros[m]}")
         d = ChoixPersonnes(self.doc.base_ia(), masques, self, noms=noms,
-                           coches=[fond_choix.coche_au_depart(m) for m in mots], titre=titre,
+                           coches=fond_choix.coches_au_depart(mots, notes), titre=titre,
                            info=tr("{n} élément(s) trouvé(s). Ce qui est coché (en rouge) sera enlevé et l'IA "
                                    "reconstruit le fond derrière. Au départ, seuls le texte, les personnes, les "
                                    "véhicules, les animaux et le chantier sont cochés ; les autres objets trouvés "
@@ -1202,6 +1211,15 @@ class ActionsPhotoIA:
         coches = d.coches()
         if not any(coches):
             return
+        if d.resultat() == "effacer" and fond_choix.trop_peu_de_decor([k for k, c in zip(masques, coches) if c]):
+            r = QMessageBox.question(self, titre, tr(
+                "Ce qui est coché couvre presque toute l'image : il reste trop peu de décor pour que l'IA devine le "
+                "fond, et le résultat sera sans doute mauvais. Continuer quand même ? (« Non » : coche moins "
+                "d'éléments, par exemple seulement le texte.)"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if r != QMessageBox.StandardButton.Yes:
+                self._fond_choisi(titre, liste, ombres, notes)     # la fenêtre de choix revient
+                return
         # objet tenu ou porté par ce qu'on enlève (guitare, sac à dos ; pas un meuble) : enlevé avec, sinon il flottait
         # seul (défaut 6)
         enleves = np.zeros(masques[0].shape, bool)
@@ -1231,12 +1249,13 @@ class ActionsPhotoIA:
                 enleves |= mm
         gardes = np.zeros(masques[0].shape, np.uint8)
         hors_comble = np.zeros(masques[0].shape, bool)
-        for mm, m, c in zip(masques, mots, coches):          # un morceau d'un objet coché (le phare d'une voiture
+        genants = fond_choix.coches_au_depart(mots, notes)
+        for mm, m, c, gene in zip(masques, mots, coches, genants):   # un morceau d'un objet coché (le phare d'une voiture
             if not c and (mm & enleves).sum() <= 0.5 * mm.sum():   # pris pour une lampe, défaut 7) : pas protégé
                 # protégés : seulement ce qui gêne d'habitude mais qu'on garde (personne, véhicule…). Les autres
                 # objets, Qwen les garde de lui-même ; protégés, ils découpaient la zone refaite au ras des personnes
                 # (contours, restes, un fauteuil à moitié caché recollé en forme sombre : défaut 6)
-                if fond_choix.coche_au_depart(m):
+                if gene:
                     gardes |= mm.astype(np.uint8)
                 # petits objets presque entièrement hors de ce qu'on enlève : seulement pas de comblement sur eux
                 # (le coin d'une affiche posée à côté d'un musicien était redessiné en canapé, défaut 6) ; protégés

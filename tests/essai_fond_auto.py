@@ -175,6 +175,25 @@ verifier([m for m, _ in els] == ["subject"] and [m for m, _ in els2] == ["car"]
 verifier(not fond_choix.coche_au_depart("table") and fond_choix.coche_au_depart("car")
          and len(fond_choix.OBJETS) == len(set(fond_choix.OBJETS)) >= 60,
          f"dictionnaire de {len(fond_choix.OBJETS)} mots ; meubles non cochés au départ")
+# notes de confiance de SAM (13/12/2026) : le nom le mieux noté l'emporte, les objets douteux ne sont plus proposés
+nt = []
+els = fond_choix.elements(img, [("tram", voiture, 0.81), ("car", voiture.copy(), 0.96)], [], None, None, None, nt)
+verifier([m for m, _ in els] == ["car"] and nt == [0.96], "même forme : le nom le mieux noté (car 0,96, pas tram 0,81)")
+verifier(not fond_choix.elements(img, [("airplane", voiture, 0.62)], []), "avion noté 0,62 : pas proposé")
+verifier(not fond_choix.elements(img, [(m, voiture.copy(), 0.8 - 0.01 * i) for i, m in enumerate(
+    ["van", "mailbox", "scooter", "bench", "boat", "drone", "kite", "toy", "chair"])], []),
+    "forme nommée de neuf façons, jamais sûre : pas proposée")
+verifier(fond_choix.coche_au_depart("car", 0.93) and not fond_choix.coche_au_depart("tram", 0.75)
+         and fond_choix.coche_au_depart("person", 0.55) and not fond_choix.coche_au_depart("person", 0.4),
+         "coché au départ seulement si SAM en est sûr")
+verifier(fond_choix.coches_au_depart(["cow", "cow", "person", "tram"], [0.93, 0.76, 0.4, 0.75])
+         == [True, True, False, False], "une vache sûre : tout le troupeau proposé est coché")
+verifier(not fond_choix.elements(img, [("person", (np.indices((H, W))[1] < W * 0.4), 0.98)], []),
+         "« personne » parfaitement rectangulaire (une photo entière) : écartée")
+verifier(fond_choix.note_de("[[{'x': 1.0, 'score': 0.93}, {'x': 2, 'score': 6e-1}]]") == [0.93, 0.6],
+         "notes lues dans la sortie de SAM")
+verifier(fond_choix.trop_peu_de_decor([np.ones((H, W), bool)]) and not fond_choix.trop_peu_de_decor([voiture]),
+         "presque tout coché : trop peu de décor")
 ombre = np.zeros((H, W), bool); ombre[560:600, 430:770] = True
 colline = np.zeros((H, W), bool); colline[550:600, 779:W] = True        # ombre d'une colline : un coin de la voiture
 poss, omb = [], []

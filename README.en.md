@@ -898,8 +898,10 @@ a concept car, a sailing boat) and more than 110 kinds of **objects** (vehicles,
 poles, street lights, cables, cranes, umbrellas, suitcases, flags, logos, furniture…). A window shows them on the
 image and in a list; what is **ticked** (in red) will be removed. At first, only the **text**, **people**,
 **vehicles**, **animals** and **building-site** items are ticked; the other objects found (poles, street lights,
-furniture, suitcases…) are offered **unticked**: the search sometimes sees things that are not there, and a street
-light is often part of the scenery:
+furniture, suitcases…) are offered **unticked**: a street light is often part of the scenery. The AI gives each object
+a confidence score: doubtful ones are not offered, and those it is not quite sure about are offered unticked. If what is
+ticked covers almost the whole image, Pixane Photo warns before computing: too little scenery is left to guess the
+background. A proposal where something remains is marked "imperfect, please check":
 - **Keep only the background** ticks everything, main person included: for an album cover, a poster or a studio
   photo where you only want the backdrop;
 - **I'll choose** unticks everything: then click in the image (or in the list) on what should be removed, for

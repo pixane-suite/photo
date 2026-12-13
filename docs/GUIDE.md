@@ -840,8 +840,11 @@ pas de nom : une voiture de salon, un voilier) et plus de 110 sortes d'**objets*
 animaux, poubelles, panneaux, poteaux, lampadaires, câbles, grues, parapluies, valises, drapeaux, logos, meubles…).
 Une fenêtre les montre sur l'image et dans une liste ; ce qui est **coché** (en rouge) sera enlevé. Au départ, seuls
 le **texte**, les **personnes**, les **véhicules**, les **animaux** et le **chantier** sont cochés ; les autres objets
-trouvés (poteaux, lampadaires, meubles, valises…) sont proposés **sans être cochés** : la recherche en voit parfois
-qui n'existent pas, et un lampadaire fait souvent partie du décor :
+trouvés (poteaux, lampadaires, meubles, valises…) sont proposés **sans être cochés** : un lampadaire fait souvent
+partie du décor. L'IA donne une note de confiance à chaque objet : les douteux ne sont pas proposés, et ceux dont elle
+n'est pas tout à fait sûre sont proposés sans être cochés. Si ce qui est coché couvre presque toute l'image, Pixane
+Photo prévient avant le calcul : il reste trop peu de décor pour deviner le fond. Une proposition où il reste quelque
+chose est marquée « imparfaite, à vérifier » :
 - **Garder seulement le fond** coche tout, personne principale comprise : pour une pochette, une affiche ou une
   photo de studio dont on ne veut que le décor ;
 - **Je choisis** décoche tout : cliquez ensuite dans l'image (ou dans la liste) sur ce qu'il faut enlever, par

@@ -2615,5 +2615,7 @@
  "Grain de couleur": "Color grain",
  "Moins dans les clairs et les sombres": "Less in highlights and shadows",
  "Vérification : pas de faux mots ni de personnage inventé": "Check: no fake words or invented character",
- "Vérification : pas de faux mots": "Check: no fake words"
+ "Vérification : pas de faux mots": "Check: no fake words",
+ "{nom} (imparfaite, à vérifier)": "{nom} (imperfect, please check)",
+ "Ce qui est coché couvre presque toute l'image : il reste trop peu de décor pour que l'IA devine le fond, et le résultat sera sans doute mauvais. Continuer quand même ? (« Non » : coche moins d'éléments, par exemple seulement le texte.)": "What is ticked covers almost the whole image: too little scenery is left for the AI to guess the background, and the result will probably be poor. Continue anyway? (\"No\": tick fewer items, for example only the text.)"
 }

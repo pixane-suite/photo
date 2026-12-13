@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import cv2
 import os
+import re
 
 import numpy as np
 
@@ -155,16 +156,88 @@ PORTES = {"guitar", "phone", "bottle", "glass", "cup", "book", "toy", "ball", "c
           "handbag", "umbrella", "selfie stick", "tripod", "microphone", "shopping bag", "skateboard", "surfboard"}
 
 
-def coche_au_depart(mot: str) -> bool:
+# Note de confiance de SAM (13/12/2026, 20 photos enregistrées) : une vraie voiture 0,93, un vrai vélo 0,70 à 0,97, un
+# faux avion 0,60, une fausse chaise 0,65. Sous NOTE_VUE, l'objet n'est pas proposé ; sous NOTE_COCHE, il est proposé
+# sans être coché. Personnes à part : une foule sombre descend à 0,35, et une personne oubliée reste dans le décor.
+NOTE_VUE = {"gene": 0.7, "objet": 0.75, "texte": 0.75, "decor": 0.8}
+NOTE_COCHE = 0.82
+NOTE_PERSONNE = 0.5
+TROP_DE_NOMS = 8     # la même forme trouvée par tant de mots, sans qu'aucun soit sûr (NOTE_SURE) : SAM ne sait pas ce
+NOTE_SURE = 0.9      # que c'est (le mot « Pop » d'un titre : camionnette, boîte aux lettres, banc… 25 noms)
+
+
+def coche_au_depart(mot: str, note: float = 1.0) -> bool:
     """Coché quand la fenêtre s'ouvre : le texte, le sujet principal et ce qui gêne vraiment (personnes, véhicules,
-    animaux, chantier), plus un filigrane ; le reste est proposé non coché."""
-    return mot in (TEXTE, SUJET, "watermark") or GENRE.get(mot) == "gene"
+    animaux, chantier), plus un filigrane, si SAM en est sûr (note) ; le reste est proposé non coché."""
+    if mot in (TEXTE, SUJET):
+        return True
+    if mot == "person":
+        return note >= NOTE_PERSONNE
+    return (mot == "watermark" or GENRE.get(mot) == "gene") and note >= NOTE_COCHE
+
+
+def coches_au_depart(mots: list[str], notes: list[float]) -> list[bool]:
+    """coche_au_depart pour toute la liste, par famille : quand une vache est sûre, les autres vaches proposées sont
+    cochées aussi (quatre vaches sur huit restaient dans le pré, la moitié d'une foule sur la photo, 13/12/2026)."""
+    seuls = [coche_au_depart(m, n) for m, n in zip(mots, notes)]
+    familles = {m for m, c in zip(mots, seuls) if c}
+    return [c or m in familles for m, c in zip(mots, seuls)]
+
+
+def note_de(texte: str) -> list[float]:
+    """Notes lues dans la sortie « bboxes » de SAM3_Detect (une par objet, dans l'ordre des masques)."""
+    return [float(x) for x in re.findall(r"""['"]score['"]: *([0-9.eE+-]+)""", texte)]
+
+
+def trier(trouves: list, mini: float = 0.7) -> list[tuple[str, np.ndarray, float, list[str]]]:
+    """[(mot, masque, note)] -> une entrée par forme : (mot le mieux noté, masque, note, autres noms presque aussi bien
+    notés). Avant, le premier mot de la liste l'emportait : une affiche (0,96) s'appelait « tram » (0,81). Écartées :
+    les notes trop basses et les formes que SAM nomme de toutes les façons."""
+    formes: list[list] = []
+    for mot, m, note in sorted(trouves, key=lambda t: -t[2]):
+        a = m.sum()
+        # « person » et « attache » (ombres) ne se mélangent pas aux objets : jugés à part par elements()
+        if mot == "person" or GENRE.get(mot) == "attache":
+            formes.append([mot, m, note, [(mot, note)]])
+            continue
+        f = next((f for f in formes if f[0] != "person" and GENRE.get(f[0]) != "attache"
+                  and (m & f[1]).sum() > mini * max(a, f[1].sum())), None)
+        if f is None:
+            formes.append([mot, m, note, [(mot, note)]])
+        elif mot not in [n for n, _ in f[3]]:
+            f[3].append((mot, note))
+    out = []
+    for mot, m, note, noms in formes:
+        genre = GENRE.get(mot, "gene")
+        if mot != "person" and genre != "attache":
+            if note < NOTE_VUE.get(genre, 0.7) or len(noms) >= TROP_DE_NOMS and note < NOTE_SURE:
+                continue
+        out.append((mot, m, note, [n for n, v in noms if v >= note - 0.06]))
+    return out
+
+
+def rectangle(m: np.ndarray) -> bool:
+    """Grande forme qui remplit presque tout son cadre : une photo ou une affiche, pas une personne (une pochette
+    entière prise pour une personne, 13/12/2026)."""
+    ys, xs = np.nonzero(m)
+    return m.mean() > 0.1 and m.sum() > 0.9 * (np.ptp(ys) + 1) * (np.ptp(xs) + 1)
+
+
+DECOR_MINI = 0.25    # part de l'image qui doit rester pour deviner le fond
+
+
+def trop_peu_de_decor(masques: list[np.ndarray]) -> bool:
+    """Ce qui est coché couvre presque toute l'image : plus assez de décor pour que l'IA devine le fond (11 personnes
+    d'une fête enlevées : image noire après 11 minutes, 13/12/2026)."""
+    return bool(masques) and 1.0 - float(np.logical_or.reduce(masques).mean()) < DECOR_MINI
 
 
 def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[np.ndarray],
              sujet_principal: np.ndarray | None = None, possibles: list | None = None,
-             ombres: list | None = None) -> list[tuple[str, np.ndarray]]:
-    """[(mot, masque bool)] montrés dans la fenêtre : les textes (un par mot repéré, lettres exactes), le sujet
+             ombres: list | None = None, notes: list | None = None) -> list[tuple[str, np.ndarray]]:
+    """trouves : (mot, masque) ou (mot, masque, note de SAM) ; avec les notes, trier() garde le nom le mieux noté et
+    écarte les objets douteux. notes (liste remplie, une entrée par élément) : la note (1.0 sans note).
+    [(mot, masque bool)] montrés dans la fenêtre : les textes (un par mot repéré, lettres exactes), le sujet
     principal (détourage) s'il n'est pas déjà proposé, puis les personnes et objets de SAM.
     Écartés : un masque de plus de la moitié de l'image (SAM « sign » sur toute une pochette), un meuble de plus de
     35 %, un « panneau » surtout fait de texte (un titre), un objet surtout dans une personne (une chanteuse prise pour
@@ -177,6 +250,13 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     avant l'envoi : Qwen recopie une ombre qu'il voit, même quand on lui demande de l'enlever (défaut 7)."""
     from . import fond_auto
     H, W = rgb.shape[:2]
+    if trouves and len(trouves[0]) > 2:
+        tries = trier([(mot, m, n) for mot, m, n in trouves if mot != "person" or not rectangle(m)])
+    else:
+        tries = [(mot, m, 1.0, [mot]) for mot, m in trouves]
+    note_m = {(mot, id(m)): n for mot, m, n, _a in tries}        # (le masque garde son identité jusqu'au tri plus bas)
+    autres = {(mot, id(m)): a for mot, m, _n, a in tries}
+    trouves = [(mot, m) for mot, m, _n, _a in tries]
     # SAM prend parfois un titre pour une personne (lettres fantaisie, défaut 5 du 08/12/2026) : les lettres, jamais
     # découpées dans une personne, n'étaient alors pas bouchées et Qwen gardait le titre. Ce qui tombe surtout dans
     # une zone de texte repérée par PP-OCRv4 n'est pas une personne.
@@ -221,13 +301,15 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     objets: list[tuple[str, np.ndarray]] = []
     noms: list[list[str]] = []
     ajouts: list = []
+    notes_o: list[float] = []
     attaches = [m for mot, m in trouves if GENRE.get(mot) == "attache"]
-    for mot, m in sorted(trouves, key=lambda t: (t[0] != "person", rang.get(t[0], 999), -t[1].sum())):
+    for mot, m in sorted(trouves, key=lambda t: (t[0] != "person", -round(note_m[(t[0], id(t[1]))], 2),
+                                                        rang.get(t[0], 999), -t[1].sum())):
         a = m.sum()
         genre = GENRE.get(mot, "gene")
         if genre == "attache":
             continue
-        if a < (0.0002 if mot == "person" else MINI) * H * W or a > (MAXI_DECOR if genre == "decor" else 0.5) * H * W:
+        if a < (0.0002 if mot == "person" else MINI) * H * W or a > (MAXI_DECOR if genre in ("decor", "texte") else 0.5) * H * W:
             continue
         if genre != "gene" and (m & texte).sum() > 0.5 * a:
             continue
@@ -235,13 +317,14 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
             continue
         meme = [i for i, g in enumerate(gardes) if (m & g).sum() > 0.7 * max(a, g.sum())]
         if meme:
-            if mot not in noms[meme[0]]:
+            if mot not in noms[meme[0]] and note_m.get((mot, id(m)), 1.0) >= notes_o[meme[0]] - 0.06:
                 noms[meme[0]].append(mot)
             continue
         gardes.append(m)
         objets.append((mot, m))
-        noms.append([mot])
+        noms.append(list(autres.get((mot, id(m)), [mot])))
         ajouts.append(None)
+        notes_o.append(note_m.get((mot, id(m)), 1.0))
     # ombres et reflets : ajoutés à l'objet (pas au texte) qu'ils touchent, s'ils ne sont pas démesurés
     for o in attaches:
         if o.sum() > 0.3 * H * W:
@@ -289,7 +372,7 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
                                                 round(float((m & lettres_seules).sum() / max(1, m.sum())), 2),
                                                 morceaux(m)) for mot, m in objets], flush=True)
         for i in reversed(faux):
-            del objets[i], noms[i], ajouts[i], gardes[i]
+            del objets[i], noms[i], ajouts[i], gardes[i], notes_o[i]
     # le texte n'est écarté que si ses « lettres » remplissent l'objet (la silhouette elle-même) ; un texte écrit sur
     # un objet ou par-dessus reste du texte
     concrets = [i for i, (mot, m) in enumerate(objets) if mot != "person" and GENRE.get(mot, "gene") == "gene"]
@@ -311,6 +394,10 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         sp = sujet_principal
         a = sp.sum()
         deja = any((sp & g).sum() > 0.6 * a for g in gardes + textes)
+        # l'objet est le sujet principal lui-même : le détourage confirme SAM (un vrai vélo noté 0,75)
+        for i, (_mot, m) in enumerate(objets):
+            if (sp & m).sum() > 0.6 * max(a, m.sum()):
+                notes_o[i] = 1.0
         # le sujet détouré est surtout une personne déjà proposée : ce qu'il a en plus (ailes, flèches qui la
         # traversent, instrument) lui est ajouté, sinon ces morceaux restaient flotter (essais du 09/12/2026)
         for i, (mot, m) in enumerate(objets):
@@ -326,6 +413,8 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
         possibles[:] = poss + noms
     if ombres is not None:
         ombres[:] = [None] * len(poss) + ajouts
+    if notes is not None:
+        notes[:] = [1.0] * len(poss) + notes_o
     return out + objets
 
 

@@ -4808,6 +4808,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     res.append((libelle, apres(img) if apres else img, img))
                 if not res and refuses:           # aucune proposition sans personnage : la moins mauvaise
                     libelle, img = refuses[0]
+                    libelle = tr("{nom} (imparfaite, à vérifier)", nom=libelle)
                     res.append((libelle, apres(img) if apres else img, img))
                 if duree and res and not annuler.is_set():
                     durees.noter(duree, (time.monotonic() - debut) / len(res))

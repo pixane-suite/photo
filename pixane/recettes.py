@@ -267,9 +267,12 @@ def personnes(image: str):
     return p, {"14": tr("Personne")}
 
 
-def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float | list[float] = 0.5):
+def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float | list[float] = 0.5,
+           notes: bool = False):
     """Un masque par objet trouvé, pour chaque mot (SAM 3.1) ; sorties libellées « <n° du mot> <n° de l'objet> ».
-    Un masque vide est mis en tête de chaque liste (le moteur plante sinon quand rien n'est trouvé) : à ignorer."""
+    Un masque vide est mis en tête de chaque liste (le moteur plante sinon quand rien n'est trouvé) : à ignorer.
+    notes : en plus, une sortie texte « note <n° du mot> » avec la confiance de SAM pour chaque objet
+    (fond_choix.note_de)."""
     p = {"10": _n("LoadImage", image=image),
          "11": _n("CheckpointLoaderSimple", ckpt_name=_sam["fichier"] or SAM),
          "12": _n("SolidMask", value=0.0, width=taille[0], height=taille[1])}
@@ -284,6 +287,9 @@ def objets(image: str, mots: list[str], taille: tuple[int, int], seuil: float | 
         p[str(b + 2)] = _n("MaskToImage", mask=[str(b + 4), 0])
         p[str(b + 3)] = _n("PreviewImage", images=[str(b + 2), 0])
         sorties[str(b + 3)] = str(k)
+        if notes:
+            p[str(b + 5)] = _n("PreviewAny", source=[str(b + 1), 1])
+            sorties[str(b + 5)] = f"note {k}"
     return p, sorties
 
 
