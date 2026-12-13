@@ -16,6 +16,8 @@ import numpy as np
 HALO_MAXI = 14          # px : largeur du halo cherchée autour de la zone
 HALO_ECART = 45         # au-delà de cet écart avec le fond (0..255), ce n'est plus un halo mais un objet voisin
 PART_MINI = 0.55        # part du tour de la zone qui doit être du fond
+PLAQUE_ECART = 22.0      # lettres_plaque() : écart (0..255) avec la couleur du panneau au-delà duquel c'est une lettre
+PLAQUE_PART = 0.35       # part du cadre du mot qui doit être de la couleur du panneau
 APLAT_ECART = 16.0      # aplats() : écart maximal (0..255) du tour d'une lettre avec sa couleur médiane
 ECART_MAXI = 5.0        # écart typique (0..255) entre le fond mesuré et ses pixels : au-delà, fond pas assez propre
 
@@ -236,6 +238,109 @@ def tout_autour(rgb: np.ndarray, fond: Fond, ecart: float = 18.0, part: float = 
     return float((d <= ecart + 3 * float(fond.sigma.max())).mean()) >= part
 
 
+def _pave(formes: np.ndarray, cadre: int) -> bool:
+    """Une forme pleine et large (une enseigne entière, un écriteau) : pas une lettre (néons, 13/12/2026)."""
+    n, _lab, st, _c = cv2.connectedComponentsWithStats(formes.astype(np.uint8))
+    for i in range(1, n):
+        w, h, a = st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT], st[i, cv2.CC_STAT_AREA]
+        if a > 0.12 * cadre and a > 0.75 * w * h and w > 1.2 * h:
+            return True
+    return False
+
+
+def lettres_plaque(rgb: np.ndarray, mot: np.ndarray, autres: np.ndarray | None = None) -> np.ndarray | None:
+    """Lettres d'un mot écrit sur un panneau de couleur unie (bool, taille de l'image), ou None si le mot n'est pas dans
+    ce cas. Le bord ajouté d'habitude pour les halos débordait sur le cadre d'un petit panneau : plus rien n'était uni,
+    et l'IA redessinait les panneaux de travers (panneaux routiers, 13/12/2026). Ici, dans le cadre du mot seulement :
+    la couleur la plus fréquente est celle du panneau, le reste ce sont les lettres. Ce qui touche le bord du cadre
+    (filet du panneau) n'en est pas. autres : cadres des autres mots (lignes serrées qui se chevauchent)."""
+    ys, xs = np.nonzero(mot)
+    if len(xs) < 60:
+        return None
+    H, W = mot.shape
+    g = max(8, (ys.max() - ys.min() + 1) // 2)              # assez autour pour voir ce qui dépasse du cadre du mot
+    x0, y0, x1, y1 = max(0, xs.min() - g), max(0, ys.min() - g), min(W, xs.max() + g + 1), min(H, ys.max() + g + 1)
+    b = mot[y0:y1, x0:x1]
+    m = rgb[y0:y1, x0:x1].astype(np.float32)
+    q = (m[b] // 16).astype(np.int32)
+    code = q[:, 0] * 256 + q[:, 1] * 16 + q[:, 2]
+    v, n = np.unique(code, return_counts=True)
+    coul = np.median(m[b][code == v[n.argmax()]], axis=0)
+    for _ in range(2):                                       # la couleur du panneau, sans les bords de lettres
+        pres = np.abs(m - coul).max(axis=2) <= PLAQUE_ECART
+        if (pres & b).sum() < PLAQUE_PART * b.sum():
+            return None
+        coul = np.median(m[pres & b], axis=0)
+    d = np.abs(m - coul).max(axis=2)
+    lt = b & (d > PLAQUE_ECART)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    bord = b & ~(cv2.erode(b.astype(np.uint8), k(1), borderValue=0) > 0)
+    if autres is not None:
+        bord &= ~autres[y0:y1, x0:x1]
+    # une forme qui dépasse surtout hors du cadre du mot (filet du panneau, ligne voisine, pictogramme) : pas ses lettres
+    _nb, lab = cv2.connectedComponents((d > PLAQUE_ECART).astype(np.uint8))
+    tailles, dedans = np.bincount(lab.ravel()), np.bincount(lab[b], minlength=int(lab.max()) + 1)
+    ailleurs = np.nonzero(dedans < 0.75 * np.maximum(tailles, 1))[0]
+    voisin = np.isin(lab, ailleurs[ailleurs > 0])
+    lt &= ~voisin
+    bord &= ~voisin
+    if lt.sum() < 30 or lt.sum() > 0.6 * b.sum() or float(np.median(d[lt])) < 50:
+        return None                                          # pas de lettres, ou trop peu contrastées
+    if _pave(lt & (d > 0.6 * np.median(d[lt])), int(b.sum())):
+        return None
+    # le reste du bord du cadre du mot est de la couleur du panneau : aucune lettre ni décor ne le traverse
+    if bord.sum() < 10 or float((d[bord] <= 1.5 * PLAQUE_ECART).mean()) < 0.93:
+        return None
+    # pas de halo ni de lueur : la couleur tout près des lettres est déjà celle du panneau
+    u = lt.astype(np.uint8)
+    pres_l = (cv2.dilate(u, k(4)) > 0) & ~(cv2.dilate(u, k(2)) > 0) & b & ~voisin
+    if pres_l.sum() < 20 or float(np.median(d[pres_l])) > 0.6 * PLAQUE_ECART:
+        return None
+    out = np.zeros((H, W), bool)
+    out[y0:y1, x0:x1] = (cv2.dilate(u, k(2)) > 0)            # bord adouci des lettres
+    return out
+
+
+def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.ndarray) -> np.ndarray | None:
+    """Lettres exactes (lettres_plaque) remplies avec la couleur du panneau prise tout contre elles ; None si t n'est
+    pas dans ce cas (bord large d'un halo : c'est aplats() qui juge)."""
+    if t.sum() < 30:
+        return None
+    ys, xs = np.nonzero(t)
+    H, W = t.shape
+    x0, y0, x1, y1 = max(0, xs.min() - 12), max(0, ys.min() - 12), min(W, xs.max() + 13), min(H, ys.max() + 13)
+    z = t[y0:y1, x0:x1]
+    m = rgb[y0:y1, x0:x1].astype(np.float32)
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    tous = tous[y0:y1, x0:x1]
+    for plus in (0, 1, 2):                                   # bord adouci plus large (petite photo, lettres abîmées)
+        if plus:
+            z = (cv2.dilate(t[y0:y1, x0:x1].astype(np.uint8), k(plus)) > 0)
+            tous = tous | z
+        tour = (cv2.dilate(z.astype(np.uint8), k(2)) > 0) & ~tous
+        if tour.sum() < 30:
+            return None
+        med = np.median(m[tour], axis=0)
+        d = np.abs(m - med).max(axis=2)
+        if float((d[tour] <= 1.5 * PLAQUE_ECART).mean()) >= 0.8:
+            break
+    else:
+        return None
+    if float((d[z] > 2 * PLAQUE_ECART).mean()) < 0.3 or _pave(
+            z & (d > 0.6 * np.median(d[z & (d > 2 * PLAQUE_ECART)])), z.size):
+        return None
+    p = (~tous & (d <= 1.5 * PLAQUE_ECART)).astype(np.float32)
+    sig = 5.0
+    poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
+    doux = (cv2.GaussianBlur(m * p[..., None], (0, 0), sig) + med * 1e-2) / (poids + 1e-2)
+    sigma = np.minimum(1.4826 * np.median(np.abs(m[tour] - med), axis=0), 6.0)
+    grain = np.random.default_rng(1).standard_normal(m.shape).astype(np.float32) * sigma * 0.7
+    neuf = out.copy()
+    c = neuf[y0:y1, x0:x1]
+    c[z] = np.clip(doux + grain + 0.5, 0, 255).astype(np.uint8)[z]
+    return neuf
+
+
 def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[bool]]:
     """Textes posés sur une couleur unie, jugée lettre par lettre (ou groupe de lettres) tout contre elles : remplis
     sans IA. Un petit panneau de couleur sur une pochette blanche n'est pas vu par analyser(), qui regarde plus loin
@@ -250,6 +355,11 @@ def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[
     e = max(4, round(0.006 * max(H, W)))                       # largeur du tour regardé
     tous = cv2.dilate(tous, k(1))
     for t in textes:
+        seul = _remplir_plaque(rgb, out, t, tous > 0)
+        if seul is not None:
+            out = seul
+            faits.append(True)
+            continue
         n, lab, st, _c = cv2.connectedComponentsWithStats(cv2.dilate(t.astype(np.uint8), k(1)))
         neuf, ok = out.copy(), n > 1
         for i in range(1, n):

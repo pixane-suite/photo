@@ -823,6 +823,8 @@ background. A proposal where something remains is marked "imperfect, please chec
   piece of the person was redrawn (a hand), it is erased from its surroundings. A small ticked object, long and thin
   (a bow, an arrow, a stick), that the AI left as it was is erased the same way. When what remains is large (a whole
   person), erasing it would leave a blurry patch: that proposal is then shown only if there is no clean one;
+- **Text on a plain-coloured sign or label**: the letters are erased with the sign's own colour, without AI; its shape
+  and border do not change;
 - **Glow around letters** (neon): it is added automatically to what is removed, here and in Erase; the glow of
   neighbouring letters you did not pick stays;
 - **Text on a plain colour** (a banner, a small panel, a white background): Pixane Photo extends the colour under the

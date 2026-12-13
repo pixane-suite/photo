@@ -175,6 +175,26 @@ verifier([m for m, _ in els] == ["subject"] and [m for m, _ in els2] == ["car"]
 verifier(not fond_choix.coche_au_depart("table") and fond_choix.coche_au_depart("car")
          and len(fond_choix.OBJETS) == len(set(fond_choix.OBJETS)) >= 60,
          f"dictionnaire de {len(fond_choix.OBJETS)} mots ; meubles non cochés au départ")
+# petit panneau routier : filet blanc tout près des lettres ; lettres remplies avec le bleu du panneau, filet intact
+from pixane import fond_uni
+route = img.copy(); cv2.rectangle(route, (200, 200), (520, 262), (10, 60, 140), -1)
+cv2.rectangle(route, (204, 204), (516, 258), (235, 235, 235), 2); nu = route.copy()
+cv2.putText(route, "SARSINA", (240, 246), cv2.FONT_HERSHEY_DUPLEX, 1.3, (230, 230, 230), 3, cv2.LINE_AA)
+cadre_mot = np.zeros((H, W), bool); cadre_mot[206:257, 226:470] = True
+pl = fond_uni.lettres_plaque(route, cadre_mot)
+enc = np.any(route != nu, axis=2)
+verifier(pl is not None and pl[enc].mean() > 0.97 and not pl[200:206, 200:520].any(), "panneau : lettres exactes, sans le filet")
+rp, fp = fond_uni.aplats(route, [pl])
+verifier(fp == [True] and np.abs(rp.astype(int) - nu).max(axis=2)[enc].mean() < 14
+         and (rp[200:206, 200:520] == route[200:206, 200:520]).all(), "panneau : lettres effacées sans IA, forme intacte")
+ens = np.full((H, W, 3), 12, np.uint8); cv2.rectangle(ens, (300, 230), (420, 290), (120, 180, 210), -1)
+boite = np.zeros((H, W), bool); boite[210:310, 270:450] = True
+verifier(fond_uni.lettres_plaque(ens, boite) is None, "enseigne allumée sur un mur noir : pas une lettre")
+haut = np.zeros((H, W), bool); haut[100:140, 200:700] = True            # un titre, et un mot sur fond uni juste dessous
+bas = np.zeros((H, W), bool); bas[150:190, 400:700] = True
+bas_large = np.zeros((H, W), bool); bas_large[110:230, 360:740] = True   # sa zone élargie recouvre la moitié du titre
+r_ = fond_choix.a_boucher(haut | bas, bas_large, [haut])
+verifier(r_[haut].all() and not r_[155:190, 400:700].any(), "titre à côté d'un texte déjà rempli : bouché en entier")
 # notes de confiance de SAM (13/12/2026) : le nom le mieux noté l'emporte, les objets douteux ne sont plus proposés
 nt = []
 els = fond_choix.elements(img, [("tram", voiture, 0.81), ("car", voiture.copy(), 0.96)], [], None, None, None, nt)

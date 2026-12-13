@@ -19,6 +19,11 @@ la 0.32.0 publiée sera proposée comme mise à jour à qui a un essai.
 
 ## Corrections
 
+- **Récupérer le fond : panneaux et étiquettes gardés intacts** : un texte écrit sur un panneau de couleur unie est effacé
+  avec la couleur du panneau, sans IA ; le panneau garde sa forme exacte (l'IA le redessinait de travers).
+- **Récupérer le fond : morceau de titre oublié** quand un autre texte, juste à côté, était sur un fond uni.
+- **Récupérer le fond : moins de calculs inutiles** : une personne déjà enlevée n'est plus cherchée « encore là » sur un
+  doute ; moins d'attente, et la deuxième proposition n'est plus perdue.
 - **Récupérer le fond sans sélection : liste d'éléments plus juste** : la note de confiance de l'IA est prise en compte ; les
   objets qui n'existent pas (avion, bateau, chariot élévateur…) ne sont plus cochés, ni le plus souvent proposés ; chaque
   élément garde son nom le plus sûr. Avertissement avant le calcul si presque toute l'image est cochée, et mention

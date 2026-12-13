@@ -162,6 +162,8 @@ PORTES = {"guitar", "phone", "bottle", "glass", "cup", "book", "toy", "ball", "c
 NOTE_VUE = {"gene": 0.7, "objet": 0.75, "texte": 0.75, "decor": 0.8}
 NOTE_COCHE = 0.82
 NOTE_PERSONNE = 0.5
+NOTE_RESTE = 0.5     # contrôle du résultat : sous cette note, la forme vue à la place de la personne enlevée est une
+                     # fausse alerte (0,36 à 0,49 sur du sable ou un ciel vides ; une vraie personne : 0,93 et plus)
 TROP_DE_NOMS = 8     # la même forme trouvée par tant de mots, sans qu'aucun soit sûr (NOTE_SURE) : SAM ne sait pas ce
 NOTE_SURE = 0.9      # que c'est (le mot « Pop » d'un titre : camionnette, boîte aux lettres, banc… 25 noms)
 
@@ -248,7 +250,7 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     description (voir choisir_nom), sinon Qwen reçoit « enlève le camion » et garde le bateau.
     ombres (liste remplie, une entrée par élément) : l'ombre ou le reflet ajouté à l'élément (ou None), à boucher
     avant l'envoi : Qwen recopie une ombre qu'il voit, même quand on lui demande de l'enlever (défaut 7)."""
-    from . import fond_auto
+    from . import fond_auto, fond_uni
     H, W = rgb.shape[:2]
     if trouves and len(trouves[0]) > 2:
         tries = trier([(mot, m, n) for mot, m, n in trouves if mot != "person" or not rectangle(m)])
@@ -273,7 +275,21 @@ def elements(rgb: np.ndarray, trouves: list[tuple[str, np.ndarray]], mots: list[
     textes: list[np.ndarray] = []
     noyaux: list[np.ndarray] = []           # les mêmes avant élargissement
     texte = np.zeros((H, W), bool)
-    for b in mots:
+    for n_mot, b in enumerate(mots):
+        # mot sur un panneau de couleur unie : ses lettres exactes, sans le bord des halos, qui prenait le cadre
+        plaque = fond_uni.lettres_plaque(
+            rgb, b, np.logical_or.reduce([x for i, x in enumerate(mots) if i != n_mot]) if len(mots) > 1 else None) if not (b & sujet).any() else None
+        if plaque is not None:
+            if plaque.mean() > 0.00006:
+                double = next((i for i, t in enumerate(textes) if (t & plaque).sum() > 0.5 * min(t.sum(), plaque.sum())),
+                              None)
+                if double is None:
+                    textes.append(plaque)
+                    noyaux.append(plaque)
+                else:
+                    textes[double], noyaux[double] = textes[double] | plaque, noyaux[double] | plaque
+                texte |= plaque
+            continue
         lt = fond_auto.lettres(rgb, [b], sujet)
         if (b & sujet).any():               # mot posé sur une personne (« VOL. 01 » sur un passant, défaut 3) : les
             lt |= fond_auto.lettres(rgb, [b]) & b     # lettres prises aussi sur elle, dans le cadre du mot seulement
@@ -822,6 +838,18 @@ def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False) -
         phrases.append("Show the empty background where the removed "
                        "things were: the surroundings continue naturally.")
     return " ".join(phrases + ["Keep everything else exactly the same."])
+
+
+def a_boucher(bouche: np.ndarray, fini: np.ndarray, restants: list[np.ndarray]) -> np.ndarray:
+    """Ce qu'il reste à boucher quand une partie du texte est déjà remplie sans IA (fini : zones élargies de ces
+    textes). Un texte voisin pas encore rempli (restants) que cette zone élargie recouvre est bouché quand même :
+    « 2026 », sur fond uni, protégeait le bas de « Internacional » et l'IA voyait encore « cional » (13/12/2026)."""
+    reste = bouche & ~fini
+    if restants:
+        r = np.logical_or.reduce(restants)
+        n = max(3, round(0.008 * max(r.shape))) | 1           # le bord ajouté autour des lettres
+        reste |= bouche & (cv2.dilate(r.astype(np.uint8), np.ones((n, n), np.uint8)) > 0)
+    return reste
 
 
 def boucher(rgb: np.ndarray, zone: np.ndarray) -> np.ndarray:

@@ -856,6 +856,8 @@ chose est marquée « imparfaite, à vérifier » :
   (un arc, une flèche, un bâton), que l'IA aurait laissé tel quel est effacé de la même façon. Quand ce qui reste est
   grand (une personne entière), l'effacement laisserait une tache floue : la proposition n'est alors montrée que s'il
   n'y en a pas de propre ;
+- **Texte sur un panneau ou une étiquette de couleur unie** : les lettres sont effacées avec la couleur du panneau, sans
+  IA ; sa forme et son cadre ne changent pas ;
 - **Lueur autour des lettres** (néon) : elle est ajoutée toute seule à ce qui part, ici comme dans Effacer ; la lueur des
   lettres voisines pas choisies reste ;
 - **Texte sur une couleur unie** (un bandeau, un petit panneau, un fond blanc) : Pixane Photo prolonge la couleur sous

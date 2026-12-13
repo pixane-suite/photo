@@ -769,7 +769,8 @@ class ActionsPhotoIA:
                 aplat["image"] = rempli
                 envoi = rempli
                 if bouche is not None and bouche.shape == zone.shape:
-                    reste = bouche & zone & ~fini
+                    reste = fond_choix.a_boucher(bouche & zone, fini, [
+                        el[1] & zone for i, el in enumerate(elements) if el[0] == fond_choix.TEXTE and zones[i].any()])
                     envoi = fond_choix.boucher(rempli, reste) if reste.any() else rempli
             groupes = []
             mini = max(256, min(768, int(0.4 * max(H, W))))
@@ -946,12 +947,18 @@ class ActionsPhotoIA:
                 from . import fond_choix
                 mots_c = sorted({mot for mot, _m in personnes_c})
                 p, sorties = recettes.objets(nom_r, mots_c, (sw, sh),
-                                             [fond_choix.SEUILS[fond_choix.OBJETS.index(x)] for x in mots_c])
+                                             [fond_choix.SEUILS[fond_choix.OBJETS.index(x)] for x in mots_c], notes=True)
                 vues = {x: [] for x in mots_c}
-                for lib, dd in self.moteur.executer(p, sorties, annuler):
+                rendu = self.moteur.executer(p, sorties, annuler)
+                notes_c = {int(lib.split()[1]): fond_choix.note_de(dd.decode("utf-8", "replace"))
+                           for lib, dd in rendu if lib.startswith("note ")}
+                for lib, dd in rendu:
                     parts = lib.split()
-                    if len(parts) < 2 or parts[1] == "1":
+                    if len(parts) < 2 or parts[0] == "note" or parts[1] == "1":
                         continue
+                    k, rang = int(parts[0]), int(parts[1]) - 2
+                    if rang < len(notes_c.get(k, [])) and notes_c[k][rang] < fond_choix.NOTE_RESTE:
+                        continue                            # vu sans y croire : une fausse alerte coûtait un 2e calcul
                     mm = np.asarray(Image.open(io.BytesIO(dd)).convert("L")) > 127
                     vues[mots_c[int(parts[0])]].append(cv2_resize(mm.astype(np.uint8), (c[2], c[3]), proche=True) > 0)
             except Exception:                               # SAM indisponible : pas de contrôle
@@ -971,7 +978,9 @@ class ActionsPhotoIA:
                     restes.append(np.logical_or.reduce(entiers + bouts + ([mc] if entiers else [])))
             n = len(restes)
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
-                print("éléments restés :", n, "sur", len(personnes_c), flush=True)
+                print("éléments restés :", n, "sur", len(personnes_c), notes_c, flush=True)
+                d_t = __import__("os").environ["PIXANE_TRACE_FOND"]         # le résultat brut de l'IA, pour l'essai
+                img.save(__import__("os").path.join(d_t, f"brut_{len(__import__('glob').glob(d_t + '/brut_*'))}.png"))
             return n, restes
 
         def objets_restes(img: QImage) -> list:
