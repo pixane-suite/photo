@@ -19,5 +19,6 @@ Prochain installateur : **numéro supérieur à 0.32.1**, sinon la mise à jour 
 
 ## Corrections
 
+- Icônes des filtres « Ajouter du grain » et « Adoucir les bords du calque » (barre d'accès rapide).
 - Windows montre « Pixane Photo » et non « Pixane » (gestionnaire des tâches, « Ouvrir avec »…). Un ancien raccourci
   épinglé à la barre des tâches garde son nom : le détacher, puis épingler à nouveau.

@@ -256,6 +256,14 @@ COMMANDES: dict[str, str] = {
     "a_filtre_surface": '<path d="M3 8c3-2 6 2 9 0s6 2 9 0M3 13c3-2 6 2 9 0s6 2 9 0"/><path stroke="A" d="M3 18h18"/>',
     "a_filtre_bruit": (CADRE + point(7, 8, 0.9) + point(12, 9.5, 0.9) + point(16.5, 7.5, 0.9) + point(9, 13, 0.9)
                        + point(15, 14, 0.9) + point(7, 16.5, 0.9) + point(12, 16.5, 0.9) + point(17, 17, 0.9)),
+    # photo (montagne) et grains dans le ciel
+    "a_filtre_grain": (CADRE + '<path d="M3.5 16.5 9 11l4 4 2.5-2.5 5 4.5"/>' + point(7, 7.5, 0.9) + point(11, 8, 0.9)
+                       + point(14.5, 7, 0.9) + point(17.5, 9.5, 0.9) + point(13.5, 10.8, 0.9)),
+    # calque au bord net d'un côté, fondu de l'autre
+    "a_filtre_bords": ('<path d="M12 5H5.5A1.5 1.5 0 0 0 4 6.5v11A1.5 1.5 0 0 0 5.5 19H12"/>'
+                       '<path stroke="A" d="M15 5v14" stroke-dasharray="3 2"/>'
+                       '<path stroke="A" d="M18 5v14" stroke-dasharray="1.6 2.6"/>'
+                       '<path stroke="A" d="M21 5v14" stroke-dasharray=".4 3.2"/>'),
     "a_filtre_nettete": '<path d="M12 3 21 20H3z"/><path stroke="A" d="M12 9v6"/>',
     "a_filtre_vignette": CADRE + '<ellipse stroke="A" cx="12" cy="12" rx="6" ry="4.5"/>',
     "a_filtre_correction": ('<path d="M4 5c5 2 11 2 16 0 1.5 5 1.5 9 0 14-5-2-11-2-16 0-1.5-5-1.5-9 0-14z"/>'
