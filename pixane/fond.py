@@ -172,6 +172,10 @@ def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: f
     return cv2.dilate(garde, np.ones((5, 5), np.uint8)).astype(np.float32)
 
 
+GRAIN_POINTE = 1.6         # pointe d'un bloc de grain, face à la pointe médiane : au-delà, il contient un objet
+
+
+
 def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, sig: float = 1.0,
           bloc: int = 16) -> np.ndarray:
     """Le grain fin de la photo (au-dessus d'un flou de `sig`) pris par blocs autour de la zone, dans des parties
@@ -197,6 +201,12 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
     garde = energie <= 1.7 * base
     if garde.sum() < 8:
         garde = energie <= np.sort(energie)[min(len(energie), 8) - 1]
+    # ni oiseau ni caillou : un point isolé change à peine la force d'un bloc, mais recopié partout il sème le ciel et le
+    # sable de points (parasol, cheval, 14/12/2026). Il se voit à sa pointe, comparée à celle des autres blocs
+    pointe = np.array([np.abs(g_org[sy:sy + bloc, sx:sx + bloc]).max() for sy, sx in sources])
+    sans_point = garde & (pointe <= GRAIN_POINTE * np.median(pointe[garde]))
+    if sans_point.sum() >= 8:
+        garde = sans_point
     sources = [s for s, k in zip(sources, garde) if k]
     force = float(energie[garde].mean())
     # rien de lisse tout autour (un buisson, du goudron) : le grain du reste de la photo fait foi (le ciel, un mur)

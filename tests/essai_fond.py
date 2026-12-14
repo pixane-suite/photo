@@ -154,6 +154,17 @@ z8[125:275, 125:275] = True
 v8 = fond.part_restee(fond.objet_reste(o8, decor8, z8), z8)
 verifier(v8 < fond.OBJET_RESTE, f"sélection large, objet enlevé : pas relancé ({v8:.0%})")
 
+# quelques oiseaux dans un ciel uni : jamais recopiés avec le grain dans la partie refaite (parasol, 14/12/2026)
+ciel9 = np.clip(150 + rng7.normal(0, 2.5, (400, 400, 3)), 0, 255).astype(np.float32)
+for y9, x9 in ((60, 70), (70, 200), (90, 320), (200, 60), (210, 340), (320, 80), (330, 210), (340, 330)):
+    ciel9[y9:y9 + 2, x9:x9 + 3] -= 45
+z9 = np.zeros((400, 400), bool)
+z9[130:270, 130:270] = True
+lisse9 = np.full_like(ciel9, 149)              # aussi sombre que les morceaux avec un oiseau : choisis en premier
+creux9 = float(149 - fond.grain(ciel9, lisse9, z9)[140:260, 140:260].min())
+force9 = float(fond.grain(ciel9, lisse9, z9)[140:260, 140:260].std())
+verifier(creux9 < 20 and force9 > 1.2, f"grain remis sans recopier les oiseaux (creux {creux9:.0f}, force {force9:.1f})")
+
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:
     from PySide6.QtCore import QTimer
