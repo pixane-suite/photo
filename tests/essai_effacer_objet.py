@@ -85,6 +85,11 @@ appels.clear()
 img, bon = controler(qimage_rgb(morceau(sol)), threading.Event(), lambda i: None)
 verifier(not appels and bon, "tout est enlevé : aucun calcul de plus")
 
+# l'IA rend toute l'image décalée : l'objet resté doit être vu quand même (cheval annoncé enlevé, 14/12/2026)
+appels.clear()
+img, bon = controler(qimage_rgb(morceau(np.roll(un_seul, (12, 14), (0, 1)))), threading.Event(), lambda i: None)
+verifier(appels == ["nom", "image"] and bon, f"image rendue décalée : l'objet oublié est vu ({appels})")
+
 lances.clear()
 memoire.peu_de_memoire = lambda: True
 f._poser_selection(zone, "essai")

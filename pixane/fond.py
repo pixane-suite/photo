@@ -474,25 +474,26 @@ OBJET_RESTE = 0.25         # part de la sélection encore dessinée pareil : l'o
 
 def objet_reste(org: np.ndarray, res: np.ndarray, objet: np.ndarray) -> np.ndarray:
     """Ce que l'IA a laissé dans la sélection : endroits où le dessin (les contours, au meilleur décalage près) est
-    encore celui de la photo. La cavalière enlevée mais pas son cheval : 55 % ; objets bien enlevés : 0 à 11 %
-    (14/12/2026). -> (h, w) bool."""
+    encore celui de la photo. La cavalière enlevée mais pas son cheval : 45 à 68 % ; objets bien enlevés : 0 à 5 %
+    (14/12/2026). res : déjà recalé (caler), sinon un résultat rendu décalé passe pour un
+    objet enlevé (cheval resté, vu à 0 %). Détails fins ignorés : l'IA redessine ce qu'elle laisse. -> (h, w) bool."""
     h, w = objet.shape
     e = min(1.0, 640 / max(h, w))
     t = (max(1, round(w * e)), max(1, round(h * e)))
     gris = lambda i: cv2.GaussianBlur(cv2.cvtColor(cv2.resize(np.ascontiguousarray(i), t, interpolation=cv2.INTER_AREA),
-                                                   cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 1)
+                                                   cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 3)
     pente = lambda i: (cv2.Sobel(i, cv2.CV_32F, 1, 0), cv2.Sobel(i, cv2.CV_32F, 0, 1))
-    flou = lambda i: cv2.GaussianBlur(i, (0, 0), 5)
+    flou = lambda i: cv2.GaussianBlur(i, (0, 0), 10)
     a, b = gris(org), gris(res)
     ax, ay = pente(a)
     ea = flou(ax * ax + ay * ay)
     mieux = np.full(a.shape, -1.0, np.float32)
-    for dy in range(-3, 4):
-        for dx in range(-3, 4):
+    for dy in range(-6, 7, 2):
+        for dx in range(-6, 7, 2):
             bx, by = pente(np.roll(b, (dy, dx), (0, 1)))
             mieux = np.maximum(mieux, flou(ax * bx + ay * by) / np.sqrt(np.maximum(ea * flou(bx * bx + by * by), 1e-3)))
     m = cv2.resize(objet.astype(np.uint8), t, interpolation=cv2.INTER_NEAREST) > 0
-    r = (m & (ea > 60) & (mieux > 0.75)).astype(np.uint8)
+    r = (m & (ea > 60 / 9) & (mieux > 0.75)).astype(np.uint8)
     return (cv2.resize(r, (w, h), interpolation=cv2.INTER_NEAREST) > 0) & objet
 
 

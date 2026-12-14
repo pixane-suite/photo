@@ -1127,11 +1127,12 @@ class ActionsPhotoIA:
             def brut(i):
                 r = np.ascontiguousarray(tableau(i.convertToFormat(FORMAT_IMAGE))[:, :, :3])
                 return r if r.shape[:2] == (c[3], c[2]) else cv2.resize(r, (c[2], c[3]), interpolation=cv2.INTER_AREA)
+            cale = lambda r: fond.caler(dans(rgb), r, dans(zone))[0]       # rendu décalé de quelques pixels
             trace_o = lambda p: __import__("os").environ.get("PIXANE_TRACE_FOND") and print(
                 f"objet choisi encore là : {p:.0%}", flush=True)
             try:
                 r = brut(img)
-                reste = fond.objet_reste(dans(rgb), r, choisi)
+                reste = fond.objet_reste(dans(rgb), cale(r), choisi)
                 part = fond.part_restee(reste, choisi)
                 trace_o(part)
                 if part <= fond.OBJET_RESTE or annuler.is_set():
@@ -1147,15 +1148,27 @@ class ActionsPhotoIA:
                 nom_r = fond.nettoyer_nom(res[0][1].decode("utf-8", "replace")) if res else ""
                 if __import__("os").environ.get("PIXANE_TRACE_FOND"):
                     print("reste nommé :", nom_r, "; d'abord :", objet.get("nom"), flush=True)
-                p, sorties = recettes.recuperer_fond(self.moteur.envoyer_image(en_png(fond.morceau(deja, zone, c))),
-                                                     nom_r, (c[2], c[3]), nb=1, net=net)
-                res = self.moteur.executer(p, sorties, annuler, etape)
-                autre = QImage.fromData(res[0][1]).convertToFormat(FORMAT_IMAGE) if res else None
-                if autre is None or autre.isNull():
-                    return img, False
-                part2 = fond.part_restee(fond.objet_reste(dans(rgb), brut(autre), choisi), choisi)
-                trace_o(part2)
-                return (autre, part2 <= fond.OBJET_RESTE) if part2 < part else (img, False)
+                # d'abord depuis la photo, les deux objets nommés ensemble : repartir d'une image déjà refaite grossit
+                # son grain (sable semé de points noirs) ; sinon depuis l'image où le premier est déjà enlevé
+                premier = objet.get("nom") or ""
+                essais_o = [(rgb, f"{premier} and {nom_r}")] if premier and nom_r and nom_r != premier else []
+                for depart, quoi in essais_o + [(deja, nom_r)]:
+                    if annuler.is_set():
+                        break
+                    p, sorties = recettes.recuperer_fond(
+                        self.moteur.envoyer_image(en_png(fond.morceau(depart, zone, c))), quoi, (c[2], c[3]), nb=1,
+                        net=net)
+                    res = self.moteur.executer(p, sorties, annuler, etape)
+                    autre = QImage.fromData(res[0][1]).convertToFormat(FORMAT_IMAGE) if res else None
+                    if autre is None or autre.isNull():
+                        continue
+                    part2 = fond.part_restee(fond.objet_reste(dans(rgb), cale(brut(autre)), choisi), choisi)
+                    trace_o(part2)
+                    if part2 < part:
+                        img, part = autre, part2
+                    if part <= fond.OBJET_RESTE:
+                        return img, True
+                return img, False
             except Exception:                               # le contrôle ne doit jamais empêcher de finir
                 return img, True
 
