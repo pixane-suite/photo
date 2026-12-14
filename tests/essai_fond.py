@@ -87,6 +87,19 @@ o2[95:205, 95:205] = 80
 r2 = np.full((300, 300, 3), 135, np.uint8)                     # Qwen : tout un peu plus clair, ombre partie
 op = fond.ombres_proches(o2.astype(np.float32), r2.astype(np.float32), obj)
 verifier(op[96, 150] > 0 and op[20, 20] == 0, "ombre douce collée à l'objet prise, pas le reste")
+# un objet sombre voisin, changé en ciel par l'IA mais coupé net à la limite de ce qu'elle redessine : pas une ombre
+o3 = np.full((300, 300, 3), 180, np.uint8)
+o3[40:130, 130:170] = 70                                        # le bas d'un panneau, qui touche l'objet
+r3 = np.full((300, 300, 3), 180, np.uint8)
+obj3 = np.zeros((300, 300), bool)
+obj3[130:260, 60:240] = True
+refait = np.zeros((300, 300), bool)
+refait[105:285, 35:265] = True
+r3[:105] = o3[:105]                                             # hors de la limite : la photo
+sans, avec = (fond.ombres_proches(o3.astype(np.float32), r3.astype(np.float32), obj3, refait=x) for x in (None, refait))
+verifier(sans[115, 150] > 0 and avec[115, 150] == 0, "objet coupé à la limite du dessin de l'IA : laissé, pas pris pour une ombre")
+op = fond.ombres_proches(o2.astype(np.float32), r2.astype(np.float32), obj, refait=np.pad(np.ones((200, 200), bool), 50))
+verifier(op[96, 150] > 0, "ombre douce loin de cette limite : toujours prise")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:

@@ -114,11 +114,18 @@ def ombres(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 1
     return cv2.dilate(garde, np.ones((9, 9), np.uint8)).astype(np.float32)
 
 
-def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 8.0) -> np.ndarray:
+LIMITE_REFAIT = 0.008      # bande mesurée juste dans la limite de ce que l'IA a redessiné (part du morceau)
+OBJET_COUPE = 28.0         # éclairci de plus de 28 niveaux jusqu'à cette limite : pas une ombre, un objet coupé
+
+
+def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 8.0,
+                   refait: np.ndarray | None = None) -> np.ndarray:
     """Ombre douce juste autour de l'objet, que Qwen a enlevée avec lui : là où il a éclairci la photo plus que tout
     autour (son changement de lumière général est retiré), près de l'objet (un cinquième de sa taille), relié à lui,
     sans toucher le bord du morceau (sinon : une coupure droite dans la mer, défaut 8). Sans elle, l'ombre d'une
-    personne allongée revenait en cerne sombre autour du sol refait (défaut 6). -> float32 0/1."""
+    personne allongée revenait en cerne sombre autour du sol refait (défaut 6).
+    refait : pixels que l'IA a pu redessiner. Une « ombre » encore franche à cette limite est un objet coupé en deux
+    (le bas d'un panneau rond remplacé par du ciel, affiche de rue, 14/12/2026) : laissé tel quel. -> float32 0/1."""
     if not objet.any():
         return np.zeros(objet.shape, np.float32)
     L = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
@@ -140,6 +147,14 @@ def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: f
     nb, et2 = cv2.connectedComponents(garde.astype(np.uint8), connectivity=8)
     touche = np.setdiff1d(np.unique(et2[bord & garde]), [0])
     garde &= ~np.isin(et2, touche)
+    if refait is not None and refait.any() and not refait.all():
+        limite = cv2.distanceTransform(cv2.copyMakeBorder(refait.astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_REPLICATE),
+                                       cv2.DIST_L2, 5)[1:-1, 1:-1] <= LIMITE_REFAIT * max(h for h in objet.shape)
+        for i in np.setdiff1d(np.unique(et2[limite & garde]), [0]):
+            au_bord = (et2 == i) & limite & refait
+            if au_bord.sum() >= 20 and float(np.percentile(d[au_bord], 75)) > OBJET_COUPE and float(
+                    np.median(d[et2 == i])) > 0.75 * OBJET_COUPE:
+                garde &= et2 != i
     garde = cv2.morphologyEx(garde.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
     return cv2.dilate(garde, np.ones((5, 5), np.uint8)).astype(np.float32)
 
@@ -432,11 +447,12 @@ def ilots(org: np.ndarray | None, res: np.ndarray | None, zone: np.ndarray, gard
 
 def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int = 12,
              avec_ombres: bool = True, ombres_de: np.ndarray | None = None, proches: bool = False,
-             garder: np.ndarray | None = None) -> np.ndarray:
+             garder: np.ndarray | None = None, refait: np.ndarray | None = None) -> np.ndarray:
     """rgb : photo (h, w, 3) uint8 ; res : résultat de Qwen pour le morceau c (à la taille du morceau) ; zone : bool
     (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu.
     ombres_de : seulement l'ombre de cette partie de la zone (les personnes et objets, pas le texte : un texte n'a
-    pas d'ombre au sol, et le disque rouge derrière un titre, éclairci par Qwen, était pris pour son ombre)."""
+    pas d'ombre au sol, et le disque rouge derrière un titre, éclairci par Qwen, était pris pour son ombre).
+    refait : (taille du morceau) pixels que l'IA a pu redessiner."""
     x, y, w, h = c
     # bord fondu à la taille de la photo : 12 px sur 2 560 px laissaient une coupure nette là où Qwen avait
     # décalé les vagues (défaut 8)
@@ -453,7 +469,7 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     if ombres_de is not None:
         avec_ombres = bool(ombres_de[y:y + h, x:x + w].any())
     if proches:                                # par groupe : seulement l'ombre douce collée à l'objet
-        mm = np.maximum(mm, ombres_proches(org, res, objet))
+        mm = np.maximum(mm, ombres_proches(org, res, objet, refait=refait))
     elif avec_ombres:
         mm = np.maximum(mm, ombres(org, res, objet if ombres_de is None else ombres_de[y:y + h, x:x + w] & objet))
     # couleurs et lumière : l'écart mesuré tout autour de la zone (lissé de quelques px, pour ne pas reporter la

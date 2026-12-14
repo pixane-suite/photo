@@ -820,7 +820,7 @@ class ActionsPhotoIA:
                 agrandir = (tw, th) if tw > 1.5 * w else None     # petit morceau : agrandi par RealESRGAN
                 brut = np.ascontiguousarray(envoi[y:y + h, x:x + w]) if agrandir else fond.morceau(envoi, zg, cg)
                 groupes.append({"zone": zg, "c": cg, "objets": objets_g, "net": fond.net_utile(cg), "png": en_png(brut), "agrandir": agrandir,
-                                "masque": en_png(np.dstack([tour] * 3)),
+                                "masque": en_png(np.dstack([tour] * 3)), "refait": tour > 127,
                                 "consigne": fond_choix.consigne([elements[i][0] for i in g], [elements[i][1] for i in g],
                                                                 any(elements[i][2] for i in g) and not lisible,
                                                                 lisible)})
@@ -889,7 +889,7 @@ class ActionsPhotoIA:
                     x, y, w, h = g["c"]
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"],
-                                        garder=garder)
+                                        garder=garder, refait=g["refait"])
                 # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond,
                 # l'ombre pâle enlevée, la photo d'origine remise tout autour
                 objets_el = [m_el & zone for nom_el, m_el, _o in elements if nom_el != fond_choix.TEXTE]
