@@ -469,12 +469,12 @@ def ilots(org: np.ndarray | None, res: np.ndarray | None, zone: np.ndarray, gard
 
 
 
-OBJET_RESTE = 0.15         # part de la sélection encore dessinée pareil : l'objet (ou l'un des objets) est resté
+OBJET_RESTE = 0.25         # part de la sélection encore dessinée pareil : l'objet (ou l'un des objets) est resté
 
 
 def objet_reste(org: np.ndarray, res: np.ndarray, objet: np.ndarray) -> np.ndarray:
     """Ce que l'IA a laissé dans la sélection : endroits où le dessin (les contours, au meilleur décalage près) est
-    encore celui de la photo. La cavalière enlevée mais pas son cheval : 55 % ; objets bien enlevés : 0 à 3 %
+    encore celui de la photo. La cavalière enlevée mais pas son cheval : 55 % ; objets bien enlevés : 0 à 11 %
     (14/12/2026). -> (h, w) bool."""
     h, w = objet.shape
     e = min(1.0, 640 / max(h, w))
