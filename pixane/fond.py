@@ -227,6 +227,9 @@ def _taches_claires(img: np.ndarray, ou: np.ndarray, contraste: float = 10.0):
     return np.isin(etiq, bons), len(bons) / max(int(ou.sum()), 1) * 1e4, float(np.median(a[bons - 1])) if len(bons) else 0.0
 
 
+GRAIN_MAXI = 10.0          # changement moyen (niveaux) au-delà duquel le grain repris large n'est plus du grain
+
+
 def grain_adapte(org: np.ndarray, res: np.ndarray, zone: np.ndarray) -> np.ndarray:
     """Grain de la photo reposé dans la zone. Quand Qwen a dessiné de plus grosses taches claires que celles de la
     photo autour (la neige fine refaite en gros tirets, défaut 2), le grain est reposé à plus grande échelle dans les
@@ -254,8 +257,14 @@ def grain_adapte(org: np.ndarray, res: np.ndarray, zone: np.ndarray) -> np.ndarr
     w = np.clip(1 - (pente - 2) / 6, 0, 1)[..., None]
     if not taches:                                      # vers de Qwen : grain repris plus large, jusque sur leurs
         w = np.clip(1 - (pente - 5) / 8, 0, 1)[..., None]   # bords (leur pente compte peu)
-        return w * grain(org, res, zone, sig=5.0, bloc=32) + (1 - w) * g1
-    return w * grain(org, res, zone, sig=3.0) + (1 - w) * g1
+        large = grain(org, res, zone, sig=5.0, bloc=32)
+    else:
+        large = grain(org, res, zone, sig=3.0)
+    # trop fort pour du grain : les joints et les lettres d'une façade, posés en rayures sur des panneaux que l'IA
+    # avait refaits lisses (enseignes, 14/12/2026). Grains des autres photos : 0,1 à 6 niveaux ; là : 15 à 21
+    if float(np.abs(large - res)[zone].mean()) > GRAIN_MAXI:
+        return g1
+    return w * large + (1 - w) * g1
 
 
 def _pousser_tirer(v: np.ndarray, p: np.ndarray) -> np.ndarray:

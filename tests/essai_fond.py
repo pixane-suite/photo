@@ -100,6 +100,19 @@ sans, avec = (fond.ombres_proches(o3.astype(np.float32), r3.astype(np.float32), 
 verifier(sans[115, 150] > 0 and avec[115, 150] == 0, "objet coupé à la limite du dessin de l'IA : laissé, pas pris pour une ombre")
 op = fond.ombres_proches(o2.astype(np.float32), r2.astype(np.float32), obj, refait=np.pad(np.ones((200, 200), bool), 50))
 verifier(op[96, 150] > 0, "ombre douce loin de cette limite : toujours prise")
+# grain repris large : ce qui change trop l'image n'est pas du grain (traits d'une façade posés sur des panneaux
+# lisses) ; un vrai grain large est toujours posé
+rng4 = np.random.default_rng(3)
+o4 = (170 + rng4.normal(0, 6, (400, 400, 1))).repeat(3, axis=2).astype(np.float32)
+r4 = (170 + cv2.GaussianBlur(rng4.normal(0, 60, (400, 400)), (0, 0), 2.5)[..., None]).repeat(3, axis=2).astype(np.float32)
+z4 = np.zeros((400, 400), bool)
+z4[100:300, 100:300] = True
+vrai_grain, pose = fond.grain, {}
+for force4 in (4.0, 25.0):
+    fond.grain = lambda o, r, z, sig=1.0, bloc=16, f=force4, **k: r if sig == 1.0 else r + f
+    pose[force4] = float(np.abs(fond.grain_adapte(o4, r4, z4) - r4)[z4].mean())
+fond.grain = vrai_grain
+verifier(pose[4.0] > 1 and pose[25.0] == 0, f"grain repris large : posé s'il est léger, refusé s'il raye l'image ({pose})")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:
