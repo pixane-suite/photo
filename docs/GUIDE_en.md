@@ -27,7 +27,7 @@ each new feature.
 | Remove background, select subject, Remove tool (J), Reduce noise | a few seconds |
 | Sharpen (AI) | 15 to 20 seconds |
 | Fill, Expand image | about 1 minute per proposal |
-| Erase | about 2 minutes |
+| Erase | about 2 minutes (4 to 7 with the Recover the background method) |
 | Sharp upscale | 20 to 30 seconds per 1024 px tile |
 | Restore an old photo | about 2 minutes per proposal |
 
@@ -579,11 +579,16 @@ move it; the tools that change it wait until the end.
 
 ### Erase (Shift+E)
 Removes what is painted in red and rebuilds the background.
-- Two combined methods: **LaMa** (fast, erases cleanly), then a finishing pass with **Flux Fill** (more realistic).
-- Results offered: 2 Flux versions + the "LaMa only" version.
+- **An object, a person, a vehicle**: if **Recover the background** is installed, Erase uses its method
+  (Qwen-Image-Edit). It redraws what the object was hiding, without putting another object in its place, and keeps the
+  neighbouring objects. If part of what you selected is still there (a rider's horse), it is removed in turn: allow
+  about 9 minutes then. 2 options, 4 to 7 minutes in all otherwise (8 GB graphics card).
+- **Otherwise** (Recover the background not installed, PC with little memory, shadow or edge added by the analysis,
+  clean background, image with transparent holes), two combined methods: **LaMa** (fast, erases cleanly), then a
+  finishing pass with **Flux Fill** (more realistic). Results offered: 2 Flux versions + the "LaMa only" version, about
+  2 minutes.
 - Also works on a thin selection (letters picked with the magic wand): every pixel touched by the selection is
   erased, even on a soft edge.
-- Typical time: about 2 minutes (8 GB graphics card).
 - **Text over a picture** (a selected title, name or sign, for example with Text selection): if **Recover the
   background** is installed, Pixane Photo first **fills the letters** with the colours around them, then the AI
   (Qwen-Image-Edit) **repaints these patches** so the dress, the curtain, the scenery… are continued: no letters and

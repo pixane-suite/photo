@@ -125,7 +125,7 @@ Pixane Photo a été testé sur une **RTX 3060 Ti (8 Go) avec 32 Go de mémoire 
 | Supprimer l'arrière-plan, Supprimer (J), Réduire le bruit | quelques secondes |
 | Netteté (IA) | 15 à 20 secondes |
 | Remplir, Agrandir l'image | environ 1 minute par proposition |
-| Effacer | environ 2 minutes |
+| Effacer | environ 2 minutes (4 à 7 avec la méthode de Récupérer le fond) |
 | Upscale net | 20 à 30 secondes par morceau de 1024 px |
 | Restaurer une vieille photo | environ 2 minutes par proposition |
 | Modifier avec une consigne | 2 à 3 minutes par proposition |
@@ -687,11 +687,16 @@ Intelligence artificielle, *Astuces pendant les calculs*.
 
 ### Effacer (Maj+E)
 Enlève ce qui est peint en rouge et reconstruit le fond.
-- Deux méthodes combinées : **LaMa** (rapide, efface proprement) puis une finition par **Flux Fill** (plus réaliste).
-- Résultats proposés : 2 versions Flux + la version « LaMa seul ».
+- **Un objet, une personne, un véhicule** : si **Récupérer le fond** est installé, Effacer prend sa méthode
+  (Qwen-Image-Edit). Elle redessine ce que l'objet cachait, sans mettre un autre objet à la place, et garde les objets
+  voisins. Si une partie de ce que vous avez choisi est encore là (le cheval d'une cavalière), elle est enlevée à son
+  tour : comptez alors environ 9 minutes. 2 propositions, 4 à 7 minutes en tout sinon (carte graphique 8 Go).
+- **Sinon** (Récupérer le fond pas installé, PC avec peu de mémoire, ombre ou bord ajouté par l'analyse, fond propre,
+  image avec des trous transparents), deux méthodes combinées : **LaMa** (rapide, efface proprement) puis une finition
+  par **Flux Fill** (plus réaliste). Résultats proposés : 2 versions Flux + la version « LaMa seul », environ
+  2 minutes.
 - Marche aussi sur une sélection fine (lettres prises à la baguette magique) : tout pixel touché par la sélection est
   effacé, même sur un bord adouci.
-- Durée indicative : environ 2 minutes (carte graphique 8 Go).
 - **Texte posé sur une image** (titre, nom, panneau sélectionné, par exemple avec la Sélection de texte) : si
   **Récupérer le fond** est installé, Pixane Photo **bouche d'abord les lettres** avec les couleurs qui les entourent,
   puis l'IA (Qwen-Image-Edit) **repeint ces taches** pour que la robe, le rideau, le décor… soient continués : il ne

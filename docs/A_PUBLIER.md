@@ -19,6 +19,17 @@ Les installateurs fabriqués depuis portent le numéro 0.32.0, sans la marque «
 
 ## Corrections
 
+- **Effacer un objet : plus d'objet inventé à la place** (un autre vélo, un autre fauteuil) ni de fantôme : quand Récupérer
+  le fond est installé, Effacer prend sa méthode. Les objets voisins restent ; si un des objets choisis est resté, il est
+  enlevé à son tour. Plus long (4 à 7 minutes, environ 9 dans ce cas). Rien ne change sans ce module ou sur un PC avec peu de mémoire.
+- **Récupérer le fond : façade ou rue couverte d'enseignes** : plus de grandes plaques grises ni de rayures ; moins de faux
+  mots à la place des textes enlevés. Des restes et des zones floues sont encore possibles quand il y a beaucoup d'enseignes.
+- **Récupérer le fond : grand titre d'affiche** : plus de tache unie à sa place.
+- **Récupérer le fond : objet voisin coupé net** (panneau rond, bandeau, assiette) ou pris pour une ombre (autre fauteuil,
+  serviettes) : il reste entier.
+- **Récupérer le fond : morceaux oubliés entre les personnes enlevées**, couture visible et lignes coupées au bord.
+- **Récupérer le fond : petits points dans un ciel ou du sable** : un oiseau ou un caillou n'est plus recopié avec le grain.
+- **Récupérer le fond : photo en noir et blanc** : la partie refaite n'est plus teintée.
 - **Effacer, Remplir sans texte, Déplacer un objet : fond refait bien plus net**. Une trace floue restait à la place de
   l'objet, surtout s'il était fin (poteau, roue) ; pavés, herbe et murs gardent maintenant leur matière.
 - **Récupérer le fond : panneaux et étiquettes gardés intacts** : un texte écrit sur un panneau de couleur unie est effacé
