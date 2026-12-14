@@ -307,8 +307,6 @@ c1 = fond_choix.consigne(["text", "person"], [milieu, milieu])
 _plein = np.ones(milieu.shape, bool); _peu = np.zeros(milieu.shape, bool); _peu[: milieu.shape[0] // 4] = True
 verifier(fond_choix.trop_de_texte(["text"], [_plein]) and not fond_choix.trop_de_texte(["text"], [_peu])
          and not fond_choix.trop_de_texte(["person"], [_plein])
-         and fond_choix.trop_de_texte(["text"] * 20, [_peu] * 20)
-         and not fond_choix.trop_de_texte(["text"] * 10, [_peu] * 10)
          and "smudges" not in fond_choix.consigne(["text"], [_plein], lisible=True)
          and "every sign" in fond_choix.consigne(["text"], [_plein], lisible=True),
          "texte presque partout (enseignes) : image envoyée lisible, pas un grand flou")

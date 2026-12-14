@@ -893,15 +893,13 @@ def trace_collage(vue: np.ndarray, origine: np.ndarray, zones: list[np.ndarray])
 
 
 TROP_TEXTE = 0.4     # part de l'image couverte par le texte coché au-delà de laquelle les lettres ne sont plus bouchées
-BEAUCOUP_ENSEIGNES = 16     # ou nombre de textes séparés (enseignes d'une rue la nuit : 23 ; autres images : 10 au plus)
 
 
 def trop_de_texte(mots: list[str], masques: list[np.ndarray]) -> bool:
     """Façade couverte d'enseignes (66 % de texte, essai du 13/12/2026) : lettres bouchées, l'IA ne voyait plus qu'un
-    grand flou gris et le rendait tel quel. Les autres images essayées ont moins de 24 % de texte. Beaucoup de
-    petites enseignes (nuit, 14/12/2026) : pareil, l'IA inventait de faux mots à la place des taches."""
+    grand flou gris et le rendait tel quel. Les autres images essayées ont moins de 24 % de texte."""
     t = [m > 0 for mot, m in zip(mots, masques) if mot == TEXTE]
-    return bool(t) and (len(t) >= BEAUCOUP_ENSEIGNES or float(np.logical_or.reduce(t).mean()) > TROP_TEXTE)
+    return bool(t) and float(np.logical_or.reduce(t).mean()) > TROP_TEXTE
 
 
 def consigne(mots: list[str], masques: list[np.ndarray], taches: bool = False, lisible: bool = False) -> str:
