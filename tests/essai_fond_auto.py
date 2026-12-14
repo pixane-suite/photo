@@ -430,7 +430,9 @@ if len(sys.argv) >= 3:
                 QTimer.singleShot(300, d.accept)
                 QTimer.singleShot(3000, fin)
                 return
-        if etat["dialogue"] and not etat["choix"] and f.historique.count() > etat.get("hist", 0):
+        # (la sélection posée avant l'envoi à l'IA compte aussi dans l'historique : c'est l'image qui doit avoir changé)
+        if (etat["dialogue"] and not etat["choix"] and f.historique.count() > etat.get("hist", 0)
+                and np.any(tableau(f.doc.image.convertToFormat(FORMAT_IMAGE)) != original)):
             etat["choix"] = True                       # texte sur une couleur unie : posé tout de suite, sans propositions
             print("posé sans IA, sans fenêtre de propositions", flush=True)
             QTimer.singleShot(1500, fin)
