@@ -1132,7 +1132,7 @@ class ActionsPhotoIA:
             try:
                 r = brut(img)
                 reste = fond.objet_reste(dans(rgb), r, choisi)
-                part = float(reste.sum()) / float(choisi.sum())
+                part = fond.part_restee(reste, choisi)
                 trace_o(part)
                 if part <= fond.OBJET_RESTE or annuler.is_set():
                     return img, True
@@ -1153,7 +1153,7 @@ class ActionsPhotoIA:
                 autre = QImage.fromData(res[0][1]).convertToFormat(FORMAT_IMAGE) if res else None
                 if autre is None or autre.isNull():
                     return img, False
-                part2 = float(fond.objet_reste(dans(rgb), brut(autre), choisi).sum()) / float(choisi.sum())
+                part2 = fond.part_restee(fond.objet_reste(dans(rgb), brut(autre), choisi), choisi)
                 trace_o(part2)
                 return (autre, part2 <= fond.OBJET_RESTE) if part2 < part else (img, False)
             except Exception:                               # le contrôle ne doit jamais empêcher de finir

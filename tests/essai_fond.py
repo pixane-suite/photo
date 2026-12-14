@@ -140,10 +140,19 @@ z7 = np.zeros((400, 400), bool)
 z7[115:285, 55:345] = True
 un7 = o7.copy()
 un7[120:280, 60:180] = sol7[120:280, 60:180]
-part7 = lambda r: fond.objet_reste(o7, r, z7).sum() / z7.sum()
+part7 = lambda r, z=z7: fond.part_restee(fond.objet_reste(o7, r, z), z)
 verifier(part7(un7) > fond.OBJET_RESTE and part7(np.roll(un7, 2, 1)) > fond.OBJET_RESTE
          and part7(np.roll(sol7, 2, 1)) < 0.05,
          f"objet choisi resté : vu ({part7(un7):.0%}) ; tout enlevé : fini ({part7(np.roll(sol7, 2, 1)):.0%})")
+
+# sélection large autour d'un seul objet bien enlevé : le décor gardé autour n'est pas un reste
+decor8 = cv2.resize(rng7.integers(0, 255, (40, 40, 3), np.uint8), (400, 400), interpolation=0)
+o8 = decor8.copy()
+o8[150:250, 150:250] = cv2.resize(rng7.integers(0, 255, (10, 10, 3), np.uint8), (100, 100), interpolation=0)
+z8 = np.zeros((400, 400), bool)
+z8[125:275, 125:275] = True
+v8 = fond.part_restee(fond.objet_reste(o8, decor8, z8), z8)
+verifier(v8 < fond.OBJET_RESTE, f"sélection large, objet enlevé : pas relancé ({v8:.0%})")
 
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:

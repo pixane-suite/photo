@@ -496,6 +496,19 @@ def objet_reste(org: np.ndarray, res: np.ndarray, objet: np.ndarray) -> np.ndarr
     return (cv2.resize(r, (w, h), interpolation=cv2.INTER_NEAREST) > 0) & objet
 
 
+
+def part_restee(reste: np.ndarray, objet: np.ndarray) -> float:
+    """Part de l'objet encore là, mesurée au cœur de chaque morceau de la sélection : sur ses bords, une sélection
+    large prend aussi le décor, que l'IA garde avec raison (la grille autour d'un écriteau enlevé : 29 % de la
+    sélection, 3 % de son cœur ; le cheval resté : 70 %)."""
+    coeur = np.zeros(objet.shape, bool)
+    n, lab = cv2.connectedComponents(objet.astype(np.uint8))
+    for i in range(1, n):
+        d = cv2.distanceTransform((lab == i).astype(np.uint8), cv2.DIST_L2, 5)
+        coeur |= d > 0.25 * d.max()
+    return float((reste & coeur).sum()) / max(1, int(coeur.sum()))
+
+
 def sans_couleur(rgb: np.ndarray) -> bool:
     """Photo en noir et blanc (gris purs, à la compression près). Une photo sépia n'en est pas une."""
     p = rgb[::4, ::4, :3].astype(np.int16)
