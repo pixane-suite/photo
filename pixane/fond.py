@@ -117,15 +117,19 @@ def ombres(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 1
 LIMITE_REFAIT = 0.008      # bande mesurée juste dans la limite de ce que l'IA a redessiné (part du morceau)
 OBJET_COUPE = 28.0         # éclairci de plus de 28 niveaux jusqu'à cette limite : pas une ombre, un objet coupé
 
+AUTRE_COULEUR = 12.0       # écart de couleur (a, b) d'un objet voisin ; une ombre : 1 à 9 (vélos, fauteuil, parasol)
+
 
 def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 8.0,
-                   refait: np.ndarray | None = None) -> np.ndarray:
+                   refait: np.ndarray | None = None, meme_couleur: bool = False) -> np.ndarray:
     """Ombre douce juste autour de l'objet, que Qwen a enlevée avec lui : là où il a éclairci la photo plus que tout
     autour (son changement de lumière général est retiré), près de l'objet (un cinquième de sa taille), relié à lui,
     sans toucher le bord du morceau (sinon : une coupure droite dans la mer, défaut 8). Sans elle, l'ombre d'une
     personne allongée revenait en cerne sombre autour du sol refait (défaut 6).
     refait : pixels que l'IA a pu redessiner. Une « ombre » encore franche à cette limite est un objet coupé en deux
-    (le bas d'un panneau rond remplacé par du ciel, affiche de rue, 14/12/2026) : laissé tel quel. -> float32 0/1."""
+    (le bas d'un panneau rond remplacé par du ciel, affiche de rue, 14/12/2026) : laissé tel quel.
+    meme_couleur : une ombre assombrit sans changer la couleur ; un morceau d'une autre couleur (des serviettes à côté
+    du parasol enlevé) est un objet voisin, gardé. -> float32 0/1."""
     if not objet.any():
         return np.zeros(objet.shape, np.float32)
     L = lambda i: cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
@@ -155,6 +159,15 @@ def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: f
             if au_bord.sum() >= 20 and float(np.percentile(d[au_bord], 75)) > OBJET_COUPE and float(
                     np.median(d[et2 == i])) > 0.75 * OBJET_COUPE:
                 garde &= et2 != i
+    if meme_couleur and garde.any():
+        ab = lambda i: cv2.GaussianBlur(cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8),
+                                                     cv2.COLOR_RGB2LAB)[..., 1:].astype(np.float32), (0, 0), 2)
+        ecart = np.linalg.norm(ab(res) - ab(org), axis=2)
+        nb, et3 = cv2.connectedComponents(garde.astype(np.uint8), connectivity=8)
+        for i in range(1, nb):
+            m = et3 == i
+            if m.sum() >= 30 and float(np.percentile(ecart[m], 80)) > AUTRE_COULEUR:
+                garde &= ~m
     garde = cv2.morphologyEx(garde.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
     return cv2.dilate(garde, np.ones((5, 5), np.uint8)).astype(np.float32)
 
@@ -454,9 +467,45 @@ def ilots(org: np.ndarray | None, res: np.ndarray | None, zone: np.ndarray, gard
     return out
 
 
+
+
+OBJET_RESTE = 0.15         # part de la sélection encore dessinée pareil : l'objet (ou l'un des objets) est resté
+
+
+def objet_reste(org: np.ndarray, res: np.ndarray, objet: np.ndarray) -> np.ndarray:
+    """Ce que l'IA a laissé dans la sélection : endroits où le dessin (les contours, au meilleur décalage près) est
+    encore celui de la photo. La cavalière enlevée mais pas son cheval : 55 % ; objets bien enlevés : 0 à 3 %
+    (14/12/2026). -> (h, w) bool."""
+    h, w = objet.shape
+    e = min(1.0, 640 / max(h, w))
+    t = (max(1, round(w * e)), max(1, round(h * e)))
+    gris = lambda i: cv2.GaussianBlur(cv2.cvtColor(cv2.resize(np.ascontiguousarray(i), t, interpolation=cv2.INTER_AREA),
+                                                   cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 1)
+    pente = lambda i: (cv2.Sobel(i, cv2.CV_32F, 1, 0), cv2.Sobel(i, cv2.CV_32F, 0, 1))
+    flou = lambda i: cv2.GaussianBlur(i, (0, 0), 5)
+    a, b = gris(org), gris(res)
+    ax, ay = pente(a)
+    ea = flou(ax * ax + ay * ay)
+    mieux = np.full(a.shape, -1.0, np.float32)
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            bx, by = pente(np.roll(b, (dy, dx), (0, 1)))
+            mieux = np.maximum(mieux, flou(ax * bx + ay * by) / np.sqrt(np.maximum(ea * flou(bx * bx + by * by), 1e-3)))
+    m = cv2.resize(objet.astype(np.uint8), t, interpolation=cv2.INTER_NEAREST) > 0
+    r = (m & (ea > 60) & (mieux > 0.75)).astype(np.uint8)
+    return (cv2.resize(r, (w, h), interpolation=cv2.INTER_NEAREST) > 0) & objet
+
+
+def sans_couleur(rgb: np.ndarray) -> bool:
+    """Photo en noir et blanc (gris purs, à la compression près). Une photo sépia n'en est pas une."""
+    p = rgb[::4, ::4, :3].astype(np.int16)
+    return float(np.percentile(p.max(axis=2) - p.min(axis=2), 99.5)) <= 3
+
+
 def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int = 12,
              avec_ombres: bool = True, ombres_de: np.ndarray | None = None, proches: bool = False,
-             garder: np.ndarray | None = None, refait: np.ndarray | None = None) -> np.ndarray:
+             garder: np.ndarray | None = None, refait: np.ndarray | None = None,
+             meme_couleur: bool = False) -> np.ndarray:
     """rgb : photo (h, w, 3) uint8 ; res : résultat de Qwen pour le morceau c (à la taille du morceau) ; zone : bool
     (élargie). -> photo avec le fond récupéré (uint8), changée seulement dans la zone, l'ombre et un bord fondu.
     ombres_de : seulement l'ombre de cette partie de la zone (les personnes et objets, pas le texte : un texte n'a
@@ -469,6 +518,8 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     if res.shape[:2] != (h, w):
         res = cv2.resize(res, (w, h), interpolation=cv2.INTER_LANCZOS4)
     org8 = rgb[y:y + h, x:x + w]
+    if sans_couleur(rgb):                     # photo en noir et blanc : l'IA teintait un peu les pavés refaits
+        res = cv2.cvtColor(cv2.cvtColor(np.ascontiguousarray(res), cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB)
     objet = zone[y:y + h, x:x + w]
     res, _cc = caler(org8, res, objet)
     res = raccord_local(org8, res, objet).astype(np.float32)
@@ -478,7 +529,7 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     if ombres_de is not None:
         avec_ombres = bool(ombres_de[y:y + h, x:x + w].any())
     if proches:                                # par groupe : seulement l'ombre douce collée à l'objet
-        mm = np.maximum(mm, ombres_proches(org, res, objet, refait=refait))
+        mm = np.maximum(mm, ombres_proches(org, res, objet, refait=refait, meme_couleur=meme_couleur))
     elif avec_ombres:
         mm = np.maximum(mm, ombres(org, res, objet if ombres_de is None else ombres_de[y:y + h, x:x + w] & objet))
     # couleurs et lumière : l'écart mesuré tout autour de la zone (lissé de quelques px, pour ne pas reporter la

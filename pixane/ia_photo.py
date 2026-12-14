@@ -905,7 +905,10 @@ class ActionsPhotoIA:
                             autres |= np.any(aplat["image"] != rgb, axis=2)
                         out = fu.finir(fu.corriger(out), rgb, autres)
             else:
-                out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de)
+                # sélection faite à la main : l'ombre tout près, de la même couleur que le sol. L'ombre cherchée loin
+                # prenait les objets sombres voisins (l'autre fauteuil, les serviettes du parasol, 14/12/2026)
+                out = fond.recoller(rgb, np.ascontiguousarray(res), zone, c, ombres_de=ombres_de,
+                                    proches=ombres_de is None, meme_couleur=True)
             if proteger is not None and proteger.shape == zone.shape:
                 out[proteger] = rgb[proteger]               # ni ombre ni fondu sur les personnes gardées
             change = np.any(out != rgb, axis=2)
@@ -1113,7 +1116,52 @@ class ActionsPhotoIA:
                 print("faux mots refaits", flush=True)
             return img if net_r is r else qimage_rgba(np.dstack([net_r, np.full(net_r.shape[:2], 255, np.uint8)]))
 
+        def finir_objet(img, annuler, progres):
+            """Sélection faite à la main : l'IA n'a enlevé qu'une partie de ce qui est choisi (la cavalière, pas le
+            cheval). Ce qui reste est entouré, nommé et enlevé à son tour, une fois. -> (image, True si c'est fini)."""
+            dans = lambda a: np.ascontiguousarray(a[c[1]:c[1] + c[3], c[0]:c[0] + c[2]])
+            choisi = dans(sel) > 127
+            if not choisi.any():
+                return img, True
+
+            def brut(i):
+                r = np.ascontiguousarray(tableau(i.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+                return r if r.shape[:2] == (c[3], c[2]) else cv2.resize(r, (c[2], c[3]), interpolation=cv2.INTER_AREA)
+            trace_o = lambda p: __import__("os").environ.get("PIXANE_TRACE_FOND") and print(
+                f"objet choisi encore là : {p:.0%}", flush=True)
+            try:
+                r = brut(img)
+                reste = fond.objet_reste(dans(rgb), r, choisi)
+                part = float(reste.sum()) / float(choisi.sum())
+                trace_o(part)
+                if part <= fond.OBJET_RESTE or annuler.is_set():
+                    return img, True
+                n = max(9, int(0.03 * max(choisi.shape))) | 1
+                plein = np.zeros_like(zone)
+                plein[c[1]:c[1] + c[3], c[0]:c[0] + c[2]] = (cv2.morphologyEx(
+                    reste.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((n, n), np.uint8)) > 0) & choisi
+                etape = lambda i: progres(dict(i, etape=tr("Une partie est restée : elle est enlevée à son tour")))
+                deja = fond.recoller(rgb, r, zone, c, proches=True, meme_couleur=True)
+                p, sorties = recettes.nommer_objet(self.moteur.envoyer_image(en_png(fond.entoure(deja, plein, c))))
+                res = self.moteur.executer(p, sorties, annuler, etape)
+                nom_r = fond.nettoyer_nom(res[0][1].decode("utf-8", "replace")) if res else ""
+                if __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                    print("reste nommé :", nom_r, "; d'abord :", objet.get("nom"), flush=True)
+                p, sorties = recettes.recuperer_fond(self.moteur.envoyer_image(en_png(fond.morceau(deja, zone, c))),
+                                                     nom_r, (c[2], c[3]), nb=1, net=net)
+                res = self.moteur.executer(p, sorties, annuler, etape)
+                autre = QImage.fromData(res[0][1]).convertToFormat(FORMAT_IMAGE) if res else None
+                if autre is None or autre.isNull():
+                    return img, False
+                part2 = float(fond.objet_reste(dans(rgb), brut(autre), choisi).sum()) / float(choisi.sum())
+                trace_o(part2)
+                return (autre, part2 <= fond.OBJET_RESTE) if part2 < part else (img, False)
+            except Exception:                               # le contrôle ne doit jamais empêcher de finir
+                return img, True
+
         def controler(img, annuler, progres):
+            if not consigne and not groupes:
+                return finir_objet(img, annuler, progres)
             img, propre = controler_restes(img, annuler, progres)
             if not annuler.is_set():
                 img = sans_faux_mots(img, annuler, progres)

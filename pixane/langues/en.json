@@ -2418,6 +2418,7 @@
  "Récupérer le fond (facultatif ; version GGUF d'unsloth, Lightning de lightx2v)": "Recover the background (optional; GGUF version by unsloth, Lightning by lightx2v)",
  "Récupérer le fond sans sélection : repérer le texte (version ONNX de RapidOCR)": "Recover the background without a selection: find the text (ONNX version by RapidOCR)",
  "Traces du texte repeintes": "Repainting the traces of the text",
+ "Une partie est restée : elle est enlevée à son tour": "Part of it was left: it is being removed in turn",
  "Barrière de chantier": "Construction barrier",
  "Bus": "Bus",
  "Camion": "Truck",

@@ -4082,6 +4082,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 self._fond_ombres_de = np.zeros(traces.elargir.shape, bool)       # un texte n'a pas d'ombre
                 self.ia_recuperer_fond()
                 return
+            if traces is None and not plus and self._effacer_par_fond():
+                self.ia_recuperer_fond()
+                return
             if traces is not None:
                 plus["controler"] = traces
                 plus["elargir"] = (traces.elargir if plus.get("elargir") is None
@@ -4093,6 +4096,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 plus["controler"] = self._sans_invention(plus.get("elargir"))
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
+
+    def _effacer_par_fond(self) -> bool:
+        """Effacer un objet : la méthode de Récupérer le fond (Qwen-Image-Edit), si elle est installée. Flux remplaçait
+        souvent l'objet par un autre du même genre (un autre vélo, un autre fauteuil) ou laissait son fantôme ;
+        comparaison du 14/12/2026 sur les mêmes zones, pour la même durée. Pas sur un PC avec peu de mémoire (Qwen y
+        est très lent) : le chemin d'avant reste."""
+        from . import memoire
+        if not (recettes.fond_disponible() and recettes.description_disponible()) or memoire.peu_de_memoire():
+            return False
+        # trous transparents de l'image : Effacer les remplit aussi, avec sa propre méthode
+        return int(tableau(self.doc.base_ia(masque(self.doc.selection)).convertToFormat(FORMAT_IMAGE))[..., 3].min()) >= 250
 
     def _sans_invention(self, elargir: np.ndarray | None = None):
         """Contrôle de chaque proposition d'Effacer / Remplir : pas de faux mots ni de personnage inventé dans la

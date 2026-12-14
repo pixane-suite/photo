@@ -114,6 +114,37 @@ for force4 in (4.0, 25.0):
 fond.grain = vrai_grain
 verifier(pose[4.0] > 1 and pose[25.0] == 0, f"grain repris large : posé s'il est léger, refusé s'il raye l'image ({pose})")
 
+# une ombre assombrit sans changer la couleur : un objet voisin d'une autre couleur (des serviettes) reste
+o5 = np.full((300, 300, 3), (200, 180, 150), np.uint8)
+obj5 = np.zeros((300, 300), bool)
+obj5[100:200, 100:200] = True
+o5[200:215, 110:150] = (40, 60, 160)                            # une serviette bleue, qui touche l'objet
+o5[200:215, 160:195] = (150, 135, 112)                          # son ombre
+r5 = np.full((300, 300, 3), (200, 180, 150), np.uint8)
+t5 = fond.ombres_proches(o5.astype(np.float32), r5.astype(np.float32), obj5, meme_couleur=True)
+verifier(t5[208, 178] > 0 and t5[208, 130] == 0, "sélection à la main : l'ombre enlevée, la serviette à côté gardée")
+# photo en noir et blanc : le morceau refait aussi
+rng6 = np.random.default_rng(1)
+g6 = rng6.integers(60, 200, (300, 300, 1), np.uint8).repeat(3, axis=2)
+sort6 = fond.recoller(g6, np.full((300, 300, 3), (120, 128, 150), np.uint8), obj5, (0, 0, 300, 300))
+verifier(int((sort6.max(axis=2).astype(int) - sort6.min(axis=2)).max()) <= 1 and not fond.sans_couleur(o5),
+         "photo en noir et blanc : pas de couleur dans la partie refaite")
+
+# deux objets choisis, un seul enlevé par l'IA : vu ; les deux enlevés (et l'image décalée de 2 px) : fini
+rng7 = np.random.default_rng(5)
+sol7 = cv2.GaussianBlur(rng7.integers(90, 160, (400, 400, 3), np.uint8), (0, 0), 2)
+o7 = sol7.copy()
+for x7 in (60, 220):
+    o7[120:280, x7:x7 + 120] = cv2.resize(rng7.integers(0, 255, (16, 12, 3), np.uint8), (120, 160), interpolation=0)
+z7 = np.zeros((400, 400), bool)
+z7[115:285, 55:345] = True
+un7 = o7.copy()
+un7[120:280, 60:180] = sol7[120:280, 60:180]
+part7 = lambda r: fond.objet_reste(o7, r, z7).sum() / z7.sum()
+verifier(part7(un7) > fond.OBJET_RESTE and part7(np.roll(un7, 2, 1)) > fond.OBJET_RESTE
+         and part7(np.roll(sol7, 2, 1)) < 0.05,
+         f"objet choisi resté : vu ({part7(un7):.0%}) ; tout enlevé : fini ({part7(np.roll(sol7, 2, 1)):.0%})")
+
 # ---------------------------------------------------------------- 2. avec le vrai moteur
 if len(sys.argv) >= 4:
     from PySide6.QtCore import QTimer
