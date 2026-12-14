@@ -9,8 +9,15 @@ Prochain installateur : **numéro supérieur à 0.32.1**, sinon la mise à jour 
 
 ## Nouveautés
 
-(rien pour l'instant)
+- **Trouver une police semblable** refaite : environ 4 fois plus rapide ; les polices Google grasses et très grasses
+  (Montserrat Black, Poppins Bold…) sont reconnues dans leur vrai style ; texte penché ou tourné redressé ; une lettre
+  mal lue ne fausse plus tout. Les meilleures polices à télécharger ont toujours leur place dans la liste, et c'est le
+  bon style qui est utilisé après l'installation. Option Google Fonts : environ 60 Mo de plus, une fois.
+- **Texte > Renforcer les bords** : lettres plus nettes.
+- **Style du calque** : le dernier style validé est repris à la prochaine ouverture (calque sans style), et chaque effet
+  ajouté reprend ses derniers réglages.
 
 ## Corrections
 
-(rien pour l'instant)
+- Windows montre « Pixane Photo » et non « Pixane » (gestionnaire des tâches, « Ouvrir avec »…). Un ancien raccourci
+  épinglé à la barre des tâches garde son nom : le détacher, puis épingler à nouveau.

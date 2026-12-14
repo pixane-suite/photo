@@ -511,9 +511,12 @@ alike (no Internet, nothing is downloaded).
 - **Free Google Fonts** (option, unchecked by default: box in the installer, or **View > Free Google Fonts**, or
   Edit > Preferences): the search also compares the **free fonts of Google Fonts** (about 1,960 families, free
   licences, mostly OFL: commercial use included).
-  - Once only, in the background: Pixane Photo downloads the regular style of each one (**about 100 MB**, from
+  - Once only, in the background: Pixane Photo downloads the regular style and the bold styles of each one (**about 200 MB**, from
     Fontsource: api.fontsource.org and cdn.jsdelivr.net) into `%LOCALAPPDATA%\Pixane\polices-google`, then prepares
     their list (a few minutes). They are **not installed** in Windows: they are used for comparing.
+  - **Very bold** titles (Montserrat Black, Poppins Bold…) and slanted ones are recognized in their real style: during the
+    search, Pixane Photo downloads the few styles it is missing (about 50 KB each).
+  - The **best fonts to download** always have a place in the list (up to 4).
   - In the results, a Google font that is not installed is marked **"free, not installed (Google Fonts, licence)"**.
     **Download and install**: all its styles (bold, italic…) are installed in Windows for your account (no
     administrator rights), usable right away in Pixane Photo and your other programs. *Create a text* or *Apply*
@@ -1181,6 +1184,8 @@ result live; **OK** keeps the style (a single step in Undo), **Cancel** puts eve
   only, Neon, Gold, Chrome, Emboss, Engraved, Fire, Candy, Glass, Long shadow, Double outline, Rainbow, Glitch,
   80s retro, Silver, Ice, Comic book, 3D text, Golden 3D text. Thumbnails are computed **on your layer**. One
   click tries it, then every effect can still be adjusted.
+- **Last style remembered**: on a layer without a style, the window opens with the last style validated with OK
+  (**Remove all**: start from scratch; **Cancel**: nothing changes). An added effect takes its last settings.
 - **The same effect several times** (two outlines, three shadows…): ⧉ button. The first in the list is in front.
   ▲ / ▼ change the order, ✕ deletes, the tick box turns an effect off without losing it.
 - **Fill**: opacity of the content only, effects stay. At 0%: only the outline or shadow remains (outlined text,
@@ -1250,6 +1255,7 @@ All layer actions can be undone with Ctrl+Z (changing the selected layer does no
 | **Here** | Manual kerning between the two letters around the cursor, in thousandths of the size (also **Alt+arrows** in the box, **Ctrl+Alt+arrows**: 5 times more) |
 | **Ligatures, Fractions, Oldstyle figures** | Font options (OpenType): joined fi/fl, 1/2 → ½, figures of varying heights. No effect if the font lacks them |
 | **Smooth edges** | Unchecked: sharp, pixel-by-pixel edges (for pixel art or small text) |
+| **Strengthen edges** | 0 to 100%: crisper, slightly stronger letters, without jagged edges (mostly for small text) |
 | **Vertical text** | Letters one below the other; each line becomes a column (right to left) |
 | **Text in a box** | Lines wrap by themselves at the **box width**; **box height**: what overflows is hidden (0 = auto: fit the text) |
 | **Indent / Between paragraphs** | Indent of the first line of each paragraph; space added between paragraphs (% of the size) |

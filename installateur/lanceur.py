@@ -76,9 +76,9 @@ def version_info(version: str) -> bytes:
     a, b, c = (int(x) for x in (version.split(".") + ["0", "0"])[:3])
     ms, ls = (a << 16) | b, c << 16
     fixe = struct.pack("<13I", 0xFEEF04BD, 0x00010000, ms, ls, ms, ls, 0x3F, 0, 0x40004, 1, 0, 0, 0)
-    textes = {"CompanyName": "chrypox", "FileDescription": "Pixane", "FileVersion": version,
+    textes = {"CompanyName": "chrypox", "FileDescription": "Pixane Photo", "FileVersion": version,
               "InternalName": "Pixane", "LegalCopyright": "chrypox", "OriginalFilename": "Pixane.exe",
-              "ProductName": "Pixane", "ProductVersion": version}
+              "ProductName": "Pixane Photo", "ProductVersion": version}
     chaines = b"".join(_bloc(k, (v + "\0").encode("utf-16-le"), texte=True) for k, v in textes.items())
     table = _bloc("040904B0", enfants=chaines)
     sfi = _bloc("StringFileInfo", enfants=table)

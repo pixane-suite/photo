@@ -39,7 +39,7 @@ OPTIONS = [
     Option("fond", "Qwen-Image-Edit-2511", "« Récupérer le fond » : enlever un objet ou une personne et retrouver ce "
            "qu'il cachait", "environ 26 Go (32 Go de mémoire vive conseillés)", "Apache-2.0", cochee=False),
     Option("polices_google", "Polices gratuites Google Fonts", "« Trouver une police semblable » compare aussi "
-           "environ 1 960 polices gratuites", "environ 100 Mo", "OFL (presque toutes)", moteur=False, cochee=False),
+           "environ 1 960 polices gratuites", "environ 200 Mo", "OFL (presque toutes)", moteur=False, cochee=False),
 ]
 
 

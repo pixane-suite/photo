@@ -35,7 +35,9 @@ from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QImage, QPainter
 
 HAUT_RAPIDE, HAUT_FIN = 32, 72          # hauteur des images comparées (passe rapide, passe fine)
 GARDER = 40                             # polices gardées pour la passe fine
-PREMIERS = 100                          # polices gardées après le tri rapide (style normal seul)
+PREMIERS = 70                           # polices installées gardées après le tri rapide (style normal seul)
+PREMIERS_GOOGLE = 45                    # polices Google gardées après le tri rapide (puis essayées dans leurs styles)
+GOOGLE_MINI = 4                         # polices Google toujours proposées (si l'option est cochée)
 TAILLE_TRI, HAUT_TRI = 40, 24           # tri rapide : taille d'écriture, hauteur comparée
 STYLES = ((QFont.Normal, False), (QFont.Bold, False), (QFont.Normal, True), (QFont.Bold, True))
 
@@ -48,6 +50,8 @@ class Resultat:
     score: float                        # 0 à 100 (100 : identique)
     google: str = ""                    # police gratuite de Google Fonts pas installée : son identifiant
     licence: str = ""
+    fichier: str = ""                   # fichier de ce style (police Google) : sert à l'écrire sans l'installer
+    poids: int = 400                    # épaisseur du style (police Google) : 100 (très fin) à 900 (très gras)
 
     def police(self, taille: int = 40) -> QFont:
         f = QFont(self.famille)
@@ -451,6 +455,24 @@ def lettres_police(fam: str) -> tuple:
     return fm.lineSpacing(), fm.ascent() + 1, lettres, fm.horizontalAdvance(" "), time.time() - debut
 
 
+def lettres_fichier(fichier: str) -> tuple | None:
+    """Comme lettres_police, d'après un fichier de police."""
+    from PIL import Image, ImageDraw, ImageFont
+    debut, lettres = time.time(), {}
+    try:
+        f = ImageFont.truetype(fichier, TAILLE_TRI)
+        haut, bas = f.getmetrics()
+        marge = TAILLE_TRI // 2
+        for c in CARACTERES:
+            av = int(round(f.getlength(c)))
+            im = Image.new("L", (max(1, av) + 2 * marge, haut + bas + 2), 0)
+            ImageDraw.Draw(im).text((marge, haut + 1), c, font=f, fill=255, anchor="ls")
+            lettres[c] = (av, -marge, np.asarray(im, np.uint8).copy())
+        return haut + bas, haut + 1, lettres, int(f.getlength(" ")), time.time() - debut
+    except (OSError, ValueError):
+        return None
+
+
 def _lettre(c: str) -> str:
     """É -> E, ç -> c… (le tri rapide n'a que les lettres sans accent)."""
     return unicodedata.normalize("NFD", c)[0] if c not in CARACTERES else c
@@ -485,12 +507,267 @@ def assembler(texte: str, fam: str, mem: dict | None = None) -> np.ndarray | Non
     return _recadrer(toile.astype(np.float32) / 255)
 
 
+# ------------------------------------------------------------------ tri rapide (toutes les polices à la fois)
+def _cadre(fam: str, v: tuple, c: str):
+    """(lettre, y0, y1, x0, x1) : la lettre en mémoire et les bords de son encre ; None si elle manque."""
+    cle = (id(v), c)
+    if cle not in _cadres:
+        g = v[2].get(c)
+        r = None
+        if g is not None:
+            e = g[2] > SEUIL_ENCRE * 255
+            ys, xs = np.flatnonzero(e.any(axis=1)), np.flatnonzero(e.any(axis=0))
+            if len(ys):
+                r = (g[2], int(ys[0]), int(ys[-1]) + 1, int(xs[0]), int(xs[-1]) + 1)
+        _cadres[cle] = (v, r)           # (v gardé : son numéro ne peut pas servir à une autre police)
+    return _cadres[cle][1]
+
+
+_cadres: dict = {}                      # bords des lettres déjà mesurées (recherches suivantes plus rapides)
+
+
+def _adoucir_tous(t: np.ndarray, r: int) -> np.ndarray:
+    """Comme _adoucir, pour une pile d'images (N, h, w)."""
+    k = 2 * r + 1
+    c = np.cumsum(np.cumsum(np.pad(t, ((0, 0), (r, r), (r, r))), 1), 2)
+    c = np.pad(c, ((0, 0), (1, 0), (1, 0)))
+    return (c[:, k:, k:] - c[:, :-k, k:] - c[:, k:, :-k] + c[:, :-k, :-k]) / (k * k)
+
+
+def _moyenne_sure(notes: np.ndarray) -> np.ndarray:
+    """Moyenne par police (N, lettres) sans les plus mauvaises lettres (une sur cinq) : une lettre mal tapée, mal
+    lue ou abîmée ne doit pas écarter la bonne police."""
+    n = notes.shape[1]
+    oublis = n // 5
+    return (np.sort(notes, axis=1)[:, oublis:] if oublis else notes).mean(axis=1)
+
+
+def _tri_lettres(cibles: list[list[list[np.ndarray]]], texte: str, entrees: list[tuple[str, tuple]], h: int, avance=None):
+    """Notes de toutes les polices (texte comparé lettre par lettre, épaisseur des traits à part). cibles : les
+    lettres de l'image, et les mêmes redressées si elles penchent (la meilleure des deux compte).
+    Renvoie (notes, rapport d'encre image / police), -1 pour une police sans ces lettres ; None si arrêté."""
+    from PIL import Image
+    lignes = sans_espaces(texte)
+    N = len(entrees)
+    tailles = [[[max(1, round(h * g.shape[1] / max(1, g.shape[0]))) for g in l] for l in c] for c in cibles]
+    places = [(n, k) for n, l in enumerate(lignes) for k in range(len(l))]
+    piles = [{pl: np.zeros((N, h, t[pl[0]][pl[1]]), np.float32) for pl in places} for t in tailles]
+    rapports = {pl: np.ones(N, np.float32) for pl in places}
+    bon = np.ones(N, bool)
+    for i, (fam, v) in enumerate(entrees):
+        if avance is not None and i % 40 == 0 and avance(i) is False:
+            return None
+        for n, l in enumerate(lignes):
+            cs = [_cadre(fam, v, _lettre(c)) for c in l]
+            if any(c is None for c in cs):
+                bon[i] = False
+                break
+            if not cs:
+                continue
+            y0, y1 = min(c[1] for c in cs), max(c[2] for c in cs)
+            for k, (g, _a, _b, x0, x1) in enumerate(cs):
+                im = Image.fromarray(g[y0:y1, x0:x1])
+                rapports[(n, k)][i] = (x1 - x0) / (y1 - y0)
+                for p_, t in zip(piles, tailles):
+                    p_[(n, k)][i] = np.asarray(im.resize((t[n][k], h), Image.BILINEAR), np.float32) / 255
+    meilleures, encres = np.full(N, -1.0), np.ones(N)
+    for c, p_, t in zip(cibles, piles, tailles):
+        notes, enc = [], []
+        for (n, k), b in p_.items():
+            a = _vers_hauteur(c[n][k], h, t[n][k])
+            rc = c[n][k].shape[1] / c[n][k].shape[0]
+            re = rapports[(n, k)]
+            forme = np.minimum(rc, re) / np.maximum(rc, re)
+            ea, eb = float(a.mean()), b.mean(axis=(1, 2))
+            enc.append(ea / np.maximum(eb * re / rc, 1e-3))      # (à hauteur égale : la largeur compte aussi)
+            if 0.01 < ea < 0.95:
+                # traits épaissis ou amincis jusqu'à avoir autant d'encre que la lettre de l'image
+                bs = _adoucir_tous(b, max(1, h // 16))
+                plat = np.sort(bs.reshape(N, -1), axis=1)
+                seuil = plat[:, min(plat.shape[1] - 1, int((1 - ea) * plat.shape[1]))]
+                b = (bs > seuil[:, None, None]).astype(np.float32)
+            r = max(1, h // 24)
+            fa, fb = _adoucir(a, r), _adoucir_tous(b, r)
+            rec = (fb * fa).sum(axis=(1, 2)) / np.maximum(1e-6, np.sqrt((fa * fa).sum() * (fb * fb).sum(axis=(1, 2))))
+            notes.append(rec ** 2 * forme ** 0.5)
+        x = _moyenne_sure(np.stack(notes, 1))
+        mieux = x > meilleures
+        meilleures[mieux] = x[mieux]
+        encres[mieux] = np.median(np.stack(enc, 1), axis=1)[mieux]
+    meilleures[~bon] = -1
+    return meilleures, encres
+
+
+# ------------------------------------------------------------------ lettres penchées, texte tourné
+def _pencher(m: np.ndarray, pente: float) -> np.ndarray:
+    """Le masque redressé d'une pente (largeur par hauteur) : le haut recule vers la gauche."""
+    from PIL import Image
+    h, w = m.shape
+    d = int(np.ceil(abs(pente) * h)) + 1
+    im = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8))
+    # x de l'image d'origine = x - d + pente * (h - y)
+    r = im.transform((w + 2 * d, h), Image.AFFINE, (1, -pente, pente * h - d, 0, 1, 0), Image.BILINEAR)
+    return np.asarray(r, np.float32) / 255
+
+
+def pente_lettres(lettres: list[list[np.ndarray]]) -> float:
+    """Pente des lettres (0 : droites) : celle qui, redressée, donne les traits verticaux les plus nets."""
+    gs = [g for l in lettres for g in l if g.shape[0] >= 8]
+    if not gs:
+        return 0.0
+
+    def nettete(pente):
+        t = 0.0
+        for g in gs:
+            c = (_pencher(g, pente) if pente else g).sum(axis=0) / g.shape[0]
+            t += float((c ** 2).sum() / max(1e-6, c.sum()))
+        return t
+    droit = nettete(0.0)
+    pentes = np.arange(0.08, 0.46, 0.04)
+    notes = [nettete(float(x)) for x in pentes]
+    k = int(np.argmax(notes))
+    return float(pentes[k]) if notes[k] > 1.06 * droit else 0.0
+
+
+def _redresser_lettres(lettres: list[list[np.ndarray]], pente: float) -> list[list[np.ndarray]] | None:
+    res = []
+    for l in lettres:
+        r = _recadrer_ligne([_pencher(g, pente) for g in l])
+        if r is None:
+            return None
+        res.append(r)
+    return res
+
+
+def redresser(m: np.ndarray) -> np.ndarray:
+    """Texte tourné (affiche, pochette) : remis à l'horizontale (jusqu'à 20 degrés), sinon inchangé."""
+    from PIL import Image
+    c = _recadrer(m)
+    if c is None or c.shape[1] < 1.8 * c.shape[0]:
+        return m
+    k = min(1.0, 400 / c.shape[1])
+    petit = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).resize(
+        (max(1, round(c.shape[1] * k)), max(1, round(c.shape[0] * k))), Image.BOX)
+
+    def nettete(angle):
+        a = np.asarray(petit.rotate(angle, Image.BILINEAR, expand=True) if angle else petit, np.float32)
+        p = a.sum(axis=1)
+        return float((np.diff(p, prepend=0, append=0) ** 2).sum())
+    droit = nettete(0)
+    angles = [float(a) for a in np.arange(-20, 20.5, 1) if a]
+    notes = [nettete(a) for a in angles]
+    a = angles[int(np.argmax(notes))]
+    if max(notes) < 1.5 * droit:
+        return m
+    fins = [a + d for d in (-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75)]
+    a = fins[int(np.argmax([nettete(x) for x in fins]))]
+    im = Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).rotate(a, Image.BICUBIC, expand=True)
+    return np.asarray(im, np.float32) / 255
+
+
+# ------------------------------------------------------------------ polices Google : écrites d'après leur fichier
+def glyphes_fichier(texte: str, fichier: str, taille: int) -> list[list[np.ndarray]] | None:
+    """Comme glyphes_police, d'après un fichier de police (pas besoin de la charger)."""
+    from PIL import Image, ImageDraw, ImageFont
+    res = []
+    try:
+        f = ImageFont.truetype(fichier, taille)
+        haut, bas = f.getmetrics()
+        haut, bas = haut + taille // 2, bas + taille // 2      # (des lettres dépassent les mesures annoncées)
+        for l in sans_espaces(texte):
+            gs = []
+            for c in l:
+                im = Image.new("L", (max(1, int(f.getlength(c))) + 2 * taille, haut + bas), 0)
+                ImageDraw.Draw(im).text((taille, haut), c, font=f, fill=255, anchor="ls")
+                gs.append(np.asarray(im, np.float32) / 255)
+            r = _recadrer_ligne(gs) if gs else None
+            if r is None:
+                return None
+            res.append(r)
+    except (OSError, ValueError):                              # police que FreeType ne sait pas écrire
+        return None
+    return res
+
+
+def masque_fichier(texte: str, fichier: str, taille: int) -> np.ndarray | None:
+    """Comme masque_texte, d'après un fichier de police."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        f = ImageFont.truetype(fichier, taille)
+        x0, y0, x1, y1 = ImageDraw.Draw(Image.new("L", (1, 1))).multiline_textbbox((0, 0), texte, font=f, align="center")
+        larg, haut = int(x1 - x0) + 2 * taille, int(y1 - y0) + 2 * taille
+        if larg * haut > 40_000_000:
+            return None
+        im = Image.new("L", (larg, haut), 0)
+        ImageDraw.Draw(im).multiline_text((taille - x0, taille - y0), texte, font=f, fill=255, align="center")
+    except (OSError, ValueError):
+        return None
+    return _recadrer(np.asarray(im, np.float32) / 255)
+
+
+def _poids_probable(encre: float) -> int:
+    """Épaisseur probable du texte, d'après son encre comparée à celle du style normal de la police."""
+    return int(np.clip(400 + (encre - 1) * 850, 100, 900))
+
+
+def _noter_google(noms: list[str], google: dict, encres: dict, departs: dict, penche: bool, note, avance) -> list[tuple[float, Resultat]] | None:
+    """Les polices Google les plus proches, dans leurs vrais styles : on commence par l'épaisseur probable, puis on
+    essaie les épaisseurs voisines tant que ça s'améliore. Les fichiers manquants sont téléchargés (environ 50 Ko
+    chacun, gardés) ; sans connexion, le style normal sert."""
+    from . import polices_google
+    styles = {x["id"]: x for x in polices_google.liste()}
+    etat = {}                               # famille -> {(poids, italique): note}
+    for f in noms:
+        x = styles.get(google[f][5])
+        if x is None:
+            continue
+        etat[f] = {}
+        poids = sorted(x["weights"])
+        normal, style_normal = polices_google._normal(x)
+        # départ : le style gras reconnu par le tri, sinon l'épaisseur devinée d'après l'encre
+        vise = departs.get(f) or min(poids, key=lambda p: abs(p - _poids_probable(encres.get(f, 1.0))))
+        voulus = {(normal, style_normal), (vise, style_normal)}
+        if penche and "italic" in x["styles"]:
+            voulus.add((vise, "italic"))
+        etat[f]["a_faire"] = voulus
+    meilleurs: dict[str, tuple[float, Resultat]] = {}
+    for tour in range(5):
+        demandes = [(f, p, st) for f, e in etat.items() for p, st in e.pop("a_faire", ())]
+        if not demandes:
+            break
+        fichiers = polices_google.fichiers_styles([(google[f][5], p, st) for f, p, st in demandes])
+        for k, (f, p, st) in enumerate(demandes):
+            if avance is not None and k % 5 == 0 and avance() is False:
+                return None
+            etat[f][(p, st)] = -1.0
+            chemin = fichiers.get((google[f][5], p, st))
+            if not chemin:
+                continue
+            n = note(chemin)
+            if n is None:
+                continue
+            etat[f][(p, st)] = n
+            if f not in meilleurs or n > meilleurs[f][0]:
+                meilleurs[f] = (n, Resultat(styles[google[f][5]]["family"], False, st == "italic", 0, google[f][5],
+                                            google[f][6], chemin, p))
+        # les mieux placées : épaisseurs voisines de la meilleure, pas encore essayées
+        for f in sorted(meilleurs, key=lambda x: -meilleurs[x][0])[:14 if tour == 0 else 8]:
+            r = meilleurs[f][1]
+            poids = sorted(styles[r.google]["weights"])
+            i = poids.index(r.poids)
+            st = "italic" if r.italique else polices_google._normal(styles[r.google])[1]
+            voisins = {(poids[k], st) for k in (i - 1, i + 1) if 0 <= k < len(poids)}
+            etat[f]["a_faire"] = {v for v in voisins if v not in etat[f]}
+    return list(meilleurs.values())
+
+
 def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, liste: list | None = None,
              infos: dict | None = None, google: dict | None = None) -> list[Resultat]:
     """Les `nombre` polices les plus proches des lettres du masque (0..1 ou 0..255). progres(fait, total) peut
     renvoyer False pour arrêter. google : mémoire des polices Google (par défaut celle de l'option, vide si
-    l'option est désactivée). infos (dict) reçoit : "texte" (le texte vraiment comparé : en majuscules si l'image
-    semble l'être), "lettre_par_lettre" (bool)."""
+    l'option est désactivée) ; les meilleures d'entre elles ont toujours leur place dans la liste (à télécharger).
+    infos (dict) reçoit : "texte" (le texte vraiment comparé : en majuscules si l'image semble l'être),
+    "lettre_par_lettre" (bool)."""
     texte = texte.strip()
     m = masque.astype(np.float32)
     if m.max() > 1:
@@ -501,16 +778,29 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
     infos = {} if infos is None else infos
     tapees = [len(l) for l in sans_espaces(texte)]
     lettres_cible = lettres_image(cible, tapees)
-    par_lettre = [len(l) for l in lettres_cible] == tapees and sum(tapees) > 0
+
+    def complet(l):
+        return [len(x) for x in l] == tapees and sum(tapees) > 0
+    droit = _recadrer(redresser(cible))                    # texte tourné : remis à l'horizontale
+    if droit is not None and droit.shape != cible.shape:
+        essai = lettres_image(droit, tapees)
+        if complet(essai) or not complet(lettres_cible):
+            cible, lettres_cible = droit, essai
+    par_lettre = complet(lettres_cible)
     infos["lettre_par_lettre"] = par_lettre
     variantes = [texte] + ([texte.upper()] if texte.upper() != texte else [])
+    cibles = [lettres_cible]
+    penche = False
+    if par_lettre:
+        pente = pente_lettres(lettres_cible)
+        redressees = _redresser_lettres(lettres_cible, pente) if pente else None
+        if redressees is not None:
+            penche = True
+            cibles.append(redressees)
 
-    def note_memoire(t: str, fam: str, mem: dict | None = None) -> float | None:
-        if par_lettre:
-            e = glyphes_memoire(t, fam, mem)
-            return None if e is None else _comparer_lettres(lettres_cible, e, HAUT_TRI, epaisseur=False)
-        e = assembler(t, fam, mem)
-        return None if e is None else _comparer(cible, e, HAUT_TRI, epaisseur=False)
+    def note_lettres(e, h: int) -> float:
+        notes = [_comparer(a, b, h) for la, lb in zip(lettres_cible, e) for a, b in zip(la, lb)]
+        return float(_moyenne_sure(np.array([notes]))[0]) if notes else 0.0
 
     def note_police(t: str, f: QFont, h: int):
         """(note, empreinte du rendu) : deux styles au même rendu (style absent de la police) ont la même."""
@@ -518,74 +808,83 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
             e = glyphes_police(t, f)
             if e is None:
                 return None
-            return _comparer_lettres(lettres_cible, e, h), tuple((g.shape, round(float(g.sum()), 1))
-                                                                 for l in e for g in l)
+            return note_lettres(e, h), tuple((g.shape, round(float(g.sum()), 1)) for l in e for g in l)
         e = masque_texte(t, f)
         return None if e is None else (_comparer(cible, e, h), (e.shape, float(e.sum())))
+
+    def note_fichier(t: str, fichier: str, h: int) -> float | None:
+        if par_lettre:
+            e = glyphes_fichier(t, fichier, h * 2)
+            return None if e is None else note_lettres(e, h)
+        e = masque_fichier(t, fichier, h * 2)
+        return None if e is None else _comparer(cible, e, h)
 
     liste = familles() if liste is None else liste
     # polices gratuites de Google Fonts (option) : celles qui ne sont pas déjà installées
     from . import polices_google
     google = polices_google.memoire() if google is None else google
     installees = set(liste) | set(familles())
-    google = {f: v for f, v in google.items() if f not in installees}
-    total = len(liste) + len(google) + PREMIERS * (len(STYLES) - 1)
-    fait = 0
-    # passe 1 : toutes les polices, style normal, petite taille (le texte tapé, et aussi en majuscules)
-    tris = {t: [] for t in variantes}
+    gras = {k: v for k, v in polices_google.memoire_gras().items() if k[0] in google} if google else {}
     mem = memoire()
-    nouvelles = False
-    for fam in liste:
-        fait += 1
-        if fam not in mem:                              # première fois : la police est mise en mémoire
-            mettre_en_memoire(fam)
-            nouvelles = True
-        for t in variantes:
-            n = note_memoire(t, fam)
-            if n is not None:
-                tris[t].append((n, fam))
-        if progres is not None and fait % 20 == 0 and progres(fait, total) is False:
-            if nouvelles:
-                enregistrer_memoire()
+    manquent = [f for f in liste if f not in mem]
+    entrees = len(liste) + len(google) + len(gras)
+    total = len(manquent) + entrees * len(variantes) + (PREMIERS + GARDER + 120) * 12
+    fait = [0]
+
+    def avance(n: int = 0):
+        return progres(min(total, fait[0] + n), total) if progres is not None else None
+    for k, fam in enumerate(manquent):                  # première fois : la police est mise en mémoire
+        mettre_en_memoire(fam)
+        if k % 10 == 0 and avance(k) is False:
+            enregistrer_memoire()
             return []
-    if nouvelles:
+    if manquent:
         enregistrer_memoire()
-    for fam in google:
-        fait += 1
-        for t in variantes:
-            n = note_memoire(t, fam, google)
-            if n is not None:
-                tris[t].append((n, fam))
-        if progres is not None and fait % 20 == 0 and progres(fait, total) is False:
-            return []
+        mem = memoire()
+    fait[0] += len(manquent)
+    # passe 1 : toutes les polices, style normal, petite taille (le texte tapé, et aussi en majuscules)
+    # (les polices Google : aussi leurs styles gras) ; police installée et police Google de même nom : à part
+    toutes = [(("", f, 0), mem[f]) for f in liste] + [(("g", f, 0), v) for f, v in google.items()] \
+        + [(("g", f, p), v) for (f, p), v in gras.items()]
+    if len(_cadres) > 400_000:
+        _cadres.clear()
+    tris, encres = {}, {}
+    for t in variantes:
+        if par_lettre:
+            r = _tri_lettres(cibles, t, toutes, HAUT_TRI, avance)
+            if r is None:
+                return []
+            notes = r[0]
+            encres[t] = {f: float(e) for (f, _v), e in zip(toutes, r[1])}
+        else:
+            notes, encres[t] = [], {}
+            for k, (f, v) in enumerate(toutes):
+                if k % 20 == 0 and avance(k) is False:
+                    return []
+                e = assembler(t, f, {f: v[:4]})
+                notes.append(-1.0 if e is None else _comparer(cible, e, HAUT_TRI, epaisseur=False))
+                if e is not None:
+                    a = cible.mean() * cible.shape[1] / cible.shape[0]
+                    encres[t][f] = float(a / max(1e-3, e.mean() * e.shape[1] / e.shape[0]))
+        tris[t] = sorted(((float(n), f) for n, (f, _v) in zip(notes, toutes) if n >= 0), key=lambda x: -x[0])
+        fait[0] += entrees
 
     def niveau(t: str) -> float:                        # note moyenne des 20 meilleures polices
-        tris[t].sort(reverse=True)
         return float(np.mean([n for n, _f in tris[t][:20]])) if tris[t] else 0.0
     # en majuscules seulement si les lettres de l'image le sont nettement plus que le texte tapé
     texte = max(variantes, key=lambda t: niveau(t) * (1.0 if t == variantes[0] else 0.95))
     infos["texte"] = texte
     tri = tris[texte]
-    infos["tri"] = [f for _n, f in tri]
-    # passe 2 : les meilleures, avec gras, italique, gras italique (les polices Google : chargées pour l'occasion)
-    noms_google = {}
-    for _n, fam in tri[:PREMIERS]:
-        if fam in google:
-            vrai = polices_google.charger(fam)
-            if vrai:
-                noms_google[fam] = vrai
+    infos["tri"] = list(dict.fromkeys(f[1] for _n, f in tri))
+    # passe 2 : les meilleures installées, avec gras, italique, gras italique
     notes, lentes = [], []
-    for n_tri, fam in tri[:PREMIERS]:
-        if fam in google and fam not in noms_google:
-            continue
-        fam = noms_google.get(fam, fam)
-        if fam not in google and fam not in noms_google.values() and lente(fam):
-            # très lente à écrire : on garde sa note du tri
-            lentes.append((n_tri, Resultat(fam, False, False, 0)))
+    for n_tri, fam in [(n, f[1]) for n, f in tri if not f[0]][:PREMIERS]:
+        if lente(fam):
+            # très lente à écrire : on garde sa note du tri (un peu baissée : elle ignore l'épaisseur des traits)
+            lentes.append((n_tri * 0.97, Resultat(fam, False, False, 0)))
             continue
         vus = set()
         for poids, ital in STYLES:
-            fait += 1
             f = QFont(fam)
             f.setPixelSize(HAUT_RAPIDE * 2)
             f.setWeight(poids)
@@ -595,7 +894,8 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
                 continue
             vus.add(r[1])
             notes.append((r[0], fam, poids == QFont.Bold, ital))
-        if progres is not None and progres(fait, total) is False:
+        fait[0] += 12
+        if avance() is False:
             return []
     notes.sort(reverse=True)
     fins = []
@@ -603,23 +903,57 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
         r = Resultat(fam, gras, ital, 0)
         x = note_police(texte, r.police(HAUT_FIN * 2), HAUT_FIN)
         if x is not None:
-            # à ressemblance presque égale, une police déjà installée passe avant une police Google à installer
-            fins.append((x[0] * (0.99 if fam in noms_google.values() else 1.0), r))
+            fins.append((x[0], r))
+        fait[0] += 12
+        if avance() is False:
+            return []
     fins += lentes
+    # passe 2 des polices Google : leurs vrais styles (du plus fin au plus gras, italiques)
+    departs = {}                                        # famille -> son style gras, quand c'est lui le plus proche
+    noms = []
+    for _n, (g, fam, poids) in tri:
+        if g and fam not in noms:
+            noms.append(fam)
+            if poids:
+                departs[fam] = poids
+            if len(noms) >= PREMIERS_GOOGLE:
+                break
+    if noms:
+        def pas():
+            fait[0] += 12
+            return avance()
+        g = _noter_google(noms, google, {f[1]: e for f, e in encres[texte].items() if f[0] and not f[2]}, departs, penche, lambda c: note_fichier(texte, c, HAUT_RAPIDE), pas)
+        if g is None:
+            return []
+        g.sort(key=lambda t: -t[0])
+        for _n, r in g[:20]:
+            x = note_fichier(texte, r.fichier, HAUT_FIN)
+            if x is not None:
+                # à ressemblance presque égale, une police déjà installée passe avant une police à installer
+                fins.append((x * 0.99, r))
     fins.sort(key=lambda t: -t[0])
+    # déjà installée : la version à télécharger n'est proposée que si elle est nettement plus proche (style qui manque)
+    ici = {}
+    for n, r in fins:
+        if not r.google:
+            ici[r.famille] = max(n, ici.get(r.famille, 0))
+    fins = [(n, r) for n, r in fins if not r.google or r.famille not in installees
+            or n > 0.02 + max([v for f, v in ici.items() if f == r.famille or f.startswith(r.famille + " ")], default=0)]
     res, familles_vues = [], set()
-    inverse = {v: k for k, v in noms_google.items()}
     for n, r in fins:                    # une famille une fois (sa meilleure variante)
         if r.famille in familles_vues:
             continue
         familles_vues.add(r.famille)
         r.score = round(n * 100, 1)
-        if r.famille in inverse:
-            r.google, r.licence = polices_google.source(inverse[r.famille])
         res.append(r)
-        if len(res) >= nombre:
-            break
-    return res
+    # les meilleures à télécharger ont toujours leur place, même après beaucoup de polices installées
+    reserve = [r for r in res if r.google][:min(GOOGLE_MINI, nombre // 3)]
+    retenues = res[:nombre]
+    absentes = [r for r in reserve if r not in retenues]
+    if absentes:
+        gardees = [r for r in retenues if r in reserve or not r.google]
+        retenues = gardees[:nombre - len(absentes)] + absentes
+    return retenues
 
 
 def completer_memoire() -> int:

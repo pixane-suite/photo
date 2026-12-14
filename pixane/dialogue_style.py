@@ -38,6 +38,33 @@ def enregistrer_styles_perso(reglages, liste) -> None:
                                                  ensure_ascii=False))
 
 
+def dernier_style(reglages) -> Style:
+    """Le dernier style validé avec OK (proposé au prochain calque sans style)."""
+    try:
+        return Style.depuis_json(reglages.value("dernier_style", "{}"))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return Style()
+
+
+def derniers_effets(reglages) -> dict:
+    """{type d'effet: ses derniers réglages} : repris par « Ajouter »."""
+    try:
+        d = json.loads(reglages.value("derniers_effets", "{}"))
+        return {t: dict(r) for t, r in d.items() if t in TYPES}
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def retenir_style(reglages, style: Style) -> None:
+    if not style.effets:                 # « Tout enlever » : le dernier vrai style reste retenu
+        return
+    reglages.setValue("dernier_style", style.vers_json())
+    d = derniers_effets(reglages)
+    for e in style.vers_dict()["effets"]:
+        d[e["type"]] = e["reglages"]
+    reglages.setValue("derniers_effets", json.dumps(d, ensure_ascii=False))
+
+
 # ------------------------------------------------------------------ petits champs de réglage
 class Curseur(QWidget):
     """Curseur + case chiffrée, liés."""
@@ -168,6 +195,15 @@ class DialogueStyle(DialogueTravail):
         c = self.doc.calques[index]
         self.style: Style = c.style if c.style is not None else Style()
         self.angle_depart = self.style.angle_global()
+        self.repris = False
+        if c.style is None:                    # calque sans style : le dernier style validé est proposé
+            dernier = dernier_style(fenetre.reglages)
+            if dernier.effets:
+                angles = [x.style.angle_global() for x in self.doc.calques if x.style is not None]
+                angle = next((a for a in angles if a is not None), None)
+                self.style = dernier if angle is None else dernier.avec_angle_global(angle)
+                self.angle_depart = self.style.angle_global()
+                self.repris = True
         self._attente = QTimer(self, singleShot=True, interval=40)
         self._attente.timeout.connect(self._apercu)
         self._fini = False
@@ -198,6 +234,11 @@ class DialogueStyle(DialogueTravail):
         milieu = QHBoxLayout()
         gauche = QVBoxLayout()
         gauche.addWidget(QLabel(tr("Effets du calque :")))
+        if self.repris:
+            info = QLabel(tr("Ton dernier style est repris. « Tout enlever » : repartir de zéro."))
+            info.setObjectName("discret")
+            info.setWordWrap(True)
+            lay.addWidget(info)
         self.liste = QListWidget()
         self.liste.setFixedWidth(230)
         self.liste.currentRowChanged.connect(self._effet_choisi)
@@ -266,6 +307,8 @@ class DialogueStyle(DialogueTravail):
 
         self._remplir_galerie()
         self._remplir_liste(0)
+        if self.repris:
+            self._attente.start()              # aperçu du style repris
         self.bloqueur = Bloqueur(fenetre, fenetre.canevas)
         QApplication.instance().installEventFilter(self.bloqueur)
         fenetre.canevas.poignee_sol_bouge.connect(self._poignee_bouge)
@@ -447,7 +490,12 @@ class DialogueStyle(DialogueTravail):
         self._mettre_style(st, liste=False)
 
     def _ajouter(self, type_):
-        e = Effet.nouveau(type_)
+        # avec les réglages de la dernière fois (les réglages inconnus sont ignorés)
+        retenus = derniers_effets(self.f.reglages).get(type_, {})
+        try:
+            e = Effet.depuis_dict({"type": type_, "actif": True, "reglages": {**Effet.nouveau(type_).reglages, **retenus}})
+        except (ValueError, TypeError, KeyError):
+            e = Effet.nouveau(type_)
         angle = self.style.angle_global()
         if angle is not None and e.reglages.get("global"):
             e = replace(e, reglages={**e.reglages, "angle": angle})
@@ -539,6 +587,7 @@ class DialogueStyle(DialogueTravail):
     def accept(self):
         self._terminer()
         style = None if self.style.vide() and not self.style.effets else self.style
+        retenir_style(self.f.reglages, self.style)
         self.doc.appliquer_etat(self.avant)
         self.doc.modifie = self.modifie_avant
         calques = list(self.doc.calques)

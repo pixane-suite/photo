@@ -401,8 +401,17 @@ class PanneauTexte(QScrollArea):
             ligne.addWidget(c)
         self.lissage = QCheckBox(tr("Bords lissés"))
         self.lissage.setToolTip(tr("Décoché : lettres aux bords nets, pixel par pixel (sans lissage)"))
-        self.lissage.toggled.connect(lambda oui: self._changer("lissage", oui))
+        self.lissage.toggled.connect(lambda oui: (self._changer("lissage", oui), self.renfort.setEnabled(oui)))
         ligne.addWidget(self.lissage)
+        ligne.addStretch(1)
+        lay.addLayout(ligne)
+        ligne = QHBoxLayout()
+        ligne.addWidget(QLabel(tr("Renforcer les bords")))
+        self.renfort = self._entier(0, 100, " %", "renfort")
+        self.renfort.setSingleStep(10)
+        self.renfort.setToolTip(tr("Lettres plus nettes : le bord passe plus vite du plein au vide, et les traits fins "
+                                   "gagnent un peu de force. Utile surtout pour les petits textes ; 0 % : normal."))
+        ligne.addWidget(self.renfort)
         ligne.addStretch(1)
         lay.addLayout(ligne)
 
@@ -629,6 +638,8 @@ class PanneauTexte(QScrollArea):
             for champ, c in self.opentype.items():
                 c.setChecked(getattr(t, champ))
             self.lissage.setChecked(t.lissage)
+            self.renfort.setValue(round(t.renfort))
+            self.renfort.setEnabled(t.lissage)
             self.vertical.setChecked(t.vertical)
             self.cadre.setChecked(t.cadre_l > 0)
             self.cadre_l.setValue(round(t.cadre_l) if t.cadre_l > 0 else 1)

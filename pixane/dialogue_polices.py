@@ -18,6 +18,18 @@ ECHANTILLON = QSize(460, 64)
 
 def echantillon(texte: str, r: ps.Resultat, taille: QSize = ECHANTILLON) -> QPixmap:
     """Le texte écrit avec cette police, noir sur blanc, ajusté à la case."""
+    if r.fichier:                              # police Google : écrite d'après son fichier (pas encore installée)
+        from PIL import Image
+        m = ps.masque_fichier(texte, r.fichier, 96)
+        if m is not None:
+            k = min((taille.width() - 16) / m.shape[1], (taille.height() - 12) / m.shape[0])
+            w, h = max(1, round(m.shape[1] * k)), max(1, round(m.shape[0] * k))
+            a = np.full((taille.height(), taille.width()), 255, np.uint8)
+            y = (taille.height() - h) // 2
+            a[y:y + h, 8:8 + w] = 255 - (np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize(
+                (w, h), Image.LANCZOS), np.float32) * (235 / 255)).astype(np.uint8)
+            return QPixmap.fromImage(QImage(a.data, taille.width(), taille.height(), taille.width(),
+                                            QImage.Format_Grayscale8).copy())
     img = QImage(taille, QImage.Format_ARGB32_Premultiplied)
     img.fill(QColor(255, 255, 255))
     p = QPainter(img)
@@ -95,6 +107,13 @@ class FenetrePolices(DialogueTravail):
         self.liste.itemDoubleClicked.connect(lambda _it: self._finir(
             "remplacer" if remplacer else "appliquer" if peut_appliquer else "creer"))
         lay.addWidget(self.liste, 1)
+        from . import polices_google
+        self.b_google = QPushButton(tr("Chercher aussi parmi les polices gratuites de Google Fonts…"))
+        self.b_google.setToolTip(tr("Pixane Photo les télécharge une fois, en arrière-plan ; la police la plus proche "
+                                    "s'installe ensuite d'un clic."))
+        self.b_google.clicked.connect(self._activer_google)
+        self.b_google.setVisible(not polices_google.active() and hasattr(parent, "a_option_google"))
+        lay.addWidget(self.b_google)
         bas = QHBoxLayout()
         self.b_appliquer = QPushButton(tr("Appliquer au texte choisi"))
         self.b_appliquer.setVisible(peut_appliquer)
@@ -141,6 +160,15 @@ class FenetrePolices(DialogueTravail):
             if self._lecteur.lire(masque):
                 self.texte.setPlaceholderText(tr("Lecture des lettres…"))
                 self.etat.setText(tr("Windows lit les lettres de l'image…"))
+
+    def _activer_google(self) -> None:
+        """Option « Polices gratuites Google Fonts » cochée d'ici (avec sa question : taille, source, licences)."""
+        from . import polices_google
+        self.parent().a_option_google.setChecked(True)
+        if polices_google.active():
+            self.b_google.setVisible(False)
+            self.etat.setText(tr("Polices Google Fonts : téléchargement en arrière-plan (quelques minutes). Relance "
+                                 "ensuite la recherche."))
 
     def _lu(self, texte: str) -> None:
         self.texte.setPlaceholderText(tr("ex. DISCO"))
@@ -230,7 +258,9 @@ class FenetrePolices(DialogueTravail):
 
     @staticmethod
     def _libelle(r: ps.Resultat) -> str:
-        style = " ".join(x for x in (tr("gras") if r.gras else "", tr("italique") if r.italique else "") if x)
+        poids = {100: tr("très fin"), 200: tr("très fin"), 300: tr("fin"), 500: tr("un peu gras"), 600: tr("demi-gras"),
+                 700: tr("gras"), 800: tr("extra-gras"), 900: tr("très gras")}.get(r.poids, "") if r.google else ""
+        style = " ".join(x for x in (tr("gras") if r.gras else poids, tr("italique") if r.italique else "") if x)
         texte = f"{r.famille}{'  ·  ' + style if style else ''}\n" + tr("ressemblance : {n} %", n=round(r.score))
         if r.google:
             texte += "\n" + tr("gratuite, pas installée (Google Fonts, {licence})", licence=r.licence or "OFL")
@@ -270,7 +300,12 @@ class FenetrePolices(DialogueTravail):
         if not fichiers:
             self.etat.setText(tr("Installation impossible : aucun fichier de police reçu."))
             return False
-        r.famille, r.google = famille, ""
+        # le style trouvé (« Montserrat Black »…), pas seulement la famille
+        voulu = polices_google.NOMS_POIDS.get(r.poids, "Regular") + ("Italic" if r.italique else "")
+        choisi = next((f for f in fichiers if str(f).rsplit("-", 1)[-1].lower() == f"{voulu}.ttf".lower()), "")
+        nom, gras, italique = polices_google.nom_style(choisi) if choisi else ("", False, False)
+        r.famille, r.google, r.fichier = nom or famille, "", ""
+        r.gras, r.italique = gras, italique if nom else r.italique
         it = self.liste.currentItem()
         if it is not None:
             it.setText(self._libelle(r))

@@ -74,6 +74,7 @@ class Texte:
     fractions: bool = False          # 1/2 -> ½ (si la police le permet)
     chiffres_anciens: bool = False   # chiffres elzéviriens (si la police en a)
     lissage: bool = True             # bords lissés ; False : pixels nets (crénelés)
+    renfort: float = 0.0             # bords renforcés, 0 à 100 : lettres plus nettes et un peu plus fortes
     # ---- paragraphe
     vertical: bool = False           # lettres les unes sous les autres, colonnes de droite à gauche
     cadre_l: float = 0.0             # texte en cadre : largeur du cadre en px (0 : texte libre)
@@ -1001,12 +1002,57 @@ def _dessiner_ombre(p: QPainter, t: Texte, silhouette: QPainterPath, largeur: in
     p.restore()
 
 
-def dessiner(p: QPainter, t: Texte, largeur: int, hauteur: int):
-    """Dessine le texte et ses effets avec le peintre `p` (coordonnées de l'image)."""
+def _dessiner_renforce(p: QPainter, t: Texte, m: Mise, largeur: int, hauteur: int):
+    """Fond, contour et lettres aux bords renforcés : les pixels à moitié couverts du bord (ceux qui donnent un air
+    flou) deviennent presque pleins ou presque vides, et les traits fins gagnent un peu de force."""
+    n = min(100.0, max(0.0, t.renfort)) / 100
+    tr = transformation(t)
+    page = QRectF(0, 0, largeur, hauteur).toAlignedRect()
+
+    def poser(chemin: QPainterPath, couleur: str, trait: float = 0.0):
+        zone = tr.map(chemin).boundingRect().adjusted(-2 - 2 * trait, -2 - 2 * trait, 2 + 2 * trait, 2 + 2 * trait)
+        zone = zone.toAlignedRect().intersected(page)
+        if zone.isEmpty():
+            return
+        masque = QImage(zone.size(), QImage.Format_Alpha8)
+        masque.fill(0)
+        q = QPainter(masque)
+        q.setRenderHint(QPainter.Antialiasing)
+        q.setTransform(tr * QTransform.fromTranslate(-zone.x(), -zone.y()))
+        if trait:
+            q.strokePath(chemin, QPen(QColor(0, 0, 0), trait, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        else:
+            q.fillPath(chemin, QColor(0, 0, 0))
+        q.end()
+        lb = masque.bytesPerLine()
+        a = np.frombuffer(masque.constBits(), np.uint8, count=zone.height() * lb).reshape(zone.height(), lb)
+        a = a[:, :zone.width()].astype(np.float32) / 255
+        a = np.clip((a - 0.5) * (1 + 3 * n) + 0.5 + 0.35 * n * (a > 0), 0, 1)
+        c = QColor(couleur)
+        a *= c.alphaF()
+        rgba = np.empty((zone.height(), zone.width(), 4), np.uint8)
+        rgba[:] = (c.red(), c.green(), c.blue(), 0)
+        rgba[:, :, 3] = np.rint(a * 255)
+        p.drawImage(zone.topLeft(), QImage(rgba.data, zone.width(), zone.height(), zone.width() * 4,
+                                           QImage.Format_RGBA8888))
+    if m.fond is not None:
+        poser(m.fond, t.fond_couleur)
+    if t.contour and t.contour_epaisseur > 0:
+        poser(m.chemin, t.contour_couleur, 2 * t.pct(t.contour_epaisseur))
+    for chemin, couleur in m.morceaux:
+        poser(chemin, couleur)
+
+
+def dessiner(p: QPainter, t: Texte, largeur: int, hauteur: int, pixels: bool = False):
+    """Dessine le texte et ses effets avec le peintre `p` (coordonnées de l'image). pixels : vers une image (les
+    bords renforcés n'ont de sens que là ; en SVG les lettres restent des formes)."""
     m = mise(t)
     p.setRenderHint(QPainter.Antialiasing, t.lissage)
     if t.ombre:
         _dessiner_ombre(p, t, _silhouette(t, m), largeur, hauteur)
+    if pixels and t.lissage and t.renfort > 0:
+        _dessiner_renforce(p, t, m, largeur, hauteur)
+        return
     p.save()
     p.setTransform(transformation(t), True)
     if m.fond is not None:
@@ -1026,6 +1072,6 @@ def rendre(t: Texte, largeur: int, hauteur: int) -> QImage:
     img = QImage(largeur, hauteur, QImage.Format_ARGB32_Premultiplied)
     img.fill(Qt.transparent)
     p = QPainter(img)
-    dessiner(p, t, largeur, hauteur)
+    dessiner(p, t, largeur, hauteur, pixels=True)
     p.end()
     return img

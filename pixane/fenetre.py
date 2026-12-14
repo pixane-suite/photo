@@ -422,7 +422,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if actif:
             if QMessageBox.question(self, tr("Polices gratuites Google Fonts"), tr(
                     "Pour comparer aussi les polices gratuites de Google Fonts, Pixane Photo télécharge une fois le "
-                    "style normal de chacune (environ 1 960 familles, environ 100 Mo), depuis Fontsource "
+                    "style normal et les styles gras de chacune (environ 1 960 familles, environ 200 Mo), depuis Fontsource "
                     "(api.fontsource.org et cdn.jsdelivr.net), puis prépare leur liste en arrière-plan (quelques "
                     "minutes).\n\nLicences : presque toutes OFL, gratuites, usage commercial compris. Elles ne sont "
                     "pas installées dans Windows : seulement celle que tu choisis, avec « Télécharger et installer ».\n\n"
@@ -834,7 +834,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         a.setCheckable(True)
         a.setChecked(self.reglages.value("polices_google", False, type=bool))
         a.setToolTip(tr("Coché : Trouver une police semblable compare aussi les polices gratuites de Google Fonts "
-                        "(téléchargées une fois : environ 100 Mo, licences libres) ; celle que tu choisis s'installe "
+                        "(téléchargées une fois : environ 200 Mo, licences libres) ; celle que tu choisis s'installe "
                         "d'un clic. Décoché : leur dossier est effacé."))
         a.toggled.connect(lambda v: self.option_google(v))
         # option choisie à l'installation (case « Orthographe et césure » et ses langues), modifiable ici

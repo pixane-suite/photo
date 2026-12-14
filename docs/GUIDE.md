@@ -440,9 +440,12 @@ ressemblent le plus (sans Internet, rien n'est téléchargé).
 - **Polices gratuites Google Fonts** (option, décochée d'office : case à l'installation, ou **Affichage > Polices
   gratuites Google Fonts**, ou Édition > Préférences) : la recherche compare aussi les **polices gratuites de Google
   Fonts** (environ 1 960 familles, licences libres, surtout OFL : usage commercial compris).
-  - Une seule fois, en arrière-plan : Pixane Photo télécharge le style normal de chacune (**environ 100 Mo**, depuis
+  - Une seule fois, en arrière-plan : Pixane Photo télécharge le style normal et les styles gras de chacune (**environ 200 Mo**, depuis
     Fontsource : api.fontsource.org et cdn.jsdelivr.net) dans `%LOCALAPPDATA%\Pixane\polices-google`, puis prépare
     leur liste (quelques minutes). Elles ne sont **pas installées** dans Windows : elles servent à comparer.
+  - Les titres **très gras** (Montserrat Black, Poppins Bold…) et penchés sont reconnus dans leur vrai style : pendant la
+    recherche, Pixane Photo télécharge les quelques styles qui lui manquent (environ 50 Ko chacun).
+  - Les **meilleures polices à télécharger** ont toujours leur place dans la liste (jusqu'à 4).
   - Dans les résultats, une police Google pas installée est marquée **« gratuite, pas installée (Google Fonts,
     licence) »**. **Télécharger et installer** : tous ses styles (gras, italique…) sont installés dans Windows pour
     ton compte (sans droits d'administrateur), utilisables tout de suite dans Pixane Photo et tes autres programmes.
@@ -1141,6 +1144,8 @@ calque…**. La photo montre le résultat en direct ; **OK** garde le style (une
   seul, Néon, Or, Chrome, Relief, Gravé, Feu, Bonbon, Verre, Ombre longue, Contour double, Arc-en-ciel, Glitch,
   Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré. Les vignettes sont calculées **sur votre calque**. Un
   clic l'essaie, puis chaque effet reste réglable.
+- **Dernier style retenu** : sur un calque sans style, la fenêtre s'ouvre avec le dernier style validé par OK (**Tout
+  enlever** : repartir de zéro ; **Annuler** : rien ne change). Un effet ajouté reprend ses derniers réglages.
 - **Plusieurs fois le même effet** (deux contours, trois ombres…) : bouton ⧉. Le premier de la liste passe devant.
   ▲ / ▼ changent l'ordre, ✕ supprime, la case à cocher éteint un effet sans le perdre.
 - **Remplissage** : opacité du contenu seul, les effets restent. À 0 % : il ne reste que le contour ou l'ombre
@@ -1212,6 +1217,7 @@ Outil **Texte** (touche **T**, icône « T » dans la barre d'outils). Le pannea
 | **Ici** | Crénage à la main entre les deux lettres autour du curseur, en millièmes de la taille (aussi **Alt+flèches** dans la case, **Ctrl+Alt+flèches** : 5 fois plus) |
 | **Ligatures, Fractions, Chiffres anciens** | Options de la police (OpenType) : fi/fl liés, 1/2 → ½, chiffres de hauteurs variées. Sans effet si la police ne les a pas |
 | **Bords lissés** | Décoché : bords nets pixel par pixel (pour le pixel art ou les petits textes) |
+| **Renforcer les bords** | 0 à 100 % : lettres plus nettes et un peu plus fortes, sans crénelage (surtout pour les petits textes) |
 | **Texte vertical** | Lettres les unes sous les autres ; chaque ligne devient une colonne (de droite à gauche) |
 | **Texte en cadre** | Les lignes se coupent toutes seules à la **largeur du cadre** ; **hauteur du cadre** : ce qui dépasse est caché (0 = auto : selon le texte) |
 | **Retrait / Entre paragraphes** | Alinéa de la première ligne de chaque paragraphe ; espace ajouté entre les paragraphes (% de la taille) |

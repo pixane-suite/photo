@@ -5,8 +5,8 @@ les polices de Google Fonts fichier par fichier, avec la licence de chacune (pre
 Apache-2.0, UFL-1.0 : toutes gratuites, usage commercial compris).
 
 - Une seule fois (processus d'arrière-plan, comme la mémoire des polices installées) : la liste, puis le style
-  normal de chaque famille (alphabet latin, environ 50 Ko chacune, environ 100 Mo en tout) dans
-  %LOCALAPPDATA%\\Pixane\\polices-google ; puis sa mémoire des polices (les lettres de chaque police, comme
+  normal de chaque famille (alphabet latin, environ 50 Ko chacune, environ 140 Mo en tout) dans
+  %LOCALAPPDATA%\\Pixane\\polices-google, et leurs styles gras (environ 60 Mo, dossier « styles ») ; puis sa mémoire des polices (les lettres de chaque police, comme
   polices.memoire). Les polices ne sont pas installées dans Windows : elles servent seulement à comparer.
 - Recherche : comparées comme les polices installées ; celles du haut du classement sont chargées dans Pixane le
   temps de la recherche (QFontDatabase.addApplicationFont), puis retirées.
@@ -20,6 +20,7 @@ import os
 import pickle
 import re
 import time
+import urllib.error
 import urllib.request
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -259,13 +260,136 @@ def liberer() -> None:
     _chargees.clear()
 
 
+def dossier_styles() -> Path:
+    return dossier() / "styles"
+
+
+# ------------------------------------------------------------------ styles gras (affiches, titres, réseaux sociaux)
+_gras: dict | None = None
+_date_gras = None
+
+
+def _fichier_gras() -> Path:
+    return dossier_styles() / "gras.memoire"
+
+
+def poids_gras(x: dict) -> list[int]:
+    """Les épaisseurs d'une famille gardées en plus du style normal : le gras, et le très gras s'il existe. Très
+    épaissie, une police change trop pour être reconnue d'après son style normal."""
+    res = []
+    for vise, mini in ((700, 600), (900, 800)):
+        p = min(x["weights"], key=lambda v: abs(v - vise))
+        if p >= mini and p not in res and p != _normal(x)[0]:
+            res.append(p)
+    return res
+
+
+def memoire_gras(forcer: bool = False) -> dict:
+    """{(famille, épaisseur): (comme la mémoire des polices installées..., id, licence, date)} ; vide si l'option
+    est désactivée ou pas encore prête."""
+    global _gras, _date_gras
+    if not forcer and not active():
+        return {}
+    try:
+        date = _fichier_gras().stat().st_mtime
+    except OSError:
+        return {}
+    if _gras is None or date != _date_gras:
+        try:
+            d = pickle.loads(zlib.decompress(_fichier_gras().read_bytes()))
+            _gras = d["familles"] if d.get("version") == VERSION else {}
+        except Exception:
+            _gras = {}
+        _date_gras = date
+    return _gras
+
+
+def preparer_gras(progres=None, arret=None) -> int:
+    """Télécharge (une fois, environ 60 Mo) les styles gras et met leurs lettres en mémoire. Rien à refaire ensuite,
+    sauf pour les polices modifiées. Renvoie le nombre de styles en mémoire."""
+    from . import polices_semblables as ps
+    noms = {v[5]: f for f, v in memoire(forcer=True).items()}        # id -> famille (celles de la recherche)
+    voulus = {(noms[x["id"]], p): x for x in liste() if x["id"] in noms for p in poids_gras(x)}
+    mem = {k: v for k, v in memoire_gras(forcer=True).items()
+           if k in voulus and v[7] == voulus[k].get("lastModified")}
+    manquent = [k for k in voulus if k not in mem]
+    if not manquent and len(mem) == len(memoire_gras(forcer=True)):
+        return len(mem)
+
+    def enregistrer():
+        f = _fichier_gras()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.part")
+        tmp.write_bytes(zlib.compress(pickle.dumps({"version": VERSION, "familles": mem}, protocol=4), 6))
+        os.replace(tmp, f)
+    for k in range(0, len(manquent), 48):
+        if arret is not None and arret():
+            break
+        lot = manquent[k:k + 48]
+        demandes = {c: (voulus[c]["id"], c[1], _normal(voulus[c])[1]) for c in lot}
+        fichiers = fichiers_styles(list(demandes.values()))
+        if not fichiers:                              # pas de connexion : la suite au prochain démarrage
+            break
+        for c in lot:
+            f = fichiers.get(demandes[c])
+            entree = ps.lettres_fichier(f) if f else None
+            if entree is not None:
+                x = voulus[c]
+                mem[c] = tuple(entree) + (x["id"], x.get("license", ""), x.get("lastModified"))
+        if progres is not None:
+            progres(min(k + 48, len(manquent)), len(manquent))
+        if k and k % 480 == 0:
+            enregistrer()
+    enregistrer()
+    return len(mem)
+
+
+def fichiers_styles(demandes: list[tuple[str, int, str]]) -> dict[tuple[str, int, str], str]:
+    """Fichiers de ces styles (identifiant, épaisseur, "normal" ou "italic") : le style normal est déjà là, les
+    autres sont téléchargés (environ 50 Ko chacun) et gardés. Un style introuvable ou sans connexion : absent."""
+    normaux = {x["id"]: _normal(x) for x in liste()}
+    d = dossier_styles()
+    d.mkdir(parents=True, exist_ok=True)
+    en_panne = []
+
+    def un(dem):
+        ident, poids, style = dem
+        if normaux.get(ident) == (poids, style):
+            f = dossier() / "normal" / f"{ident}.ttf"
+            return str(f) if f.is_file() else ""
+        f = d / f"{ident}-{poids}-{style}.ttf"
+        if f.is_file():
+            return str(f)
+        if len(en_panne) >= 3:                        # pas de connexion : inutile d'attendre pour chaque police
+            return ""
+        try:
+            req = urllib.request.Request(FICHIER_URL.format(id=ident, poids=poids, style=style),
+                                         headers={"User-Agent": AGENT})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                octets = r.read()
+        except OSError as e:
+            if not isinstance(e, urllib.error.HTTPError):
+                en_panne.append(1)
+            return ""
+        if octets[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+            return ""
+        tmp = f.with_suffix(f".{os.getpid()}.part")
+        tmp.write_bytes(octets)
+        os.replace(tmp, f)
+        return str(f)
+    demandes = list(dict.fromkeys(demandes))
+    with ThreadPoolExecutor(12) as ex:
+        return {dem: f for dem, f in zip(demandes, ex.map(un, demandes)) if f}
+
+
 def effacer() -> None:
     """Option décochée : le dossier des polices Google est effacé."""
-    global _memoire, _date
+    global _memoire, _date, _gras, _date_gras
     import shutil
     liberer()
     shutil.rmtree(dossier(), ignore_errors=True)
     _memoire, _date = None, None
+    _gras, _date_gras = None, None
 
 
 # ------------------------------------------------------------------ installer une police
@@ -275,6 +399,17 @@ def _nom_fichier(texte: str) -> str:
 
 NOMS_POIDS = {100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold",
               700: "Bold", 800: "ExtraBold", 900: "Black"}
+
+
+def nom_style(fichier: str) -> tuple[str, bool, bool]:
+    """(nom de famille Windows, gras, italique) de ce fichier : « Montserrat Black » est une famille à part entière
+    pour Windows, « Montserrat » en gras n'en est pas une."""
+    from PIL import ImageFont
+    try:
+        famille, style = ImageFont.truetype(fichier, 20).getname()
+    except (OSError, ValueError):
+        return "", False, False
+    return famille or "", "bold" in (style or "").lower().split(), "italic" in (style or "").lower()
 
 
 def installer(ident: str, progres=None) -> tuple[str, list[str]]:
@@ -363,6 +498,7 @@ if __name__ == "__main__":                       # processus d'arrière-plan lan
             n = telecharger(progres=lambda f, t: verrou.touch() if f % 50 == 0 else None,
                             forcer="--forcer" in sys.argv)
             preparer_memoire(progres=lambda f, t: verrou.touch() if f % 50 == 0 else None)
+            preparer_gras(progres=lambda f, t: verrou.touch())
         finally:
             verrou.unlink(missing_ok=True)
         sys.exit(0)
