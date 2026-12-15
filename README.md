@@ -310,6 +310,11 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   ouvertes et enregistrées, actions des menus, avertissements et erreurs. Si Pixane Photo **plante**, ou si sa
   fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de calcul. En cas de
   problème, c'est ce fichier qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
+- **Aide > Préparer un rapport pour l'auteur…** : un fichier .zip sur le **Bureau**, avec ce que vous écrivez (ce qui
+  s'est passé, votre avis), la description du PC (Windows, processeur, mémoire, cartes graphiques et pilotes, écrans,
+  logiciels Pixane installés) et les journaux des 7 derniers jours : logiciels de la Suite, installateurs, moteur IA.
+  Ni photo, ni vidéo, ni projet ; le nom de votre compte Windows et celui du PC sont remplacés. **Rien n'est envoyé** :
+  ouvrez-le pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une Issue sur GitHub).
 - **Fichier > Exporter sous…** (Ctrl+Alt+Maj+W) : une copie **pour un envoi normal** (imprimeur, ami, clé USB) :
   pleine taille, pleine qualité, résolution, profil de couleur et informations de l'appareil photo gardés. JPEG, PNG
   (avec la transparence), TIFF, WebP, AVIF ou SVG. La photo ouverte ne change pas (elle reste à enregistrer si elle a été

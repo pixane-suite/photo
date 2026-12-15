@@ -9,4 +9,7 @@ Prochain installateur : **numéro supérieur à 0.33.0**, sinon la mise à jour 
 
 ## Nouveautés
 
+- **Aide > Préparer un rapport pour l'auteur** : un .zip sur le Bureau avec votre avis, la description du PC et les journaux
+  (logiciels, installateurs, moteur IA) ; rien n'est envoyé, vous l'envoyez vous-même. Le nom du compte Windows est remplacé.
+
 ## Corrections

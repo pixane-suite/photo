@@ -87,6 +87,8 @@ DisableWelcomePage=no
 WizardImageFile=images\accueil-fr-202x386.png,images\accueil-fr-269x515.png,images\accueil-fr-336x643.png,images\accueil-fr-403x772.png,images\accueil-fr-430x824.png,images\accueil-fr-534x1022.png
 WizardSmallImageFile=images\logo-58.png,images\logo-77.png,images\logo-97.png,images\logo-116.png,images\logo-124.png,images\logo-143.png,images\logo-159.png
 Compression=lzma2/max
+; journal de l'installation dans %TEMP% (Setup Log …txt), repris par Aide > Préparer un rapport pour l'auteur
+SetupLogging=yes
 SolidCompression=yes
 ; Installateur 64 bits : il voit le vrai C:\Windows\System32 (nvidia-smi du pilote NVIDIA). Un installateur
 ; 32 bits ne le voyait pas et annonçait « aucune carte graphique » (constaté le 08/11/2026).

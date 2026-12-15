@@ -19,7 +19,7 @@ from PySide6.QtGui import (QAction, QActionGroup, QColor, QDesktopServices, QIco
                            QTransform, QUndoStack)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDockWidget, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSizePolicy, QSlider,
-                               QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox)
+                               QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox, QPlainTextEdit)
 
 from .fenetre_travail import DialogueTravail
 from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
@@ -943,6 +943,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         a = self._action(m, tr("Ouvrir le dossier des journaux"), None, journal_bord.ouvrir_dossier, "a_journaux")
         a.setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
                         "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."))
+        a = self._action(m, tr("Préparer un rapport pour l'auteur…"), None, self.preparer_rapport, "a_rapport")
+        a.setToolTip(tr("Un fichier .zip sur le Bureau, avec votre avis, la description du PC et les journaux : à "
+                        "envoyer vous-même si vous le voulez (rien n'est envoyé tout seul)."))
         m.setToolTipsVisible(True)
         self._action(m, tr("À propos de Pixane Photo"), None, self.a_propos)
 
@@ -3870,6 +3873,49 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._detourage(tr("Supprimer l'arrière-plan"), suite)
 
     # ================================================================ aide : à propos, mises à jour
+    def preparer_rapport(self):
+        """Aide > Préparer un rapport pour l'auteur : avis + PC + journaux dans un .zip sur le Bureau (pixane/rapport.py)."""
+        from . import __version__, rapport
+        d = QDialog(self)
+        d.setWindowTitle(tr("Préparer un rapport pour l'auteur"))
+        lay = QVBoxLayout(d)
+        explication = QLabel(tr("Un fichier .zip est créé sur le Bureau. Il contient ce que vous écrivez ci-dessous, la "
+                                "description du PC (Windows, processeur, mémoire, carte graphique) et les journaux des "
+                                "logiciels Pixane, de l'installation et du moteur IA des 7 derniers jours.\n\n"
+                                "Rien n'est envoyé : vous pouvez l'ouvrir et le lire, puis l'envoyer vous-même (courriel, "
+                                "messagerie ou message sur la page GitHub du logiciel). Il ne contient ni photo, ni vidéo, "
+                                "et le nom de votre compte Windows est remplacé."))
+        explication.setWordWrap(True)
+        lay.addWidget(explication)
+        lay.addWidget(QLabel(tr("Ce qui s'est passé, ce qui marche ou pas, votre avis (facultatif) :")))
+        texte = QPlainTextEdit()
+        texte.setPlaceholderText(tr("Par exemple : l'installation s'est bien passée ; Effacer a planté sur une grande "
+                                    "photo ; Agrandir est lent…"))
+        texte.setMinimumSize(520, 200)
+        lay.addWidget(texte)
+        boutons = QDialogButtonBox()
+        boutons.addButton(tr("Préparer le rapport"), QDialogButtonBox.AcceptRole)
+        boutons.addButton(QDialogButtonBox.Cancel)
+        boutons.accepted.connect(d.accept)
+        boutons.rejected.connect(d.reject)
+        lay.addWidget(boutons)
+        if d.exec() != QDialog.Accepted:
+            return
+        cible = rapport.bureau() / rapport.nom_fichier("Pixane Photo")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            rapport.fabriquer(cible, "Pixane Photo", __version__, texte.toPlainText())
+        except OSError as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, tr("Préparer un rapport pour l'auteur"),
+                                tr("Le rapport n'a pas pu être écrit : {erreur}", erreur=str(e)))
+            return
+        QApplication.restoreOverrideCursor()
+        QProcess.startDetached("explorer.exe", ["/select,", str(cible)])
+        QMessageBox.information(self, tr("Préparer un rapport pour l'auteur"),
+                                tr("Le rapport est prêt sur le Bureau :\n{nom}\n\nVous pouvez l'ouvrir pour le lire, "
+                                   "puis l'envoyer.", nom=cible.name))
+
     def a_propos(self):
         icone_app = QApplication.instance().windowIcon()
         APropos(icone_app.pixmap(96, 96) if not icone_app.isNull() else None, self, self.couleurs).exec()

@@ -214,6 +214,11 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   warnings and errors. If Pixane Photo **crashes**, or if its window **stops responding** for 10 seconds, it writes
   there what each of its threads was doing. If you have a problem, attach this file to your message. Kept 14 days;
   **nothing is sent** anywhere.
+- **Help > Prepare a report for the author…**: a .zip file on the **Desktop**, with what you write (what happened,
+  your opinion), the PC description (Windows, processor, memory, graphics cards and drivers, screens, installed Pixane
+  programs) and the logs of the last 7 days: programs of the Suite, installers, AI engine. No photo, video or project;
+  your Windows account name and the PC name are replaced. **Nothing is sent**: open it to read it, then send it
+  yourself (e-mail, messaging, or attached to an Issue on GitHub).
 - **File > Export as…** (Ctrl+Alt+Shift+W): a copy **for a normal send** (printer, friend, USB stick): full size,
   full quality, resolution, colour profile and camera information kept. JPEG, PNG (with transparency), TIFF, WebP, AVIF or SVG.
   The open photo does not change (it still needs saving if it was modified); Pixane Photo never offers to overwrite the
