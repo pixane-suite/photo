@@ -754,6 +754,14 @@ class InterfacePlusMixin:
         etat = self.reglages.value("etat_fenetre", "")
         if etat:
             self.restoreState(QByteArray(base64.b64decode(etat)))
+        # taille, position et état (agrandie, plein écran) de la fenêtre à la dernière fermeture ; Qt la ramène sur un
+        # écran visible si celui d'avant n'est plus branché
+        geometrie = self.reglages.value("geometrie_fenetre", "")
+        if geometrie:
+            try:
+                self.restoreGeometry(QByteArray(base64.b64decode(geometrie)))
+            except (ValueError, TypeError):
+                pass
         self.accueil = Accueil(self)
         self.accueil.ouvrir_fichier.connect(self.charger)
         self._minuteur_interface = QTimer(self)
@@ -886,6 +894,7 @@ class InterfacePlusMixin:
     def _sauver_interface(self):
         if hasattr(self, "_etat_defaut"):
             self.reglages.setValue("etat_fenetre", base64.b64encode(bytes(self.saveState())).decode())
+        self.reglages.setValue("geometrie_fenetre", base64.b64encode(bytes(self.saveGeometry())).decode())
 
     def plein_ecran(self):
         if self.isFullScreen():
