@@ -10,3 +10,12 @@ Prochain installateur : **numéro supérieur à 0.34.0**, sinon la mise à jour 
 ## Nouveautés
 
 ## Corrections
+
+- **Exporter pour le web** et **Traitement par lot** écrivent la résolution (JPEG, PNG) : une image A4 garde sa vraie
+  taille (21 × 29,7 cm) dans Word, Nextcloud, LibreOffice ou à l'impression ; une image réduite garde la même taille
+  imprimée. / **Export for web** and **Batch processing** write the resolution (JPEG, PNG): an A4 image keeps its real
+  size (21 × 29.7 cm) in Word, Nextcloud, LibreOffice or when printed; a shrunk image keeps the same printed size.
+- **Nouvelle image avec fond perdu** : taille juste au pixel près (A4 + 3 mm : 2551 × 3579 px au lieu de 2550 × 3578).
+  / **New image with bleed**: exact size to the pixel (A4 + 3 mm: 2551 × 3579 px instead of 2550 × 3578).
+- **Exporter pour le web en JPEG** : ne s'arrête plus sur une photo très détaillée (« broken data stream »).
+  / **Export for web as JPEG**: no longer fails on a very detailed photo ("broken data stream").

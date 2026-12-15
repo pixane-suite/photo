@@ -241,6 +241,8 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   - Le **poids du fichier** s'affiche en direct.
   - Les informations de l'appareil (EXIF : modèle, date, parfois le lieu) sont **enlevées** par défaut (case pour
     les garder). Nom proposé : `<photo>_web.jpg`.
+  - La **résolution** est toujours écrite (JPEG et PNG) : une image A4 réduite reste un A4 de 21 × 29,7 cm dans un
+    traitement de texte ou à l'impression.
 - **Fichier > Filigrane…** : un **texte** (« © votre nom ») ou un **logo** (PNG transparent conseillé) posé sur les
   images **exportées**. Réglages : police, gras, couleur, **place** (9 positions) ou **répété sur toute l'image**,
   taille (en % de la largeur), opacité, marge, angle, ombre douce ; aperçu sur l'image ouverte. Cochez **Ajouter le

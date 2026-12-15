@@ -42,7 +42,10 @@ r.remove("nouvelle_derniere")
 verifier(fmt.vers_px(72, "pt", 300) == 300 and fmt.vers_px(6, "pc", 300) == 300 and fmt.vers_px(2.54, "cm", 100) == 100,
          "unités : 72 pt = 6 picas = 1 pouce, 2,54 cm = 1 pouce")
 cd = next(f for cat, l in fmt.formats() for f in l if f.nom.startswith("CD : livret"))
-verifier(cd.pixels() == (1417 + 70, 1417 + 70), f"CD 12 cm à 300 ppp + 3 mm de fond perdu : {cd.pixels()}")
+verifier(cd.pixels() == (1488, 1488), f"CD 12 cm à 300 ppp + 3 mm de fond perdu (126 mm) : {cd.pixels()}")
+a4 = next(f for _c, l in fmt.formats() for f in l if f.nom.startswith("A4"))
+verifier(a4.pixels() == (2551, 3579), f"A4 + 3 mm de fond perdu (216 × 303 mm) : {a4.pixels()}")
+verifier(fmt.Format("A4", 210, 297, "mm", 300).pixels() == (2480, 3508), "A4 sans fond perdu : 2480 × 3508")
 verifier(sum(len(l) for _c, l in fmt.formats()) >= 30, "plus de 30 formats tout prêts")
 
 # 2. fenêtre Nouvelle image

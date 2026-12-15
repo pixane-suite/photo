@@ -230,6 +230,8 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   - The **file size** is shown live.
   - Camera information (EXIF: model, date, sometimes location) is **removed** by default (box to keep it).
     Suggested name: `<photo>_web.jpg`.
+  - The **resolution** is always written (JPEG and PNG): a shrunk A4 image stays a 21 × 29.7 cm A4 in a word
+    processor or when printed.
 - **File > Watermark…**: a **text** ("© your name") or a **logo** (transparent PNG recommended) placed on
   **exported** images. Settings: font, bold, colour, **position** (9 places) or **repeated over the whole image**,
   size (in % of the width), opacity, margin, angle, soft shadow; preview on the open image. Tick **Add the watermark

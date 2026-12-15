@@ -178,7 +178,8 @@ class ActionsCalques:
             return
         nom = self.doc.chemin.stem if self.doc.chemin else (self.doc.nom or tr("sans titre"))
         nom += getattr(self.doc, "suffixe_nom", None) or ""      # ex. « photo_restauree » → photo_restauree_web
-        d = DialogueExport(self, qimage_vers_pil(self.doc.image_tramee()), nom, self.doc.exif, self.doc.icc)
+        d = DialogueExport(self, qimage_vers_pil(self.doc.image_tramee()), nom, self.doc.exif, self.doc.icc,
+                           self.doc.dpi)
         if d.exec() == QDialog.Accepted:
             self.statusBar().showMessage(tr("Exporté : {chemin}", chemin=d.chemin), 8000)
         d.deleteLater()

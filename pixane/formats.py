@@ -52,8 +52,13 @@ class Format:
 
     def pixels(self) -> tuple[int, int]:
         """Taille de l'image, fond perdu compris."""
-        fp = 2 * mm_vers_px(self.fond_perdu, self.dpi)
-        return vers_px(self.largeur, self.unite, self.dpi) + fp, vers_px(self.hauteur, self.unite, self.dpi) + fp
+        if not self.fond_perdu:
+            return vers_px(self.largeur, self.unite, self.dpi), vers_px(self.hauteur, self.unite, self.dpi)
+        fp = 2 * self.fond_perdu / 25.4 * self.dpi             # arrondi une seule fois : 216 mm à 300 ppp = 2551 px
+        if self.unite == "px":
+            return max(1, round(self.largeur + fp)), max(1, round(self.hauteur + fp))
+        k = POUCES[self.unite] * self.dpi
+        return max(1, round(self.largeur * k + fp)), max(1, round(self.hauteur * k + fp))
 
 
 def formats() -> list[tuple[str, list[Format]]]:

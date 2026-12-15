@@ -7,7 +7,7 @@ os.environ["PIXANE_REGLAGES"] = "Pixane-essais"
 from PIL import Image
 from PySide6.QtWidgets import QApplication, QFileDialog
 
-from pixane.export import DialogueExport, DialogueLot, encoder, preparer, traiter_une
+from pixane.export import DialogueExport, DialogueLot, dpi_apres, encoder, preparer, traiter_une
 from pixane.fenetre import Fenetre
 from pixane.moteur import Moteur
 
@@ -33,6 +33,9 @@ verifier(preparer(im, 99999).size == im.size, "jamais agrandie")
 j80, j50 = encoder(petit, "jpg", 80), encoder(petit, "jpg", 50)
 verifier(j50[:2] == b"\xff\xd8" and len(j50) < len(j80), f"JPEG : qualité 50 plus léger ({len(j50)} < {len(j80)})")
 w = encoder(petit, "webp", 80)
+for f in ("jpg", "png"):                              # résolution écrite même sans métadonnées (un A4 reste un A4)
+    lu = Image.open(__import__("io").BytesIO(encoder(petit, f, 80, dpi=dpi_apres(300, 2480, petit.width))))
+    verifier(abs(lu.info.get("dpi", (0,))[0] - 300 * petit.width / 2480) < 0.5, f"{f} : résolution écrite")
 verifier(w[8:12] == b"WEBP" and len(w) < len(j80), f"WebP plus léger que JPEG ({len(w)} < {len(j80)})")
 trans = petit.copy()
 trans.putalpha(128)

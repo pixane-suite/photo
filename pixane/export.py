@@ -36,10 +36,21 @@ def preparer(im: Image.Image, cote_max: int | None) -> Image.Image:
     return im
 
 
+def dpi_apres(dpi: float | None, largeur_avant: int, largeur_apres: int) -> float | None:
+    """Résolution de l'image réduite pour garder la même taille imprimée (un A4 réduit reste un A4)."""
+    if not dpi or not largeur_avant:
+        return None
+    return dpi * largeur_apres / largeur_avant
+
+
 def encoder(im: Image.Image, fmt: str, qualite: int, metadonnees: bool = False, exif: bytes | None = None,
-            icc: bytes | None = None) -> bytes:
-    """Image -> octets du fichier. Sans métadonnées : ni EXIF (appareil, lieu…), ni profil couleur (sRGB supposé)."""
+            icc: bytes | None = None, dpi: float | None = None) -> bytes:
+    """Image -> octets du fichier. Sans métadonnées : ni EXIF (appareil, lieu…), ni profil couleur (sRGB supposé).
+    dpi : résolution toujours écrite (JPEG et PNG ; ce n'est pas une donnée personnelle), pour que les traitements de
+    texte et les imprimantes trouvent la vraie taille (21 × 29,7 cm pour un A4)."""
     options = {}
+    if dpi and fmt in ("jpg", "png"):
+        options["dpi"] = (dpi, dpi)
     if metadonnees:
         if exif:
             options["exif"] = exif
@@ -71,17 +82,30 @@ def encoder(im: Image.Image, fmt: str, qualite: int, metadonnees: bool = False, 
         options.update(optimize=True)
         nom = "PNG"
     tampon = io.BytesIO()
-    im.save(tampon, nom, **options)
+    try:
+        im.save(tampon, nom, **options)
+    except OSError:
+        if nom != "JPEG":
+            raise
+        # photo très détaillée : la mémoire tampon de Pillow est trop petite (« broken data stream »)
+        from PIL import ImageFile
+        ancien = ImageFile.MAXBLOCK
+        ImageFile.MAXBLOCK = max(ancien, im.width * im.height * 4 + (1 << 20))
+        try:
+            tampon = io.BytesIO()
+            im.save(tampon, nom, **options)
+        finally:
+            ImageFile.MAXBLOCK = ancien
     return tampon.getvalue()
 
 
 class DialogueExport(DialogueTravail):
     """Exporter pour le web : réglages, poids estimé en direct."""
 
-    def __init__(self, fenetre, image: Image.Image, nom: str, exif=None, icc=None):
+    def __init__(self, fenetre, image: Image.Image, nom: str, exif=None, icc=None, dpi: float | None = None):
         super().__init__(fenetre)
         self.setWindowTitle(tr("Exporter pour le web"))
-        self.image, self.exif, self.icc = image, exif, icc
+        self.image, self.exif, self.icc, self.dpi = image, exif, icc, dpi
         self.nom = nom
         self.reglages = fenetre.reglages
         lay = QVBoxLayout(self)
@@ -157,7 +181,7 @@ class DialogueExport(DialogueTravail):
             from . import filigrane
             im = filigrane.appliquer(im, self.reglage_filigrane)
         return encoder(im, self.format.currentData(), self.qualite.value(), self.meta.isChecked(), self.exif,
-                       self.icc), im.size
+                       self.icc, dpi_apres(self.dpi, self.image.width, im.width)), im.size
 
     def _estimer(self):
         donnees, (w, h) = self.octets()
@@ -211,12 +235,13 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
     from .raw import developper, est_raw
     if est_raw(chemin):                                # RAW d'appareil photo : développé par LibRaw
         rgb, exif = developper(chemin)
-        icc = None
+        icc = dpi = None
         im = Image.fromarray(rgb, "RGB").convert("RGBA")
     else:
         with Image.open(chemin) as im:
             exif = im.info.get("exif")
             icc = im.info.get("icc_profile")
+            dpi = im.info.get("dpi")
             im = ImageOps.exif_transpose(im)
             im = im.convert("RGBA")
     if opts.get("upscale") and moteur is not None:
@@ -231,7 +256,12 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
         q = pil_vers_qimage(im).convertToFormat(FORMAT_CALQUE)
         q = ajuster(q, auto(q), None)
         im = qimage_vers_pil(q)
+    largeur = im.width
     im = preparer(im, opts.get("cote"))
+    try:
+        dpi = dpi_apres(float(dpi[0]), largeur, im.width) if dpi else None
+    except (TypeError, ValueError, IndexError):
+        dpi = None
     if opts.get("filigrane"):
         from . import filigrane
         im = filigrane.appliquer(im, opts["filigrane"])
@@ -240,7 +270,7 @@ def traiter_une(chemin: Path, sortie: Path, opts: dict, moteur=None, annuler=Non
         fmt = {".png": "png", ".webp": "webp", ".avif": "avif"}.get(chemin.suffix.lower(), "jpg")
     if opts.get("arriere_plan") and fmt == "jpg":
         fmt = "png"                                    # garder la transparence
-    donnees = encoder(im, fmt, opts.get("qualite", 90), opts.get("meta", False), exif, icc)
+    donnees = encoder(im, fmt, opts.get("qualite", 90), opts.get("meta", False), exif, icc, dpi)
     sortie.mkdir(parents=True, exist_ok=True)
     base, n = chemin.stem + opts.get("suffixe", ""), 1
     cible = sortie / (base + FORMATS[fmt][1])
