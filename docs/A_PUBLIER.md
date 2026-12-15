@@ -10,5 +10,3 @@ Prochain installateur : **numéro supérieur à 0.34.0**, sinon la mise à jour 
 ## Nouveautés
 
 ## Corrections
-
-- La fenêtre se rouvre à la même taille, à la même place et dans le même état (agrandie, plein écran) qu'à la fermeture.
