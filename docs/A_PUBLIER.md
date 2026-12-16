@@ -9,4 +9,12 @@ Prochain installateur : **numéro supérieur à 0.35.0**, sinon la mise à jour 
 
 ## Nouveautés
 
+- **Piloter Pixane Photo par un assistant IA** (Claude Code, Claude Desktop, MCP) : case dans Préférences > Intelligence artificielle (décochée au départ), « Copier le texte d'installation » ; 25 outils (lire et regarder l'image, sélection, recadrer, taille, rotation, réglages, filtres, calques, texte, outils IA, annuler, exporter) ; panneau « Changements de l'assistant » avec Garder / Tout refuser. Seulement sur cet ordinateur, avec une clé tirée au hasard.
+- **Effacer / Récupérer le fond plus rapide à l'écran** : la première proposition s'affiche dès qu'elle est prête (environ 2 minutes au lieu de 4 sur une carte de 8 Go), la suivante se calcule pendant qu'on regarde.
+- **Qualité maximale** de Récupérer le fond / Effacer (Qwen-Image-Edit Q8, 22 Go) : proposée dans les Préférences seulement avec une carte graphique de 16 Go et plus ; jamais choisie en automatique.
+
 ## Corrections
+
+- Effacer une personne sur un cheval, un vélo, une moto… : les deux sont enlevés dès le premier passage (le cheval restait, un second calcul était nécessaire : 7 à 8 minutes au lieu de 2).
+- Fond refait : plus de fines rayures dans le grain (le grain d'un bardage ou d'un mur à rainures était recopié sur le sable ou le sol).
+- Qwen-Image-Edit : la consigne négative, inutile, n'est plus calculée (environ 10 s de gagnées par Effacer).

@@ -149,6 +149,8 @@ def surveiller():
         if isinstance(d, ChoixResultat):
             n = len(getattr(d, "images", []))
             if n != e["nb"]:
+                if n >= 1 and e["nb"] < 1:
+                    noter(f"1re proposition montrée en {time.time() - e['lance']:.0f} s")
                 e["nb"], e["stable"] = n, time.time()
             # toutes les propositions arrivées : nombre stable 20 s, plus rien en cours
             if n >= 1 and time.time() - e["stable"] > 20 and not getattr(d, "_occupe", False):

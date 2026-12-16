@@ -274,6 +274,7 @@ class ChoixResultat(DialogueTravail):
         self.zone_variante.show()
 
     def occupe(self, oui: bool, texte: str = ""):
+        self._occupe = oui                       # (lu par les essais : une proposition encore en calcul)
         self.bouton_autres.setEnabled(not oui)
         self.bouton_variante.setEnabled(not oui)
         self.etat.setText(texte)

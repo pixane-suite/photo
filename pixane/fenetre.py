@@ -370,6 +370,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.canevas.fin_session_ia.connect(self.selection_auto.fin_session)
         from .recuperation import Recuperation
         self._recuperation = Recuperation(self)
+        from .assistant_outils import PiloteAssistant      # pilote par un assistant IA (MCP), si la case est cochée
+        self.assistant = PiloteAssistant(self)
+        self.assistant.mettre_a_jour()
         if not os.environ.get("PIXANE_REGLAGES") or os.environ.get("PIXANE_RECUPERATION"):
             QTimer.singleShot(400, self._recuperation.proposer)
         self._appliquer_theme()
@@ -2246,6 +2249,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.reglages.setValue(CLE_ASTUCES, v["astuces"])
         from . import memoire
         self.reglages.setValue(memoire.CLE_PREVENIR, v["prevenir"])
+        from . import assistant
+        if v["assistant"] != self.assistant.actif():
+            self.reglages.setValue(assistant.CLE, v["assistant"])
+            self.assistant.mettre_a_jour()
         from . import puissance
         puissance.ecrire(v["puissance"])                   # (commun à la Suite ; le gardien l'applique tout de suite)
         moteur_change = (v["memoire"] != self.reglages.value(memoire.CLE_MODE, "auto")
@@ -2847,6 +2854,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.reglages.setValue("largeur_volet_texte", self.dock_texte.width())
         self._sauver_interface()
         self.moteur.arreter()
+        self.assistant.arreter()
         traduction.arreter()
         self._recuperation.tout_effacer()
         self.reglages.setValue("texte_defaut", json.dumps(self.panneau_texte.defaut.vers_dict(), ensure_ascii=False))
@@ -4851,7 +4859,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
                 remplir_trous: bool | str = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
-                devant: bool = False, controler=None, etape: dict | None = None):
+                devant: bool = False, controler=None, etape: dict | None = None, suite_auto: int = 0):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
@@ -4863,7 +4871,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         elargir (0..255) : zone ajoutée à la sélection (halo). devant : les propositions sans IA d'abord.
         sans_ia() : propositions de plus, faites par Pixane sans IA ([(libellé, image finale)], calculées avec les
         premières) : ni variantes, ni pleine définition (déjà à la vraie taille). duree : clé de durees (la durée
-        par proposition est mesurée et retenue : elle s'affiche ensuite dans la fenêtre de consigne)."""
+        par proposition est mesurée et retenue : elle s'affiche ensuite dans la fenêtre de consigne).
+        suite_auto : la fenêtre de choix s'ouvre dès la première proposition, et suite_auto calculs de plus sont
+        lancés tout de suite (comme « Autres propositions ») ; choisir avant la fin les arrête."""
         doc = self.doc
         zone = None if doc.selection_vide() else masque(doc.selection).copy()   # sélection au lancement
         if zone is not None and elargir is not None:
@@ -4923,9 +4933,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return res
         premiere_faite = False
 
+        restant = {"n": 0}                     # calculs automatiques encore à lancer (suite_auto)
+
         def recevoir(res):
             bruts.extend(r[2] for r in res)
             choix.ajouter([(libelle, img) for libelle, img, _brut in res])
+            restant["n"] -= 1
+            if restant["n"] > 0 and not annuler.is_set():
+                choix.occupe(True, tr("Calcul de la proposition suivante…"))
+                autres()
 
         attente = Attente(titre, self)
         attente.annuler.connect(annuler.set)
@@ -4938,6 +4954,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             recevoir(res)
             if variante is not None:
                 choix.permettre_variantes(int(self.reglages.value("variante_curseur", 50)))
+            if suite_auto > 0 and res:
+                restant["n"] = suite_auto
+                QTimer.singleShot(0, lambda: (choix.occupe(True, tr("Calcul de la proposition suivante…")), autres()))
             if choix.exec() and choix.choix() is not None:
                 def fin(image):
                     self._appliquer_resultat(doc, image, titre, placer, nom_calque, zone, trous)

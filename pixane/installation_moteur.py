@@ -205,6 +205,12 @@ FOND_LEGER = ("fond", "Qwen-Image-Edit-2511 version légère (récupérer le fon
               "5631fd3a407880e1fb541dc47696628633c898565136c128d5a2741d4b84e9e9",
               "diffusion_models/qwen-image-edit-2511-Q3_K_M.gguf")
 TAILLE_FOND_LEGER = TAILLE_FOND - ELEMENTS_FOND[0][4] + FOND_LEGER[4]
+# qualité maximale (cartes graphiques de 16 Go et plus, choisie dans les Préférences) : Q8_0, 22,4 Go (même dépôt, même
+# licence ; taille et empreinte relevées sur l'API de Hugging Face le 16/12/2026)
+FOND_MAXIMAL = ("fond", "Qwen-Image-Edit-2511 qualité maximale (récupérer le fond, facultatif)",
+                "unsloth/Qwen-Image-Edit-2511-GGUF", "qwen-image-edit-2511-Q8_0.gguf", 22354590304,
+                "0bf71797bf27dac40e3d8c1dc344309cb53f2a08beed6a96120dd77164b3806f",
+                "diffusion_models/qwen-image-edit-2511-Q8_0.gguf")
 
 
 def _reglages():
@@ -250,8 +256,19 @@ def retenir_fond_leger(leger: bool):
         pass
 
 
+def fond_maximal_voulu() -> bool:
+    """Qualité maximale (Q8) choisie dans les Préférences, avec une carte graphique assez grosse."""
+    from . import memoire
+    try:
+        return memoire.fond_maximal(_reglages())
+    except Exception:
+        return False
+
+
 def elements_fond(leger: bool) -> list[tuple]:
-    return [FOND_LEGER] + ELEMENTS_FOND[1:] if leger else list(ELEMENTS_FOND)
+    if leger:
+        return [FOND_LEGER] + ELEMENTS_FOND[1:]
+    return [FOND_MAXIMAL] + ELEMENTS_FOND[1:] if fond_maximal_voulu() else list(ELEMENTS_FOND)
 
 
 TAILLE_VISAGES = 348632874

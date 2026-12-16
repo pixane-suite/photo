@@ -11,6 +11,8 @@ Mis au point le 06/12/2026 sur six vraies photos (bancs, poubelle, touristes, ra
 """
 from __future__ import annotations
 
+import re
+
 import cv2
 import numpy as np
 
@@ -76,6 +78,22 @@ def nettoyer_nom(texte: str) -> str:
         if t.lower().startswith(debut.lower()):
             t = t[len(debut):]
     return t[:120]
+
+
+# « la femme qui monte le cheval » : Qwen n'enlevait que la femme, le cheval restait (cavalière, 15/12/2026) ; un second
+# tour coûtait une proposition de plus. Les deux sont nommés dès le départ. Seulement pour ce qu'une personne porte, monte
+# ou mène (pas « sur la plage » : le décor serait enlevé).
+_AVEC = re.compile(r"^(.+?)\s+(?:who is\s+|that is\s+)?(riding|carrying|pushing|pulling|walking|leading|holding|"
+                   r"on(?=\s+(?:a|an|the|his|her|their)\s+(?:\w+\s+)?(?:horse|pony|bike|bicycle|motorbike|motorcycle|"
+                   r"scooter|skateboard|surfboard|camel|donkey)\b))\s+(.+)$", re.IGNORECASE)
+
+
+def tout_nommer(nom: str) -> str:
+    """« the woman riding the horse » -> « the woman and the horse » (les deux enlevés ensemble)."""
+    m = _AVEC.match(nom.strip())
+    if not m or " and " in nom:
+        return nom
+    return f"{m.group(1)} and {m.group(3)}"
 
 
 # ------------------------------------------------------------------------------------------------ remise en place
@@ -172,6 +190,7 @@ def ombres_proches(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: f
     return cv2.dilate(garde, np.ones((5, 5), np.uint8)).astype(np.float32)
 
 
+COHERENCE_GRAIN = 0.5      # au-delà, un bloc a une direction (rainures, joints) : ce n'est pas du grain
 GRAIN_POINTE = 1.6         # pointe d'un bloc de grain, face à la pointe médiane : au-delà, il contient un objet
 
 
@@ -192,8 +211,23 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
     if len(sources) < 8:
         return res
     g_org = hp(org)
-    lum = lambda i: cv2.GaussianBlur(i.mean(axis=2), (0, 0), bloc / 2)
-    l_org, l_res = lum(org), lum(res)
+    # couleur (Lab) de chaque bloc : la luminosité seule prenait le bardage à rainures d'un hangar, aussi clair que le
+    # sable, et posait ses rayures sur le sable refait (cavalière, 16/12/2026)
+    lab = lambda i: cv2.GaussianBlur(cv2.cvtColor(np.clip(i, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB)
+                                     .astype(np.float32), (0, 0), bloc / 2)
+    l_org, l_res = lab(org), lab(res)
+    # ni rainure ni joint : un vrai grain n'a pas de direction. Le grain large (flou 5) prenait les rainures d'un
+    # bardage et les posait en rayures verticales sur le sable (cavalière, 16/12/2026). Cohérence du tenseur de
+    # structure : grain 0,1 à 0,3 ; rainures 0,6 et plus
+    gg = g_org.mean(axis=2)
+    gx, gy = cv2.Sobel(gg, cv2.CV_32F, 1, 0), cv2.Sobel(gg, cv2.CV_32F, 0, 1)
+
+    def coherence(sy, sx):
+        a_, b_, c_ = (float((m[sy:sy + bloc, sx:sx + bloc]).sum()) for m in (gx * gx, gy * gy, gx * gy))
+        return np.hypot(a_ - b_, 2 * c_) / max(a_ + b_, 1e-6)
+    sans_direction = [s for s in sources if coherence(*s) < COHERENCE_GRAIN]
+    if len(sans_direction) >= 8:                          # (avant le tri par force : le bardage, très lisse, était
+        sources = sans_direction                          # presque tout ce qui restait)
     energie = np.array([np.abs(g_org[sy:sy + bloc, sx:sx + bloc]).mean() for sy, sx in sources])
     # le vrai grain est partout : sa force se lit dans les parties les plus lisses. La moitié la plus lisse ne suffisait
     # pas : entourée de feuillage, c'était encore du feuillage, posé sur un panneau et une barrière (13/12/2026)
@@ -219,6 +253,8 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
             g_org = g_org * (photo / force)
             force = photo
     l_src = np.array([l_org[sy + bloc // 2, sx + bloc // 2] for sy, sx in sources])
+    p_src = np.array([(sy + bloc / 2, sx + bloc / 2) for sy, sx in sources], np.float32)
+    loin = 20.0 / max(H, W)                                # le plus proche aussi : la même matière, en général
     nouveau = np.zeros_like(res)
     poids = np.zeros((H, W, 1), np.float32)
     fen = np.outer(np.hanning(bloc + 2)[1:-1], np.hanning(bloc + 2)[1:-1]).astype(np.float32)[..., None]
@@ -227,7 +263,9 @@ def grain(org: np.ndarray, res: np.ndarray, zone: np.ndarray, graine: int = 1, s
         for xx in range(max(0, xs.min() - bloc), min(W - bloc, xs.max() + 1), bloc // 2):
             if not zone[yy:yy + bloc, xx:xx + bloc].any():
                 continue
-            proches = np.argsort(np.abs(l_src - l_res[yy + bloc // 2, xx + bloc // 2]))[:12]
+            ecart = np.linalg.norm(l_src - l_res[yy + bloc // 2, xx + bloc // 2], axis=1)
+            ecart += loin * np.hypot(p_src[:, 0] - (yy + bloc / 2), p_src[:, 1] - (xx + bloc / 2))
+            proches = np.argsort(ecart)[:12]
             sy, sx = sources[proches[rng.integers(len(proches))]]
             nouveau[yy:yy + bloc, xx:xx + bloc] += g_org[sy:sy + bloc, sx:sx + bloc] * fen
             poids[yy:yy + bloc, xx:xx + bloc] += fen ** 2

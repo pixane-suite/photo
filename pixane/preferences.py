@@ -9,9 +9,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QFileDialog, QFontComboBox,
-                               QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QFileDialog,
+                               QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QSpinBox, QVBoxLayout, QWidget)
 
 from .fenetre_travail import DialogueTravail
 from . import astuces, langue, pages_options, theme
@@ -233,6 +233,10 @@ class DialoguePreferences(DialogueTravail):
         from .installation_moteur import ELEMENTS_FOND, FOND_LEGER, go
         self.fond_version.addItem(tr("Normale ({taille}, la plus précise)", taille=go(ELEMENTS_FOND[0][4])), "normale")
         self.fond_version.addItem(tr("Légère ({taille}, pour les PC avec 16 Go)", taille=go(FOND_LEGER[4])), "legere")
+        if memoire.carte_go() >= memoire.CARTE_MAXIMALE:     # seulement avec une grosse carte graphique
+            from .installation_moteur import FOND_MAXIMAL
+            self.fond_version.addItem(tr("Qualité maximale ({taille}, cartes graphiques de 16 Go et plus)",
+                                         taille=go(FOND_MAXIMAL[4])), "maximale")
         self.fond_version.setCurrentIndex(max(0, self.fond_version.findData(
             fenetre.reglages.value(memoire.CLE_FOND, "auto"))))
         self.fond_version.setToolTip(tr("Version de Qwen-Image-Edit utilisée par « Récupérer le fond » et « Supprimer "
@@ -242,6 +246,22 @@ class DialoguePreferences(DialogueTravail):
         self.prevenir = QCheckBox(tr("Prévenir quand ce PC a peu de mémoire vive"))
         self.prevenir.setChecked(fenetre.reglages.value(memoire.CLE_PREVENIR, True, type=bool))
         form.addRow(self.prevenir)
+        # pilote par un assistant IA (comme Pixane Video, 16/12/2026)
+        from . import assistant
+        self.assistant = QCheckBox(tr("Laisser un assistant IA piloter Pixane Photo (Claude, MCP)"))
+        self.assistant.setChecked(fenetre.reglages.value(assistant.CLE, False, type=bool))
+        self.assistant.setToolTip(tr("Un assistant IA installé sur ce PC (Claude Code, Claude Desktop…) peut lire l'image "
+                                     "et faire des retouches à votre demande. Seulement depuis cet ordinateur, avec une "
+                                     "clé tirée au hasard ; chaque changement peut être annulé ou refusé."))
+        form.addRow(self.assistant)
+        b_copier = QPushButton(tr("Copier le texte d'installation"))
+        b_copier.setToolTip(tr("À coller dans Claude Code ou Claude Desktop pour y brancher Pixane Photo."))
+
+        def copier():
+            QApplication.clipboard().setText(assistant.texte_installation())
+            b_copier.setText(tr("Copié !"))
+        b_copier.clicked.connect(copier)
+        form.addRow(b_copier)
         d = dossier_moteur()
         moteur = QLabel(d or tr("pas trouvé"))
         moteur.setWordWrap(True)
@@ -341,7 +361,7 @@ class DialoguePreferences(DialogueTravail):
                 "nouveau_calque": self.nouveau_calque.isChecked(), "pleine": self.pleine.isChecked(),
                 "analyse": self.analyse.isChecked(), "astuces": self.astuces.isChecked(),
                 "memoire": self.memoire.currentData(), "puissance": self.puissance.currentData(), "fond_version": self.fond_version.currentData(),
-                "prevenir": self.prevenir.isChecked(),
+                "prevenir": self.prevenir.isChecked(), "assistant": self.assistant.isChecked(),
                 "recuperation": self.recuperation.currentData(), "dossier": self.dossier.text().strip(),
                 "annulations": self.annulations.value(),
                 "maj": self.maj.isChecked()}

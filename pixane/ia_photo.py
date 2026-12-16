@@ -872,8 +872,14 @@ class ActionsPhotoIA:
         noms_groupes: dict = {}
         canevas_nom: dict = {}
 
+        # propositions une par une : la première montrée dès qu'elle est prête (2 minutes au lieu de 4 sur une carte de
+        # 8 Go), la suivante calculée pendant qu'on regarde ; « Autres propositions » en donne ensuite NB_FOND d'un coup
+        appels = {"n": 0}
+
         def fabriquer(nom):
             canevas_nom["nom"] = nom
+            appels["n"] += 1
+            nb = 1 if appels["n"] <= recettes.NB_FOND else recettes.NB_FOND
             if groupes:
                 if not noms_groupes:                       # envoyés une fois (pas à chaque « Autres propositions »)
                     for i, g in enumerate(groupes):
@@ -881,12 +887,12 @@ class ActionsPhotoIA:
                 return recettes.recuperer_fond_groupes(
                     nom, [(noms_groupes[i][0], noms_groupes[i][1], (g["c"][0] - c[0], g["c"][1] - c[1], g["c"][2],
                                                                      g["c"][3]), g["net"], g["consigne"],
-                           g["agrandir"]) for i, g in enumerate(groupes)])
+                           g["agrandir"]) for i, g in enumerate(groupes)], nb=nb)
             if "nom" not in objet:
                 p, sorties = recettes.nommer_objet(self.moteur.envoyer_image(png_entoure))
                 res = self.moteur.executer(p, sorties, threading.Event())
-                objet["nom"] = fond.nettoyer_nom(res[0][1].decode("utf-8", "replace")) if res else ""
-            return recettes.recuperer_fond(nom, objet["nom"], (c[2], c[3]), net=net, consigne=consigne)
+                objet["nom"] = fond.tout_nommer(fond.nettoyer_nom(res[0][1].decode("utf-8", "replace"))) if res else ""
+            return recettes.recuperer_fond(nom, objet["nom"], (c[2], c[3]), nb=nb, net=net, consigne=consigne)
 
         def apres(img: QImage) -> QImage:
             res = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
@@ -1304,7 +1310,8 @@ class ActionsPhotoIA:
 
         nouveau = self.a_ia_nouveau_calque.isChecked()
         self._lancer(titre, True, fabriquer, png=png, apres=apres, duree="fond", controler=controler,
-                     placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau))
+                     placer=lambda image: doc.etat_resultat_ia(titre, image, None, nouveau),
+                     suite_auto=recettes.NB_FOND - 1)
 
     def _fond_sans_ia(self, doc, titre: str, rgb: np.ndarray, rempli: np.ndarray, opacite: np.ndarray, proteger):
         """Récupérer le fond quand tout ce qui est coché est du texte sur une couleur unie : posé tout de suite."""

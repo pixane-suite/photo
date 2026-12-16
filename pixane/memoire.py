@@ -7,8 +7,10 @@ sur le disque et un calcul peut prendre 10 à 30 minutes au lieu de 2, ou le mot
 - ram_go() : mémoire vive du PC, en Go ;
 - memoire_reduite(reglages) : moteur IA démarré en mode « mémoire réduite » (réglage « moteur_memoire » : auto,
   normale, reduite ; auto = réduite sous 24 Go) ;
-- fond_leger(reglages) : version légère de Qwen-Image-Edit voulue (réglage « fond_version » : auto, normale, legere ;
-  auto = légère sous 24 Go)."""
+- fond_leger(reglages) : version légère de Qwen-Image-Edit voulue (réglage « fond_version » : auto, normale, legere,
+  maximale ; auto = légère sous 24 Go) ;
+- carte_go() : mémoire de la plus grosse carte graphique, en Go ; fond_maximal(reglages) : version Q8 de
+  Qwen-Image-Edit voulue (« maximale », seulement avec une carte d'au moins CARTE_MAXIMALE Go)."""
 from __future__ import annotations
 
 import sys
@@ -18,6 +20,7 @@ MARGE = 3.0                 # Go laissés libres pour Windows et les autres logi
 CLE_MODE = "moteur_memoire"
 CLE_FOND = "fond_version"
 CLE_PREVENIR = "prevenir_memoire"
+CARTE_MAXIMALE = 16.0       # Go de mémoire graphique pour proposer la qualité maximale (Qwen Q8, 22 Go)
 # options de ComfyUI pour le mode « mémoire réduite » : les résultats des étapes ne sont pas gardés (chaque modèle
 # est relu au calcul suivant) et la mémoire n'est pas verrouillée (Windows peut la reprendre)
 OPTIONS_REDUITE = ["--cache-none", "--disable-pinned-memory"]
@@ -101,7 +104,7 @@ def peu_de_memoire() -> bool:
 
 def _choix(reglages, cle: str) -> str:
     v = str(reglages.value(cle, "auto") or "auto") if reglages is not None else "auto"
-    return v if v in ("auto", "normale", "reduite", "legere") else "auto"
+    return v if v in ("auto", "normale", "reduite", "legere", "maximale") else "auto"
 
 
 def memoire_reduite(reglages) -> bool:
@@ -112,3 +115,40 @@ def memoire_reduite(reglages) -> bool:
 def fond_leger(reglages) -> bool:
     v = _choix(reglages, CLE_FOND)
     return v == "legere" or (v == "auto" and peu_de_memoire())
+
+
+def carte_go() -> float:
+    """Mémoire de la plus grosse carte graphique, en Go (0 si on ne sait pas la lire ; registre de Windows, comme le
+    rapport pour l'auteur). Essais : PIXANE_ESSAI_VRAM=<Go>."""
+    import os
+    if os.environ.get("PIXANE_ESSAI_VRAM"):
+        try:
+            return float(os.environ["PIXANE_ESSAI_VRAM"])
+        except ValueError:
+            pass
+    if sys.platform != "win32":
+        return 0.0
+    plus = 0
+    try:
+        import winreg
+        classe = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, classe) as k:
+            for i in range(16):
+                try:
+                    with winreg.OpenKey(k, f"{i:04d}") as c:
+                        m = winreg.QueryValueEx(c, "HardwareInformation.qwMemorySize")[0]
+                except OSError:
+                    continue
+                if isinstance(m, bytes):
+                    m = int.from_bytes(m[:8], "little")
+                if isinstance(m, int):
+                    plus = max(plus, m)
+    except OSError:
+        return 0.0
+    return plus / 2 ** 30
+
+
+def fond_maximal(reglages) -> bool:
+    """Qualité maximale (Qwen-Image-Edit Q8) : choisie dans les Préférences, et carte assez grosse (sinon, la normale).
+    Jamais en automatique : 22 Go de plus à télécharger, un peu plus lente."""
+    return _choix(reglages, CLE_FOND) == "maximale" and carte_go() >= CARTE_MAXIMALE

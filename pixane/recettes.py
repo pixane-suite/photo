@@ -54,6 +54,8 @@ FOND_VAE = "qwen_image_vae.safetensors"
 FOND_LORA = "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"
 _fond: dict = {"modele": None}
 NB_FOND = 2
+# Qwen-Image-Edit avec Lightning : cfg = 1, la consigne négative n'est jamais calculée par ComfyUI. Elle était quand
+# même encodée (Qwen2.5-VL 7B sur l'image) ; une consigne mise à zéro suffit (16/12/2026).
 CONSIGNE_FOND = ("Remove {objet}. Show the background that was hidden behind, continuing the surroundings "
                  "naturally. Keep everything else exactly the same.")
 # Effacer sur du texte : traces laissées par Effacer repeintes par Qwen-Image-Edit
@@ -161,8 +163,18 @@ def configurer(infos: dict) -> str | None:
             leger = fond_leger_voulu(legers[0] if legers and not normaux else None)
         except Exception:
             leger = False
+        maximaux = [f for f in normaux if "q8_0" in f.lower()]
+        try:                                       # qualité maximale (Q8) : choisie, avec une carte assez grosse
+            from .installation_moteur import fond_maximal_voulu
+            maxi = not leger and fond_maximal_voulu()
+        except Exception:
+            maxi = False
         if leger and legers:
             _fond["modele"] = legers[0]
+        elif maxi and maximaux:
+            _fond["modele"] = maximaux[0]
+        elif FOND_MODELE not in qwen_edit and [f for f in normaux if f not in maximaux]:
+            _fond["modele"] = [f for f in normaux if f not in maximaux][-1]
         else:
             _fond["modele"] = FOND_MODELE if FOND_MODELE in qwen_edit else (normaux or legers)[-1]
     kontext_gguf = sorted(f for f in _options(infos, "UnetLoaderGGUF", "unet_name") if "kontext" in f.lower())
@@ -816,11 +828,9 @@ def recuperer_fond_groupes(canevas: str, groupes: list, nb: int = NB_FOND, grain
             p[str(b)] = _n("LoadImage", image=nom)
         p[str(b + 1)] = _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt=consigne, vae=["25", 0],
                            image1=[str(b), 0])
-        p[str(b + 2)] = _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt="", vae=["25", 0], image1=[str(b), 0])
         p[str(b + 3)] = _n("FluxKontextMultiReferenceLatentMethod", conditioning=[str(b + 1), 0],
                            reference_latents_method="index_timestep_zero")
-        p[str(b + 4)] = _n("FluxKontextMultiReferenceLatentMethod", conditioning=[str(b + 2), 0],
-                           reference_latents_method="index_timestep_zero")
+        p[str(b + 4)] = _n("ConditioningZeroOut", conditioning=[str(b + 3), 0])     # consigne négative jamais calculée (cfg = 1)
         p[str(b + 5)] = _n("VAEEncode", pixels=[str(b), 0], vae=["25", 0])
         p[str(b + 6)] = _n("LoadImage", image=masque)
         p[str(b + 7)] = _n("ImageToMask", image=[str(b + 6), 0], channel="red")
@@ -877,11 +887,9 @@ def recuperer_fond(image: str, objet: str, taille: tuple[int, int], nb: int = NB
          "24": _n("CLIPLoader", clip_name=FOND_TEXTE, type="qwen_image", device="default"),
          "25": _n("VAELoader", vae_name=FOND_VAE),
          "26": _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt=consigne, vae=["25", 0], image1=["10", 0]),
-         "27": _n("TextEncodeQwenImageEditPlus", clip=["24", 0], prompt="", vae=["25", 0], image1=["10", 0]),
          "28": _n("FluxKontextMultiReferenceLatentMethod", conditioning=["26", 0],
                   reference_latents_method="index_timestep_zero"),
-         "29": _n("FluxKontextMultiReferenceLatentMethod", conditioning=["27", 0],
-                  reference_latents_method="index_timestep_zero"),
+         "29": _n("ConditioningZeroOut", conditioning=["28", 0]),         # consigne négative jamais calculée (cfg = 1)
          "30": _n("VAEEncode", pixels=["10", 0], vae=["25", 0])}
     if net:
         p["31"] = _n("UpscaleModelLoader", model_name="RealESRGAN_x4plus.pth")

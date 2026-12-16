@@ -45,6 +45,9 @@ def _modele_vu(infos: dict, cle: str) -> bool:
             return False
         legers = [x for x in f if "q3_k_m" in x]
         leger = fond_leger_voulu(legers[0] if legers else f[0])
+        from .installation_moteur import fond_maximal_voulu
+        if not leger and fond_maximal_voulu():         # qualité maximale (Q8) choisie dans les Préférences
+            return any("q8_0" in x for x in f)
         return bool(legers) if leger else len(legers) < len(f)
     if cle == "fond_texte":
         return recettes.FOND_TEXTE in o("CLIPLoader", "clip_name")

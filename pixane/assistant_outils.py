@@ -1,0 +1,679 @@
+"""Outils du pilote par assistant IA (voir assistant.py) et panneau « Changements de l'assistant » : chaque changement
+est dans l'historique (Ctrl+Z) et listé dans le panneau, où l'on peut tout garder ou tout refuser (retour au point de
+restauration pris avant le premier changement de l'assistant).
+
+Les outils passent par les mêmes fonctions que les menus : réglages, filtres, taille, rotations, sélection, calques et
+les outils IA sans fenêtre (sujet, arrière-plan, Upscale, bruit) par le moteur des Actions (une étape d'Annuler
+chacun) ; Effacer et Récupérer le fond ouvrent la fenêtre des propositions : l'utilisateur choisit lui-même."""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtCore import QBuffer, QEventLoop, QIODevice, QRect, Qt, QTimer
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import (QApplication, QDockWidget, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                               QPushButton, QVBoxLayout, QWidget)
+
+from . import assistant
+from .assistant import Outil, Reponse
+from .composition import MODES as MODES_FUSION
+from .langue import tr
+
+INSTRUCTIONS = (
+    "You are controlling Pixane Photo, a photo editor open on the user's computer. Call read_state first (image size, "
+    "layers, selection), view_image to look at the picture, and again after changes. Coordinates are in pixels of the "
+    "image, from the top-left corner. Adjustments and filters apply to the chosen layer, inside the selection if there "
+    "is one. Every change is in the editor's undo history (Ctrl+Z) and listed in the panel \"Changements de "
+    "l'assistant\" where the user can keep or refuse them all. Files must be given as full Windows paths. Erasing an "
+    "object (ai_erase, ai_remove_object) needs a selection around it and opens a window where the user picks the "
+    "result. Answer the user in their language.")
+
+
+def _s(t: str) -> dict:
+    return {"type": "string", "description": t}
+
+
+def _n(t: str) -> dict:
+    return {"type": "number", "description": t}
+
+
+def _i(t: str) -> dict:
+    return {"type": "integer", "description": t}
+
+
+def _b(t: str) -> dict:
+    return {"type": "boolean", "description": t}
+
+
+def _schema(props: dict, requis: list | None = None) -> dict:
+    s = {"type": "object", "properties": props}
+    if requis:
+        s["required"] = requis
+    return s
+
+
+def _png(img: QImage) -> bytes:
+    buf = QBuffer()
+    buf.open(QIODevice.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data().data())
+
+
+class PiloteAssistant:
+    """Rattaché à la fenêtre (fenetre.assistant). Le serveur ne tourne que si la case des Préférences est cochée."""
+
+    def __init__(self, fenetre):
+        self.f = fenetre
+        self.serveur: assistant.Serveur | None = None
+        self.session = False                       # point de restauration pris, changements en attente
+        self.point = None                          # (pile d'annulation, index) avant le premier changement
+        self.outils = self._outils()
+        self._panneau()
+
+    # ------------------------------------------------------------------ marche
+    def actif(self) -> bool:
+        return self.f.reglages.value(assistant.CLE, False, type=bool)
+
+    def mettre_a_jour(self):
+        """Démarre ou arrête le serveur selon la case des Préférences."""
+        from . import journal_bord
+        journal_bord.info("assistant : " + ("activé" if self.actif() else "désactivé (Préférences > IA)"),
+                          "Assistant")
+        if not self.actif():
+            if self.serveur is not None:
+                self.serveur.arreter()
+            return
+        if self.serveur is None:
+            self.serveur = assistant.Serveur(self.f, self.outils, self.executer, INSTRUCTIONS)
+            self.serveur.connecte.connect(lambda c: self.f.statusBar().showMessage(
+                tr("Un assistant IA est connecté à Pixane Photo ({client}).", client=c or "?"), 8000))
+        if not self.serveur.demarrer():
+            self.f.statusBar().showMessage(tr("L'assistant IA ne peut pas être branché : aucun port libre sur cet "
+                                              "ordinateur."), 8000)
+
+    def arreter(self):
+        if self.serveur is not None:
+            self.serveur.arreter()
+
+    # ------------------------------------------------------------------ panneau des changements
+    def _panneau(self):
+        f = self.f
+        self.dock = QDockWidget(tr("Changements de l'assistant"), f)
+        self.dock.setObjectName("dock_assistant")
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(6, 6, 6, 6)
+        self.etat = QLabel()
+        self.etat.setWordWrap(True)
+        self.etat.setObjectName("discret")
+        self.liste = QListWidget()
+        self.b_garder = QPushButton(tr("Garder"))
+        self.b_garder.setToolTip(tr("Garder les changements de l'assistant (ils restent dans Annuler)"))
+        self.b_refuser = QPushButton(tr("Tout refuser"))
+        self.b_refuser.setToolTip(tr("Remettre l'image comme avant le premier changement de l'assistant"))
+        rang = QHBoxLayout()
+        rang.addWidget(self.b_garder)
+        rang.addWidget(self.b_refuser)
+        rang.addStretch(1)
+        lay.addWidget(self.etat)
+        lay.addWidget(self.liste, 1)
+        lay.addLayout(rang)
+        self.dock.setWidget(w)
+        f.addDockWidget(Qt.RightDockWidgetArea, self.dock)
+        self.dock.hide()
+        self.b_garder.clicked.connect(self._finir)
+        self.b_refuser.clicked.connect(self.tout_refuser)
+        self._finir()
+
+    def _finir(self):
+        self.session = False
+        self.point = None
+        self.liste.clear()
+        self.b_garder.setEnabled(False)
+        self.b_refuser.setEnabled(False)
+        self.etat.setText(tr("Aucun changement en attente. Le prochain changement de l'assistant prendra un nouveau "
+                             "point de restauration."))
+
+    def tout_refuser(self):
+        if self.point is not None:
+            pile, index = self.point
+            if pile is not None and 0 <= index <= pile.count():
+                pile.setIndex(index)              # (Ctrl+Y retrouve les changements)
+            self.f.statusBar().showMessage(tr("Image remise comme avant l'assistant (Ctrl+Y pour retrouver ses "
+                                              "changements)."), 8000)
+        self._finir()
+
+    # ------------------------------------------------------------------ exécution
+    def executer(self, nom: str, args: dict) -> Reponse:
+        outil = next((o for o in self.outils if o.nom == nom), None)
+        if outil is None:
+            return Reponse(f"Unknown tool: {nom}", True)
+        f = self.f
+        pile = f.historique if f.doc else None
+        avant = (pile, pile.index()) if pile is not None else None
+        try:
+            r = getattr(self, "_" + nom)(args)
+        except _Echec as e:
+            r = Reponse(str(e), True)
+        except (TypeError, ValueError, KeyError) as e:
+            r = Reponse(f"Wrong arguments for {nom}: {e}", True)
+        pile_apres = f.historique if f.doc else None
+        if outil.modifie and pile_apres is not None and (avant is None or avant[0] is not pile_apres
+                                                          or pile_apres.index() != avant[1]):
+            if not self.session or self.point is None or self.point[0] is not pile_apres:
+                self.session = True
+                # nouvelle image ouverte par l'assistant : le point de restauration est son état d'ouverture
+                self.point = avant if avant is not None and avant[0] is pile_apres else (pile_apres, 0)
+                self.liste.clear()
+            item = QListWidgetItem(time.strftime("%H:%M  ") + (pile_apres.undoText() or nom))
+            item.setToolTip(r.texte[:400])
+            self.liste.addItem(item)
+            self.liste.scrollToBottom()
+            self.b_garder.setEnabled(True)
+            self.b_refuser.setEnabled(True)
+            self.etat.setText(tr("{n} changement(s) de l'assistant. « Tout refuser » remet l'image comme avant le "
+                                 "premier.", n=self.liste.count()))
+            self.dock.show()
+            self.dock.raise_()
+        return r
+
+    def _doc(self):
+        if not self.f.doc:
+            raise _Echec("No image is open in Pixane Photo. Use open_image or new_image first.")
+        return self.f.doc
+
+    def _sans_cadenas(self, tous: bool = False):
+        doc = self._doc()
+        calques = doc.calques if tous else [doc.calque_actif]
+        bloques = [c.nom for c in calques if c.verrou]
+        if bloques:
+            raise _Echec(f"Locked layer(s): {', '.join(bloques)}. The user must unlock them (padlock in the Layers "
+                         "panel) first.")
+
+    def _pousser(self, apres, titre: str):
+        from .fenetre import CommandeEtat
+        doc = self._doc()
+        if apres is None:
+            raise _Echec(f"{titre}: nothing to do here (see read_state).")
+        self.f.historique.push(CommandeEtat(doc, doc.etat(), apres, titre))
+
+    def _attendre(self, limite: float = 1800.0):
+        """Attend la fin d'un travail lancé (calcul de l'IA, fenêtre des propositions) sans bloquer l'interface."""
+        from .dialogues import Attente
+        boucle = QEventLoop()
+        debut = time.monotonic()
+
+        def regarder():
+            occupe = bool(self.f._taches) or QApplication.activeModalWidget() is not None or any(
+                isinstance(w, Attente) and w.isVisible() for w in QApplication.topLevelWidgets())
+            if not occupe or time.monotonic() - debut > limite:
+                boucle.quit()
+            else:
+                QTimer.singleShot(250, regarder)
+        QTimer.singleShot(300, regarder)
+        boucle.exec()
+
+    def _action(self, etape: dict, titre: str) -> str:
+        """Une étape du moteur des Actions (sans fenêtre), une étape d'Annuler."""
+        pile = self.f.historique
+        avant = pile.index()
+        self.f.jouer_action({"nom": titre, "etapes": [etape]})
+        self._attendre()
+        if pile is not self.f.historique or pile.index() == avant:
+            raise _Echec(f"{titre}: not done (cancelled, nothing to change, or the AI engine is not ready — see "
+                         "read_state).")
+        return f"Done: {titre}. Undo with the undo tool."
+
+    # ------------------------------------------------------------------ outils : lecture
+    def _outils(self) -> list[Outil]:
+        from . import ajustements, filtres
+        reglages = ", ".join(ajustements.TYPES)
+        noms_filtres = ", ".join(filtres.FONCTIONS)
+        return [
+            Outil("read_state", "Read the open image: file, size, colour mode and depth, layers (index from bottom, "
+                  "name, kind, visible, opacity, locked, chosen), selection box, undo history, other open images, "
+                  "and which AI tools are installed and ready."),
+            Outil("view_image", "Look at the image as it is shown (all layers), scaled down to max_size pixels.",
+                  _schema({"max_size": _i("Longest side in pixels (default 1024, at most 2048)")})),
+            Outil("list_adjustments", "List adjustment types and filter types, with their parameters and default "
+                  "values (for adjust and apply_filter)."),
+            Outil("open_image", "Open an image file in a new tab (or switch to it if it is already open).",
+                  _schema({"file": _s("Full path")}, ["file"]), True),
+            Outil("new_image", "Create a new empty image.",
+                  _schema({"width": _i("Pixels"), "height": _i("Pixels"),
+                           "color": _s("Background #RRGGBB (default white; \"transparent\" for none)")},
+                          ["width", "height"]), True),
+            Outil("export_image", "Save a flattened copy of the image (JPEG, PNG, TIFF, WebP…) to a file. The open image "
+                  "does not change.", _schema({"file": _s("Full path with extension"),
+                                               "quality": _i("JPEG / WebP quality 1-100 (default 95)")}, ["file"])),
+            Outil("undo", "Undo the last change (like Ctrl+Z).", _schema({"steps": _i("How many (default 1)")}), True),
+            Outil("redo", "Redo the last undone change (like Ctrl+Y).", _schema({"steps": _i("How many (default 1)")}),
+                  True),
+            Outil("select", "Change the selection: all, none, invert, rectangle or ellipse (x, y, width, height). With "
+                  "mode add or subtract, the shape is added to or removed from the current selection.",
+                  _schema({"kind": _s("all, none, invert, rectangle or ellipse"), "x": _i("Left"), "y": _i("Top"),
+                           "width": _i("Width"), "height": _i("Height"),
+                           "mode": _s("replace (default), add or subtract")}, ["kind"]), True),
+            Outil("crop", "Crop the image to a rectangle (or to the selection box if no rectangle is given).",
+                  _schema({"x": _i("Left"), "y": _i("Top"), "width": _i("Width"), "height": _i("Height")}), True),
+            Outil("resize", "Change the image size (all layers), by width and height or by a percentage.",
+                  _schema({"width": _i("Pixels"), "height": _i("Pixels"),
+                           "percent": _n("Scale in % (keeps proportions)")}), True),
+            Outil("rotate", "Rotate the whole image by 90, -90 or 180 degrees.",
+                  _schema({"angle": _i("90 (clockwise), -90 or 180")}, ["angle"]), True),
+            Outil("flip", "Flip the whole image.", _schema({"direction": _s("horizontal or vertical")}, ["direction"]),
+                  True),
+            Outil("adjust", f"Apply an adjustment to the chosen layer (inside the selection if any). Types: {reglages}. "
+                  "Parameters: see list_adjustments (missing ones keep their default).",
+                  _schema({"type": _s("Adjustment type"), "params": {"type": "object", "description": "Parameters"}},
+                          ["type"]), True),
+            Outil("apply_filter", f"Apply a filter to the chosen layer (inside the selection if any). Types: "
+                  f"{noms_filtres}. Parameters: see list_adjustments.",
+                  _schema({"type": _s("Filter type"), "params": {"type": "object", "description": "Parameters"}},
+                          ["type"]), True),
+            Outil("layer", "Layer command: new (empty layer above the chosen one), duplicate, merge_down, flatten.",
+                  _schema({"action": _s("new, duplicate, merge_down or flatten"),
+                           "name": _s("Name of the new layer (new)")}, ["action"]), True),
+            Outil("choose_layer", "Choose the layer that the next changes apply to.",
+                  _schema({"index": _i("Layer index from read_state (0 = bottom)")}, ["index"])),
+            Outil("set_layer", "Change a layer: name, visible, opacity (0-100), blend mode.",
+                  _schema({"index": _i("Layer index (0 = bottom)"), "name": _s("New name"), "visible": _b("Shown"),
+                           "opacity": _n("0 to 100"), "blend_mode": _s("Blend mode: " + ", ".join(MODES_FUSION))},
+                          ["index"]), True),
+            Outil("add_text", "Add a text layer.",
+                  _schema({"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the text block, pixels"),
+                           "y": _n("Centre, pixels"), "size": _n("Letter height in pixels"),
+                           "color": _s("#RRGGBB"), "font": _s("Font name (default Segoe UI)"), "bold": _b("Bold"),
+                           "italic": _b("Italic"), "angle": _n("Rotation in degrees")}, ["text"]), True),
+            Outil("ai_select_subject", "AI: select the main subject (person, animal, object) of the image.", {}, True),
+            Outil("ai_remove_background", "AI: make the background of the chosen layer transparent (keeps the "
+                  "subject).", {}, True),
+            Outil("ai_upscale", "AI: enlarge the whole image 2 or 4 times with more detail.",
+                  _schema({"factor": _i("2 or 4 (default 2)")}), True),
+            Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
+                  True),
+            Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
+                  "rebuild what was behind. A window opens: the user picks one of the proposals (or cancels).", {},
+                  True),
+            Outil("ai_remove_object", "AI: remove the selected object or person with its shadow and recover the "
+                  "background hidden behind it (best for big objects). A window opens: the user picks the result.",
+                  {}, True),
+        ]
+
+    def _read_state(self, a: dict) -> Reponse:
+        f = self.f
+        moteur = getattr(f.moteur, "etat", "?")
+        from . import recettes
+        etat = {"engine": moteur, "ai_tools_installed": {
+            "erase_and_fill": True, "remove_object": bool(recettes.fond_disponible()),
+            "subject_and_background": bool(recettes.detourage_disponible()),
+            "denoise": bool(recettes.debruitage_disponible())}}
+        etat["open_images"] = [d.nom_affiche() for d in f.documents]
+        if not f.doc:
+            etat["image"] = None
+            return Reponse(json.dumps(etat, ensure_ascii=False, indent=1))
+        doc = f.doc
+        w, h = doc.taille()
+        calques = []
+        for i, c in enumerate(doc.calques):
+            genre = ("group" if c.groupe else "adjustment" if c.reglage is not None else "text" if c.texte is not None
+                     else "shape" if c.forme is not None else "brush" if c.pinceau is not None
+                     else "fill" if c.remplissage is not None else "pixels")
+            e = {"index": i, "name": c.nom, "kind": genre, "visible": c.visible,
+                 "opacity": round(c.opacite * 100), "locked": c.verrou, "blend_mode": c.mode}
+            if c.texte is not None:
+                e["text"] = c.texte.texte[:200]
+            if i == doc.actif:
+                e["chosen"] = True
+            calques.append(e)
+        r = doc.rect_selection()
+        pile = f.historique
+        etat["image"] = {"name": doc.nom_affiche(), "file": str(doc.chemin) if doc.chemin else None,
+                         "width": w, "height": h, "mode": doc.mode, "bits": doc.profondeur,
+                         "modified": bool(doc.modifie)}
+        etat["layers"] = calques
+        etat["selection"] = None if r is None else {"x": r.x(), "y": r.y(), "width": r.width(), "height": r.height()}
+        etat["undo"] = {"can_undo": pile.canUndo(), "next_undo": pile.undoText(), "can_redo": pile.canRedo()}
+        return Reponse(json.dumps(etat, ensure_ascii=False, indent=1))
+
+    def _view_image(self, a: dict) -> Reponse:
+        doc = self._doc()
+        cote = max(64, min(2048, int(a.get("max_size") or 1024)))
+        img = doc.image
+        w, h = img.width(), img.height()
+        if max(w, h) > cote:
+            img = img.scaled(cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        return Reponse(f"{doc.nom_affiche()} ({w} x {h} px), shown at {img.width()} x {img.height()}.", png=_png(img))
+
+    def _list_adjustments(self, a: dict) -> Reponse:
+        from . import ajustements, filtres
+        r = {"adjustments": {t: {"name": ajustements.nom(t), "defaults": ajustements.defaut(t)}
+                             for t in ajustements.TYPES},
+             "filters": {t: {"name": filtres.noms().get(t, t), "defaults": filtres.defauts(t)}
+                         for t in filtres.FONCTIONS}}
+        return Reponse(json.dumps(r, ensure_ascii=False, default=str))
+
+    # ------------------------------------------------------------------ outils : fichiers
+    def _open_image(self, a: dict) -> Reponse:
+        chemin = Path(str(a["file"]))
+        if not chemin.is_file():
+            raise _Echec(f"File not found: {chemin}")
+        avant = self.f.doc
+        self.f.charger(str(chemin))
+        if self.f.doc is avant or self.f.doc is None:
+            raise _Echec(f"Could not open {chemin}.")
+        w, h = self.f.doc.taille()
+        return Reponse(f"Opened {chemin.name} ({w} x {h} px).")
+
+    def _new_image(self, a: dict) -> Reponse:
+        from PySide6.QtGui import QColor
+        from .document import Document
+        w, h = int(a["width"]), int(a["height"])
+        if not (1 <= w <= 30000 and 1 <= h <= 30000):
+            raise _Echec("Width and height must be between 1 and 30000 pixels.")
+        img = QImage(w, h, QImage.Format_ARGB32)
+        couleur = str(a.get("color") or "#ffffff")
+        img.fill(Qt.transparent if couleur.lower() == "transparent" else QColor(couleur))
+        self.f._installer_document(Document(img))
+        return Reponse(f"New image {w} x {h} px.")
+
+    def _export_image(self, a: dict) -> Reponse:
+        doc = self._doc()
+        chemin = Path(str(a["file"]))
+        if not chemin.suffix:
+            raise _Echec("Give the file extension (.jpg, .png, .tif, .webp…).")
+        if not chemin.parent.is_dir():
+            raise _Echec(f"Folder not found: {chemin.parent}")
+        doc.exporter(chemin, int(a.get("quality") or 95))
+        return Reponse(f"Exported to {chemin}.")
+
+    def _undo(self, a: dict) -> Reponse:
+        pile = self.f.historique if self.f.doc else None
+        if pile is None or not pile.canUndo():
+            raise _Echec("Nothing to undo.")
+        for _ in range(max(1, int(a.get("steps") or 1))):
+            if pile.canUndo():
+                pile.undo()
+        return Reponse("Undone. " + (f"Next undo: {pile.undoText()}" if pile.canUndo() else "Nothing more to undo."))
+
+    def _redo(self, a: dict) -> Reponse:
+        pile = self.f.historique if self.f.doc else None
+        if pile is None or not pile.canRedo():
+            raise _Echec("Nothing to redo.")
+        for _ in range(max(1, int(a.get("steps") or 1))):
+            if pile.canRedo():
+                pile.redo()
+        return Reponse("Redone.")
+
+    # ------------------------------------------------------------------ outils : image
+    def _rect(self, a: dict) -> QRect:
+        doc = self._doc()
+        w, h = doc.taille()
+        r = QRect(int(a["x"]), int(a["y"]), int(a["width"]), int(a["height"])).intersected(QRect(0, 0, w, h))
+        if r.isEmpty():
+            raise _Echec(f"The rectangle is outside the image ({w} x {h} px).")
+        return r
+
+    def _select(self, a: dict) -> Reponse:
+        import numpy as np
+        import cv2
+        from .document import masque
+        doc = self._doc()
+        genre = str(a["kind"]).lower()
+        if genre in ("all", "none", "invert"):
+            quoi = {"all": "tout", "none": "rien", "invert": "inverser"}[genre]
+            self._pousser(_etat_selection(doc, quoi), tr("Sélection"))
+            return Reponse(f"Selection: {genre}.")
+        if genre not in ("rectangle", "ellipse"):
+            raise _Echec("kind must be all, none, invert, rectangle or ellipse.")
+        r = self._rect(a)
+        w, h = doc.taille()
+        m = np.zeros((h, w), np.uint8)
+        if genre == "rectangle":
+            m[r.y():r.y() + r.height(), r.x():r.x() + r.width()] = 255
+        else:
+            cv2.ellipse(m, (r.x() + r.width() // 2, r.y() + r.height() // 2), (r.width() // 2, r.height() // 2), 0, 0,
+                        360, 255, -1)
+        mode = str(a.get("mode") or "replace").lower()
+        if mode != "replace" and not doc.selection_vide():
+            ancien = masque(doc.selection)
+            m = np.maximum(ancien, m) if mode == "add" else np.minimum(ancien, 255 - m)
+        self.f._poser_selection(m, tr("Sélection"))
+        return Reponse(f"Selection: {genre} {r.x()},{r.y()} {r.width()} x {r.height()} ({mode}).")
+
+    def _crop(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        if all(k in a for k in ("x", "y", "width", "height")):
+            r = self._rect(a)
+        else:
+            r = doc.rect_selection()
+            if r is None:
+                raise _Echec("Give x, y, width and height, or make a selection first.")
+        self._pousser(doc.etat_recadre(r), tr("Recadrer"))
+        return Reponse(f"Cropped to {r.width()} x {r.height()} px.")
+
+    def _resize(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        w, h = doc.taille()
+        if a.get("percent"):
+            p = float(a["percent"]) / 100
+            W, H = max(1, round(w * p)), max(1, round(h * p))
+        elif a.get("width") or a.get("height"):
+            W = int(a.get("width") or round(w * int(a["height"]) / h))
+            H = int(a.get("height") or round(h * W / w))
+        else:
+            raise _Echec("Give width and/or height, or percent.")
+        if not (1 <= W <= 30000 and 1 <= H <= 30000):
+            raise _Echec("The new size must be between 1 and 30000 pixels.")
+        self._pousser(doc.etat_taille(W, H), tr("Taille de l'image"))
+        return Reponse(f"Resized from {w} x {h} to {W} x {H} px.")
+
+    def _rotate(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        angle = int(a["angle"])
+        if angle not in (90, -90, 180, 270):
+            raise _Echec("angle must be 90, -90 or 180.")
+        angle = -90 if angle == 270 else angle
+        self._pousser(doc.etat_pivote(angle), tr("Rotation"))
+        return Reponse(f"Rotated {angle}°.")
+
+    def _flip(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        d = str(a["direction"]).lower()
+        if d not in ("horizontal", "vertical"):
+            raise _Echec("direction must be horizontal or vertical.")
+        self._pousser(doc.etat_miroir(d == "horizontal"), tr("Miroir"))
+        return Reponse(f"Flipped {d}ly.")
+
+    def _parametres(self, defauts: dict, donnes) -> dict:
+        p = dict(defauts)
+        if donnes:
+            if not isinstance(donnes, dict):
+                raise _Echec("params must be an object (see list_adjustments).")
+            inconnus = [k for k in donnes if k not in defauts]
+            if inconnus:
+                raise _Echec(f"Unknown parameter(s): {', '.join(inconnus)}. Known: {', '.join(defauts)}.")
+            p.update(donnes)
+        return p
+
+    def _adjust(self, a: dict) -> Reponse:
+        from . import ajustements
+        self._doc()
+        self._sans_cadenas()
+        t = str(a["type"])
+        if t not in ajustements.TYPES:
+            raise _Echec(f"Unknown adjustment: {t}. Types: {', '.join(ajustements.TYPES)}.")
+        if self.f.doc.calque_actif.special:
+            raise _Echec("The chosen layer has no pixels (group or adjustment layer): choose another one.")
+        p = self._parametres(ajustements.defaut(t), a.get("params"))
+        return Reponse(self._action({"genre": "reglage", "type": t, "params": p}, ajustements.nom(t)))
+
+    def _apply_filter(self, a: dict) -> Reponse:
+        from . import filtres
+        self._doc()
+        self._sans_cadenas()
+        t = str(a["type"])
+        if t not in filtres.FONCTIONS:
+            raise _Echec(f"Unknown filter: {t}. Types: {', '.join(filtres.FONCTIONS)}.")
+        if self.f.doc.calque_actif.special:
+            raise _Echec("The chosen layer has no pixels (group or adjustment layer): choose another one.")
+        p = self._parametres(filtres.defauts(t), a.get("params"))
+        return Reponse(self._action({"genre": "filtre", "type": t, "params": p}, filtres.noms().get(t, t)))
+
+    # ------------------------------------------------------------------ outils : calques et texte
+    def _layer(self, a: dict) -> Reponse:
+        doc = self._doc()
+        q = str(a["action"]).lower()
+        if q == "new":
+            from .document import Calque, image_vide
+            nom = str(a.get("name") or "").strip()
+            if not nom or nom in {c.nom for c in doc.calques}:     # nom donné gardé tel quel s'il est libre
+                nom = doc.nom_libre(nom or tr("Calque"))
+            self._pousser(doc.inserer(Calque(nom, image_vide(*doc.taille()))), tr("Nouveau calque"))
+        elif q == "duplicate":
+            self._pousser(doc.etat_dupliquer(), tr("Dupliquer le calque"))
+        elif q == "merge_down":
+            self._pousser(doc.etat_fusionner_bas(), tr("Fusionner les calques"))
+        elif q == "flatten":
+            self._pousser(doc.etat_aplatir(), tr("Aplatir l'image"))
+        else:
+            raise _Echec("action must be new, duplicate, merge_down or flatten.")
+        return Reponse(f"Layer: {q}. Chosen layer: {doc.actif} ({doc.calque_actif.nom}).")
+
+    def _index(self, a: dict) -> int:
+        doc = self._doc()
+        i = int(a["index"])
+        if not 0 <= i < len(doc.calques):
+            raise _Echec(f"Layer index out of range (0 to {len(doc.calques) - 1}).")
+        return i
+
+    def _choose_layer(self, a: dict) -> Reponse:
+        doc = self._doc()
+        i = self._index(a)
+        doc.actif = i
+        doc.calques_changes.emit()
+        doc.change.emit()
+        return Reponse(f"Chosen layer: {i} ({doc.calques[i].nom}).")
+
+    def _set_layer(self, a: dict) -> Reponse:
+        from . import composition
+        doc = self._doc()
+        i = self._index(a)
+        c = doc.calques[i]
+        ch = {}
+        if a.get("name"):
+            ch["nom"] = str(a["name"])
+        if "visible" in a:
+            ch["visible"] = bool(a["visible"])
+        if "opacity" in a or "blend_mode" in a:
+            if c.verrou:
+                raise _Echec(f"Layer « {c.nom} » is locked.")
+            if "opacity" in a:
+                ch["opacite"] = max(0.0, min(1.0, float(a["opacity"]) / 100))
+            if "blend_mode" in a:
+                mode = str(a["blend_mode"])
+                if mode not in composition.MODES:
+                    raise _Echec(f"Unknown blend mode: {mode}. Modes: {', '.join(composition.MODES)}.")
+                ch["mode"] = mode
+        if not ch:
+            raise _Echec("Nothing to change: give name, visible, opacity or blend_mode.")
+        self._pousser(doc.etat_calque_modifie(i, **ch), tr("Calque"))
+        return Reponse(f"Layer {i} changed: {', '.join(ch)}.")
+
+    def _add_text(self, a: dict) -> Reponse:
+        from PySide6.QtGui import QColor
+        doc = self._doc()
+        w, h = doc.taille()
+        texte = str(a["text"]).replace("\\n", "\n")
+        if not texte.strip():
+            raise _Echec("The text is empty.")
+        t = replace(self.f.panneau_texte.defaut, texte=texte, x=float(a.get("x", w / 2)), y=float(a.get("y", h / 2)),
+                    angle=float(a.get("angle", 0.0)), taille=float(a.get("size") or max(12, round(min(w, h) / 12))))
+        if a.get("color"):
+            q = QColor(str(a["color"]))
+            if not q.isValid():
+                raise _Echec("color must look like #RRGGBB.")
+            t = replace(t, couleur=q.name(QColor.HexArgb))
+        if a.get("font"):
+            t = replace(t, police=str(a["font"]))
+        if "bold" in a:
+            t = replace(t, gras=bool(a["bold"]))
+        if "italic" in a:
+            t = replace(t, italique=bool(a["italic"]))
+        self._pousser(doc.etat_nouveau_texte(t), tr("Nouveau texte"))
+        return Reponse(f"Text layer added (index {doc.actif}).")
+
+    # ------------------------------------------------------------------ outils : IA
+    def _moteur_pret(self):
+        if getattr(self.f.moteur, "etat", "") != "prêt":
+            raise _Echec("The AI engine is not ready yet (see read_state: engine). Wait a little and try again.")
+
+    def _ai_select_subject(self, a: dict) -> Reponse:
+        self._doc()
+        self._moteur_pret()
+        return Reponse(self._action({"genre": "ia", "quoi": "sujet"}, tr("Sélectionner le sujet")))
+
+    def _ai_remove_background(self, a: dict) -> Reponse:
+        self._doc()
+        self._sans_cadenas()
+        self._moteur_pret()
+        return Reponse(self._action({"genre": "ia", "quoi": "arriere_plan"}, tr("Supprimer l'arrière-plan")))
+
+    def _ai_upscale(self, a: dict) -> Reponse:
+        self._doc()
+        self._sans_cadenas(tous=True)
+        self._moteur_pret()
+        facteur = int(a.get("factor") or 2)
+        if facteur not in (2, 4):
+            raise _Echec("factor must be 2 or 4.")
+        return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur}, "Upscale"))
+
+    def _ai_denoise(self, a: dict) -> Reponse:
+        self._doc()
+        self._sans_cadenas()
+        self._moteur_pret()
+        return Reponse(self._action({"genre": "ia", "quoi": "debruiter"}, tr("Réduire le bruit")))
+
+    def _fenetre_ia(self, lancer, titre: str) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas()
+        self._moteur_pret()
+        if doc.selection_vide():
+            raise _Echec("Select the object first (select with a rectangle or an ellipse a little larger than it, "
+                         "or ai_select_subject).")
+        pile = self.f.historique
+        avant = pile.index()
+        lancer()
+        self._attendre()
+        if pile is not self.f.historique or pile.index() == avant:
+            return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
+        return Reponse(f"{titre}: done, the user picked a result.")
+
+    def _ai_erase(self, a: dict) -> Reponse:
+        return self._fenetre_ia(self.f.ia_effacer, tr("Effacer"))
+
+    def _ai_remove_object(self, a: dict) -> Reponse:
+        from . import recettes
+        if not recettes.fond_disponible():
+            raise _Echec("\"Recover the background\" (Qwen-Image-Edit) is not installed: use ai_erase, or the user "
+                         "can install it (AI > Install or complete the AI engine).")
+        return self._fenetre_ia(self.f.ia_recuperer_fond, tr("Récupérer le fond"))
+
+
+class _Echec(Exception):
+    """Outil non fait : le message est montré à l'assistant."""
+
+
+def _etat_selection(doc, quoi: str):
+    avant = doc.etat()
+    {"tout": doc.tout_selectionner, "rien": doc.deselectionner, "inverser": doc.inverser_selection}[quoi]()
+    apres = doc.etat()
+    doc.appliquer_etat(avant)
+    return apres

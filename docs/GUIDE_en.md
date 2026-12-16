@@ -136,7 +136,8 @@ left, the chosen page on the right (the window opens again on the last section s
   **AI power** (*Minimum*: processor and graphics card limited, about twice as slow, the PC stays usable; *Normal*: full
   speed, other programs go first; *Maximum*: the fastest, other programs may slow down; the choice also applies to Pixane
   Video and changes at once, even during a calculation); **AI engine memory** (automatic, normal or reduced: reduced is meant for PCs with 16 GB of RAM); **Recover the
-  background** (automatic, normal or light version); *Warn when this PC has little RAM*; the AI engine folder and the
+  background** (automatic, normal or light version; with a graphics card of 16 GB or more, also **maximum quality**,
+  22 GB more to download, a little slower); *Warn when this PC has little RAM*; the AI engine folder and the
   *Install or complete the AI engine…* button. Memory and version are used the next time the AI engine starts.
 - **Saving**: how often the **recovery copy** is made (every 1, 3, 5 or 10 minutes, or never) and the **images
   folder** offered to open and save; **Undo (Ctrl+Z)**: number of steps that can be undone per image (**100** at
@@ -901,7 +902,8 @@ background. A proposal where something remains is marked "imperfect, please chec
 
 - Optional module of about **26 GB** (Apache-2.0 licence), added through **AI > Install the AI engine** ("Recover
   the background" box); 32 GB of RAM recommended. With 16 GB, choose the **light version** (box under "Recover the
-  background" at installation, or Edit > Preferences > Artificial intelligence). The mode without a selection also uses **SAM 3.1** (already
+  background" at installation, or Edit > Preferences > Artificial intelligence). With a graphics card of 16 GB or more, **maximum quality** is chosen
+  in the same place, then *Install or complete the AI engine…* downloads it. The mode without a selection also uses **SAM 3.1** (already
   in the AI engine).
 
 ### Remove people (AI menu)
@@ -975,6 +977,26 @@ AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
   (green = sharp, red = blurred; *Brush size*; *Clear the brush strokes*). Live preview on the photo; applies to the chosen layer (inside the
   selection if there is one). **Depth Anything 3 Small** model (137 MB, Apache-2.0), optional: *Depth blur* box when
   installing Pixane Photo, or in **AI > Install the AI engine…**.
+
+### Let an AI assistant control Pixane Photo
+
+An AI assistant (Claude Code, Claude Desktop or another **MCP**-compatible program) can edit the photo for you:
+"brighten the photo a little, crop it square around the face, add the text Happy birthday at the top, then save it
+as a JPEG on the desktop".
+
+- **Preferences > Artificial intelligence**: tick **Let an AI assistant control Pixane Photo** (unticked at first),
+  then **Copy the setup text** and follow it: one line to type for Claude Code, a few lines to add to the Claude
+  Desktop configuration. You only do this once.
+- Pixane Photo must be open. The connection only works **on this computer** and is protected by a random key. Pixane
+  Photo sends nothing over the Internet; what you tell the assistant follows the rules of the assistant you chose.
+- The assistant can: read the image (size, layers, selection), **look** at it, open an image or create one, select
+  (all, rectangle, ellipse, invert), crop, resize, rotate, flip, apply **adjustments** and **filters**, add and set
+  layers, add a **text**, use the AI tools that need no window (select subject, remove background, Upscale, reduce
+  noise), undo and export a copy. For **Erase** and **Recover the background**, the proposals window opens: you
+  choose.
+- **Everything stays under your control**: each change goes into the history (Ctrl+Z) and into the **Assistant
+  changes** panel. **Keep** accepts them all; **Refuse all** puts the image back as it was before the first change
+  (Ctrl+Y brings them back if you change your mind).
 
 ---
 

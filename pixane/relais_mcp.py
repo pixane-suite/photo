@@ -1,0 +1,96 @@
+"""Relais entre un assistant IA (Claude Code, Claude Desktop… : protocole MCP par l'entrée et la sortie standard) et
+Pixane Photo ouvert (serveur sur 127.0.0.1, voir assistant.py). Chaque ligne reçue (une demande JSON-RPC) est envoyée à
+Pixane Photo avec le jeton lu dans %LOCALAPPDATA%\\Pixane\\assistant\\pixane-photo.json ; la réponse est écrite sur une
+ligne. Rien d'autre n'est lu ni envoyé. Bibliothèque standard seulement (lancé seul, sans le reste de Pixane).
+Usage : python relais_mcp.py"""
+import http.client
+import json
+import os
+import sys
+from pathlib import Path
+
+ABSENT = ('Pixane Photo is not open, or the option "Let an AI assistant control Pixane Photo" is not ticked '
+          "(Preferences > Artificial intelligence). / Pixane Photo n'est pas ouvert, ou la case « Laisser un assistant "
+          "IA piloter Pixane Photo » n'est pas cochée (Préférences > Intelligence artificielle).")
+
+
+def fichier() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / "Pixane" / "assistant" / "pixane-photo.json"
+
+
+def ecrire(o) -> None:
+    sys.stdout.buffer.write(json.dumps(o, ensure_ascii=False).encode("utf-8") + b"\n")
+    sys.stdout.buffer.flush()
+
+
+class Liaison:
+    """Une seule connexion gardée ouverte vers Pixane Photo (rouverte si le port ou le jeton change)."""
+
+    def __init__(self):
+        self.conn = None
+        self.port = 0
+
+    def envoyer(self, demande: bytes) -> tuple[bytes, str]:
+        """-> (corps de la réponse, problème) ; corps vide et pas de problème : notification acceptée."""
+        try:
+            c = json.loads(fichier().read_text(encoding="utf-8"))
+            port, jeton = int(c["port"]), str(c["jeton"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return b"", ABSENT
+        for essai in range(2):                   # connexion tombée (Pixane relancé) : une nouvelle
+            if self.conn is None or self.port != port:
+                if self.conn is not None:
+                    self.conn.close()
+                # une action longue (image à calculer par l'IA, choix de l'utilisateur) : jusqu'à 15 minutes
+                self.conn, self.port = http.client.HTTPConnection("127.0.0.1", port, timeout=900), port
+            try:
+                self.conn.request("POST", "/mcp", body=demande, headers={
+                    "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                    "Authorization": f"Bearer {jeton}"})
+                r = self.conn.getresponse()
+                corps = r.read()
+            except (OSError, http.client.HTTPException):
+                self.conn.close()
+                self.conn = None
+                if essai == 0:
+                    continue
+                return b"", "Pixane Photo does not answer (closed?). / Pixane Photo ne répond pas (fermé ?)."
+            if r.status == 401:
+                return b"", ("Pixane Photo refused the connection (key changed: restart the assistant). / Pixane Photo "
+                             "a refusé la connexion (clé changée : relancez l'assistant).")
+            if r.status not in (200, 202):
+                return corps, f"Pixane Photo answered with error {r.status}."
+            return corps, ""
+        return b"", "Pixane Photo does not answer."
+
+
+def main() -> int:
+    liaison = Liaison()
+    for ligne in sys.stdin.buffer:
+        demande = ligne.strip()
+        if not demande:
+            continue
+        try:
+            o = json.loads(demande.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            ecrire({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
+            continue
+        notification = not isinstance(o, dict) or "id" not in o
+        corps, probleme = liaison.envoyer(demande)
+        if notification:
+            continue
+        if probleme and not corps:
+            ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme}})
+            continue
+        if corps:
+            try:
+                ecrire(json.loads(corps.decode("utf-8")))
+            except (ValueError, UnicodeDecodeError):
+                ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme or
+                                                                       "Unreadable answer from Pixane Photo."}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
