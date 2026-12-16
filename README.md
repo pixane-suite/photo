@@ -94,8 +94,8 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Annuler / Rétablir (100 étapes, réglable) avec panneau Historique et **instantanés** nommés (aussi avec les boutons retour / suivant de la souris) ; fichiers récents ; **photo suivante / précédente du dossier**
 
 **Confort**
-- Interface en **français** et en **anglais** (langue de Windows par défaut)
-- **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de bord** pour trouver la cause d'un problème (rien n'est envoyé) ; réglages adaptés aux **PC de 16 Go**
+- Interface en **français** et en **anglais** (langue de Windows par défaut), **traduisible par chacun dans sa langue** (classeur Excel à remplir, essayé tout de suite) ; **police et taille du texte** au choix
+- **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de fonctionnement** sans rien de personnel et **Signaler un bug** (fiche GitHub préparée, rien n'est envoyé tout seul) ; réglages adaptés aux **PC de 16 Go**
 - **Taille de l'interface** réglable de 75 % à 200 % (petits écrans, écrans 4K), aussi dans l'installateur ; taille des icônes des outils
 - Thème clair ou sombre, couleur d'accent de Windows ; guide intégré avec recherche (F1) ; **Préférences** (Ctrl+,)
 - **Panneaux déplaçables** et **espaces de travail**, panneaux **Navigateur**, **Info** et **Deuxième image**, écran d'accueil, **plein écran** (F11)

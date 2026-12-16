@@ -94,8 +94,8 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - Undo / Redo (100 steps, adjustable) with a History panel and named **snapshots** (also with the mouse back / forward buttons); recent files; **next / previous photo in the folder**
 
 **Comfort**
-- Interface in **French** and **English** (Windows language by default)
-- **Customizable quick access bar**; **zoomable** window previews; **log** to find the cause of a problem (nothing is sent); settings suited to **16 GB PCs**
+- Interface in **French** and **English** (Windows language by default), **translatable by anyone into their language** (an Excel workbook to fill in, tried right away); **font and text size** of your choice
+- **Customizable quick access bar**; **zoomable** window previews; **activity log** with nothing personal and **Report a bug** (GitHub form prepared, nothing is sent on its own); settings suited to **16 GB PCs**
 - **Interface size** from 75 % to 200 % (small screens, 4K screens), also in the installer; tool icon size
 - Light or dark theme, Windows accent colour; built-in guide with search (F1); **Preferences** (Ctrl+,)
 - **Movable panels** and **workspaces**, **Navigator**, **Info** and **Second image** panels, start screen, **full screen** (F11)
