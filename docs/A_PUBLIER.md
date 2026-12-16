@@ -10,3 +10,9 @@ Prochain installateur : **numéro supérieur à 0.34.1**, sinon la mise à jour 
 ## Nouveautés
 
 ## Corrections
+
+- **Récupérer le fond sur une photo couverte d'enseignes** : les grandes enseignes d'une couleur sont vidées sans IA,
+  plus de taches floues à la place des enseignes, les arbres et poteaux devant le texte restent nets, un autre tirage
+  est fait quand trop de texte reste. EN: *Recover background on a photo covered with signs: large plain signs emptied
+  without AI, no more blurry patches, trees and poles in front of the text stay sharp, another try when too much text
+  remains.*
