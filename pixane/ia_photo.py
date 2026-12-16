@@ -18,6 +18,7 @@ from .document import FORMAT_IMAGE, tableau
 from .langue import tr
 from .moteur import ErreurMoteur
 
+TEXTE_RESTE = 0.02      # texte presque partout : part de l'image encore en texte lisible au-delà de laquelle un autre tirage est fait
 GRAND_FAUX_MOT = 0.0015  # texte presque partout : faux mot plus grand (part de l'image) laissé tel quel, pas refait par LaMa
 GRAND_RESTE = 0.015   # part du morceau refait au-delà de laquelle LaMa laisse une tache floue
 RESTE = 30.0      # écart (0..255) sous lequel un petit objet coché est resté tel quel après Qwen (11/12/2026)
@@ -1232,19 +1233,46 @@ class ActionsPhotoIA:
                 Image.fromarray(v).save(Path(trace) / f"bav{n}.png")
             return float(t[zone_bav].mean())
 
+        # et des enseignes entières laissées avec leur texte : texte encore lisible mesuré, autre tirage au-delà de 2 %
+        zt_bav = None
+        if zone_bav is not None and elements:
+            zt_bav = np.zeros_like(zone)
+            for (nom_el, m_el, _o) in elements:
+                if nom_el == fond_choix.TEXTE and m_el.shape == zone.shape:
+                    zt_bav |= m_el & zone
+            zt_bav = zt_bav[c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+
+        def texte_reste(img: QImage) -> float:
+            if zt_bav is None or not zt_bav.any():
+                return 0.0
+            from . import inventions
+            try:
+                r = np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3])
+                if r.shape[:2] != zt_bav.shape:
+                    r = cv2.resize(r, (zt_bav.shape[1], zt_bav.shape[0]), interpolation=cv2.INTER_AREA)
+                f = inventions.faux_mots(r, zt_bav, zone[c[1]:c[1] + c[3], c[0]:c[0] + c[2]])
+            except Exception:                               # la mesure ne doit jamais empêcher de finir
+                return 0.0
+            return 0.0 if f is None else float(f.mean())
+
+        def note_texte(bv: float, tr_: float) -> float:     # plus bas = mieux (taches floues comptées 3 fois)
+            return tr_ + 3 * bv
+
         def controler_restes(img, annuler, progres):
             if (tache is None and not personnes_c and not fins and zone_bav is None) or "nom" not in canevas_nom:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
             n, restes = personnes_restees(img, annuler)
             bv = baveux(img)
+            tx = texte_reste(img)
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
-                print("détail de la tache :", round(d, 2), "; taches floues :", round(bv, 4), flush=True)
+                print("détail de la tache :", round(d, 2), "; taches floues :", round(bv, 4), "; texte resté :",
+                      round(tx, 4), flush=True)
             # trop de détail aussi : Qwen a recopié des photos voisines sur un fond blanc uni (essais du 09/12/2026)
             juste = lambda x: abs(float(np.log(max(x, 1e-3))))       # 0 = autant de détail que le tour
             if annuler.is_set():
                 return img, True
-            if 0.4 <= d <= 3.0 and n == 0 and bv <= fond.TACHES_FLOUES:
+            if 0.4 <= d <= 3.0 and n == 0 and bv <= fond.TACHES_FLOUES and tx <= TEXTE_RESTE:
                 o = objets_restes(img)
                 return effacer_restes(img, o, annuler), not grand_reste(o)
             meilleur, restes_m = img, restes
@@ -1260,9 +1288,12 @@ class ActionsPhotoIA:
                         d2 = detail_tache(autre) if tache is not None else 1.0
                         n2, restes2 = personnes_restees(autre, annuler) if n else (0, [])
                         bv2 = baveux(autre)
+                        tx2 = texte_reste(autre)
                         if __import__("os").environ.get("PIXANE_TRACE_FOND"):
-                            print("autre tirage : taches floues", round(bv2, 4), flush=True)
-                        if n2 < n or (n2 == n and (bv2 < bv if bv > fond.TACHES_FLOUES else juste(d2) < juste(d))):
+                            print("autre tirage : taches floues", round(bv2, 4), "; texte resté", round(tx2, 4), flush=True)
+                        lisible_pire = bv > fond.TACHES_FLOUES or tx > TEXTE_RESTE
+                        if n2 < n or (n2 == n and (note_texte(bv2, tx2) < note_texte(bv, tx) if lisible_pire
+                                                   else juste(d2) < juste(d))):
                             meilleur, restes_m = autre, restes2
             except Exception:                               # le moteur refuse : la première reste
                 pass
