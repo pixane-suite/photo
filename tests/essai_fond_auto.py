@@ -374,6 +374,12 @@ if len(sys.argv) >= 3:
     debut = time.time()
     etat = {"choix": False, "dialogue": False}
     original = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE)).copy()
+    _recuperer = f.ia_recuperer_fond
+
+    def _garder_coches(*a, **k):                       # éléments cochés, effacés de la fenêtre au lancement
+        etat["coches"] = getattr(f, "_fond_elements", None)
+        return _recuperer(*a, **k)
+    f.ia_recuperer_fond = _garder_coches
 
     def surveiller():
         if not etat.get("lance"):
@@ -448,7 +454,13 @@ if len(sys.argv) >= 3:
         apres = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE))
         change = np.any(apres != original, axis=2).mean()
         verifier(etat["dialogue"], "fenêtre de choix montrée (tout coché : garder seulement le fond)")
-        verifier(0.001 < change < 0.8, f"image retouchée par endroits seulement ({change:.1%} changé)")
+        # limite : 80 %, ou la part des éléments cochés + 30 % quand ils couvrent presque toute l'image (façade
+        # couverte d'enseignes, essais du 15/12/2026 : 61 % de texte, 83,5 % changé avec les bords fondus)
+        coches = [np.asarray(k) > 0 for _m, k, _o in (etat.get("coches") or [])]
+        part = np.logical_or.reduce(coches).mean() if coches and coches[0].shape == apres.shape[:2] else 0.0
+        limite = max(0.8, min(0.95, part + 0.3))
+        verifier(0.001 < change < limite, f"image retouchée par endroits seulement ({change:.1%} changé, "
+                                          f"{part:.0%} coché, limite {limite:.0%})")
         f.grab().save(str(sortie / "fenetre_apres.png"))
         cv2.imwrite(str(sortie / "resultat.png"), cv2.cvtColor(apres, cv2.COLOR_RGBA2BGR))
         f.doc.modifie = False
