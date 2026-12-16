@@ -18,6 +18,7 @@ from .document import FORMAT_IMAGE, tableau
 from .langue import tr
 from .moteur import ErreurMoteur
 
+GRAND_FAUX_MOT = 0.0015  # texte presque partout : faux mot plus grand (part de l'image) laissé tel quel, pas refait par LaMa
 GRAND_RESTE = 0.015   # part du morceau refait au-delà de laquelle LaMa laisse une tache floue
 RESTE = 30.0      # écart (0..255) sous lequel un petit objet coché est resté tel quel après Qwen (11/12/2026)
 
@@ -1129,7 +1130,8 @@ class ActionsPhotoIA:
                                             (r.shape[1], r.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
                 net_r = inventions.nettoyer_texte(
                     self.moteur, r, dans(zt), dans(np.logical_or.reduce([g["zone"] for g in groupes])), annuler,
-                    lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots ni de personnage inventé"))))
+                    lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots ni de personnage inventé"))),
+                    grand=GRAND_FAUX_MOT if lisible else None)
             except Exception:                               # la vérification ne doit jamais empêcher de finir
                 return img
             if net_r is not r and __import__("os").environ.get("PIXANE_TRACE_FOND"):
@@ -1204,18 +1206,45 @@ class ActionsPhotoIA:
                 propre = False
             return img, propre
 
+        # contrôle : texte presque partout, Qwen « floute » parfois des enseignes au lieu de les vider (taches sans
+        # détail fin, façade d'enseignes, 16/12/2026) ; un autre tirage est alors fait, le moins taché est gardé
+        zone_bav = None
+        if groupes and lisible:
+            zone_bav = zone[c[1]:c[1] + c[3], c[0]:c[0] + c[2]].copy()
+            if "plaques" in aplat:
+                zone_bav &= ~aplat["plaques"][c[1]:c[1] + c[3], c[0]:c[0] + c[2]]
+
+        def baveux(img: QImage) -> float:
+            if zone_bav is None or not zone_bav.any():
+                return 0.0
+            r = tableau(img.convertToFormat(FORMAT_IMAGE))[:, :, :3]
+            if r.shape[:2] != zone_bav.shape:
+                r = cv2.resize(np.ascontiguousarray(r), (zone_bav.shape[1], zone_bav.shape[0]),
+                               interpolation=cv2.INTER_AREA)
+            t = fond.taches_floues(r)
+            trace = __import__("os").environ.get("PIXANE_TRACE_FOND")
+            if trace:                                       # essais : ce que le contrôle a vu
+                from pathlib import Path
+                n = len(list(Path(trace).glob("bav*.png")))
+                v = np.ascontiguousarray(r).copy()
+                v[t & zone_bav] = (255, 0, 255)
+                v[~zone_bav] //= 3
+                Image.fromarray(v).save(Path(trace) / f"bav{n}.png")
+            return float(t[zone_bav].mean())
+
         def controler_restes(img, annuler, progres):
-            if (tache is None and not personnes_c and not fins) or "nom" not in canevas_nom:
+            if (tache is None and not personnes_c and not fins and zone_bav is None) or "nom" not in canevas_nom:
                 return img, True
             d = detail_tache(img) if tache is not None else 1.0
             n, restes = personnes_restees(img, annuler)
+            bv = baveux(img)
             if __import__("os").environ.get("PIXANE_TRACE_FOND"):
-                print("détail de la tache :", round(d, 2), flush=True)
+                print("détail de la tache :", round(d, 2), "; taches floues :", round(bv, 4), flush=True)
             # trop de détail aussi : Qwen a recopié des photos voisines sur un fond blanc uni (essais du 09/12/2026)
             juste = lambda x: abs(float(np.log(max(x, 1e-3))))       # 0 = autant de détail que le tour
             if annuler.is_set():
                 return img, True
-            if 0.4 <= d <= 3.0 and n == 0:
+            if 0.4 <= d <= 3.0 and n == 0 and bv <= fond.TACHES_FLOUES:
                 o = objets_restes(img)
                 return effacer_restes(img, o, annuler), not grand_reste(o)
             meilleur, restes_m = img, restes
@@ -1230,7 +1259,10 @@ class ActionsPhotoIA:
                         autre = autre.convertToFormat(FORMAT_IMAGE)
                         d2 = detail_tache(autre) if tache is not None else 1.0
                         n2, restes2 = personnes_restees(autre, annuler) if n else (0, [])
-                        if n2 < n or (n2 == n and juste(d2) < juste(d)):
+                        bv2 = baveux(autre)
+                        if __import__("os").environ.get("PIXANE_TRACE_FOND"):
+                            print("autre tirage : taches floues", round(bv2, 4), flush=True)
+                        if n2 < n or (n2 == n and (bv2 < bv if bv > fond.TACHES_FLOUES else juste(d2) < juste(d))):
                             meilleur, restes_m = autre, restes2
             except Exception:                               # le moteur refuse : la première reste
                 pass

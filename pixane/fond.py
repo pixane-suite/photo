@@ -572,3 +572,23 @@ def recoller(rgb: np.ndarray, res: np.ndarray, zone: np.ndarray, c, fondu: int =
     cadre_photo = bordure_unie(rgb)
     out[cadre_photo] = rgb[cadre_photo]
     return out
+
+
+TACHES_FLOUES = 0.01    # part de la zone en taches floues au-delà de laquelle un autre tirage est fait
+
+
+def taches_floues(rgb: np.ndarray) -> np.ndarray:
+    """Taches floues laissées par Qwen à la place d'enseignes (16/12/2026) : des variations de couleur sans aucun
+    détail fin. Une enseigne vide n'a ni l'un ni l'autre, une vraie photo les deux. Mesuré à 1280 px de grand côté.
+    Pas pour une photo de nuit (le flou de l'arrière-plan y ressemble) : seulement quand le texte couvre presque tout."""
+    H, W = rgb.shape[:2]
+    f = min(1.0, 1280.0 / max(H, W))
+    g = cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    if f < 1.0:
+        g = cv2.resize(g, (max(1, round(W * f)), max(1, round(H * f))), interpolation=cv2.INTER_AREA)
+    fin = cv2.blur(np.abs(g - cv2.GaussianBlur(g, (0, 0), 1.2)), (17, 17))
+    lf = cv2.GaussianBlur(g, (0, 0), 3)
+    mu = cv2.blur(lf, (17, 17))
+    ecart = np.sqrt(np.maximum(cv2.blur(lf * lf, (17, 17)) - mu * mu, 0))
+    t = (ecart > 10) & (fin < 0.08 * ecart)
+    return t if f >= 1.0 else cv2.resize(t.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0

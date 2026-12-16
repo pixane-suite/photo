@@ -165,17 +165,29 @@ def _sur_panneau(rgb: np.ndarray, endroit_texte: np.ndarray, zone: np.ndarray) -
         return rgb
 
 
+def _sans_grands(m: np.ndarray | None, grand: float | None) -> np.ndarray | None:
+    """Morceaux plus grands que grand (part de l'image) retirés : LaMa n'y fait qu'une tache floue."""
+    if m is None or grand is None:
+        return m
+    n, lab, st, _c = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    garde = np.zeros(n, bool)
+    garde[1:] = st[1:, cv2.CC_STAT_AREA] <= grand * m.size
+    out = garde[lab]
+    return out if out.any() else None
+
+
 def nettoyer_texte(moteur, rgb: np.ndarray, zone_texte: np.ndarray, zone: np.ndarray, annuler: threading.Event,
-                   progres=lambda i: None) -> np.ndarray:
+                   progres=lambda i: None, grand: float | None = None) -> np.ndarray:
     """Faux mots refaits par LaMa (il n'invente pas de lettres), puis bouchés s'il en reste. Même objet rendu quand il
-    n'y a rien à refaire."""
+    n'y a rien à refaire. grand : seulement les morceaux plus petits que cette part de l'image (texte presque partout :
+    LaMa faisait de grandes taches floues sur les enseignes laissées par Qwen, façade du 16/12/2026)."""
     from . import fond_choix
-    a_refaire = faux_mots(rgb, zone_texte, zone)
+    a_refaire = _sans_grands(faux_mots(rgb, zone_texte, zone), grand)
     if a_refaire is None:
         return rgb
     endroit, out = a_refaire, _sur_panneau(rgb, endroit_texte=zone_texte, zone=zone)
     if out is not rgb:                        # mots posés sur une couleur unie : déjà remplis, proprement
-        a_refaire = faux_mots(out, zone_texte, zone)
+        a_refaire = _sans_grands(faux_mots(out, zone_texte, zone), grand)
         if a_refaire is None:
             return np.ascontiguousarray(out)
         endroit = a_refaire
@@ -184,10 +196,10 @@ def nettoyer_texte(moteur, rgb: np.ndarray, zone_texte: np.ndarray, zone: np.nda
         if refait is None:
             break
         out = np.where(a_refaire[..., None], refait, out)
-        a_refaire = faux_mots(out, endroit, zone)
+        a_refaire = _sans_grands(faux_mots(out, endroit, zone), grand)
         if a_refaire is None:
             break
-    reste = lettres_dans(out, endroit)
+    reste = _sans_grands(lettres_dans(out, endroit), grand)
     if reste is not None:
         out = fond_choix.boucher(out, reste)
     return np.ascontiguousarray(out)
