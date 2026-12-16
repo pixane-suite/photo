@@ -458,3 +458,124 @@ def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[
                 out, faits[i] = neuf, True
                 break
     return out, faits
+
+
+PLAQUE_MINI = 0.004     # plaques() : aire minimale d'une enseigne unie (part de l'image)
+TRAITS_LETTRES = 0.15  # plaques() : densité de contours au-delà de laquelle un grand trou est un bloc de lettres
+RESTE_TRAITS = 0.12    # plaques() : autour des lettres trouvées, au-delà : il reste du texte, enseigne laissée à l'IA
+PLAQUE_TEINTE = 28.0    # plaques() : écart (0..255) avec la couleur de l'enseigne pour en faire partie
+
+
+def _plaques(rgb: np.ndarray, zone: np.ndarray, mini: float = PLAQUE_MINI) -> tuple[np.ndarray, np.ndarray]:
+    """Enseignes unies couvertes de lettres (façade d'enseignes, 16/12/2026) : les zones de texte y sont de grosses
+    taches qui prennent toute l'enseigne, aplats() n'y trouve pas de tour uni. Ici, dans la zone, chaque grande plaque
+    d'une même couleur est repérée ; ses lettres sont les trous qu'elle entoure complètement, remplis de sa couleur
+    sans IA. Ce qui touche le bord de la plaque (un arbre devant) n'est pas un trou ; un trou rectangulaire plein
+    (une fenêtre) est laissé. -> (image remplie, masque des plaques et de leurs lettres remplies)."""
+    H, W = zone.shape
+    out = rgb.copy()
+    fait = np.zeros((H, W), bool)
+    if zone.sum() < mini * H * W:
+        return out, fait
+    flou = cv2.GaussianBlur(rgb, (0, 0), 1.0).astype(np.float32)
+    # traits (contours) mesurés à 1280 px de grand côté, quelle que soit la taille de la photo
+    f_tr = 1280.0 / max(H, W)
+    petit = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (max(1, round(W * f_tr)), max(1, round(H * f_tr))),
+                       interpolation=cv2.INTER_AREA)
+    traits = cv2.Canny(petit, 60, 150) > 0
+    # couleurs candidates : les plus fréquentes de la zone (cases de 24 niveaux), chacune prise à sa médiane
+    ech = flou[zone]
+    q = (ech // 24).astype(np.int32)
+    cle = q[:, 0] * 1024 + q[:, 1] * 32 + q[:, 2]
+    vals, nb = np.unique(cle, return_counts=True)
+    centres = []
+    for v in vals[np.argsort(-nb)][:48]:
+        if nb[vals == v][0] < 0.5 * mini * H * W:
+            break
+        col = np.median(ech[cle == v], axis=0)
+        if all(np.abs(col - c).max() > 20 for c in centres):
+            centres.append(col)
+    k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
+    for col in centres:
+        m = (np.abs(flou - col).max(axis=2) <= PLAQUE_TEINTE) & ~fait
+        n, lab, st, _cc = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=4)
+        for i in range(1, n):
+            x, y, w, h, aire = st[i]
+            if aire < mini * H * W:
+                continue
+            x0, y0, x1, y1 = max(0, x - 1), max(0, y - 1), min(W, x + w + 1), min(H, y + h + 1)
+            comp = lab[y0:y1, x0:x1] == i
+            if float(zone[y0:y1, x0:x1][comp].mean()) < 0.5:
+                continue
+            # trous : ce que le dehors n'atteint pas
+            dehors = np.zeros((comp.shape[0] + 2, comp.shape[1] + 2), np.uint8)
+            # petites fentes du bord refermées (ombre en bas d'une bannière : les lettres touchaient le dehors)
+            r = int(min(25, max(3, 0.05 * min(w, h))))
+            dehors[1:-1, 1:-1] = cv2.morphologyEx(comp.astype(np.uint8), cv2.MORPH_CLOSE, k(r)) > 0
+            masque_ff = np.zeros((dehors.shape[0] + 2, dehors.shape[1] + 2), np.uint8)
+            cv2.floodFill(dehors, masque_ff, (0, 0), 2)
+            trous = (dehors[1:-1, 1:-1] == 0)
+            nt, lt, stt, _ct = cv2.connectedComponentsWithStats(trous.astype(np.uint8), connectivity=8)
+            lettres = np.zeros_like(comp)
+            for j in range(1, nt):
+                tx, ty, tw, th, ta = stt[j]
+                trou = lt == j
+                if ta > 0.0005 * H * W:
+                    # grand trou : un bloc de lettres est plein de traits (0,16 à 0,24) ; un panneau blanc dans un
+                    # cadre noir ou une fenêtre en a peu (0,08 à 0,13) et ne doit pas être peint (essais du 16/12/2026)
+                    ys_t, xs_t = np.nonzero(trou)
+                    yy = np.clip(((ys_t + y0) * f_tr).astype(int), 0, traits.shape[0] - 1)
+                    xx = np.clip(((xs_t + x0) * f_tr).astype(int), 0, traits.shape[1] - 1)
+                    if float(traits[yy, xx].mean()) < TRAITS_LETTRES:
+                        continue
+                lettres |= trou
+            lettres &= zone[y0:y1, x0:x1]
+            if lettres.sum() < 0.02 * comp.sum():
+                continue
+            px = rgb[y0:y1, x0:x1][comp].astype(np.float32)
+            if float(px.std(axis=0).max()) > 18.0:                 # pas une couleur unie (photo, dégradé fort)
+                continue
+            # enseigne vidée en entier, sinon laissée à l'IA : à moitié vidée (« Hom… St » coupé par un poteau, points
+            # du décor pris pour des lettres), elle était pire que rien (LAOX, 16/12/2026)
+            liseré = cv2.dilate(lettres.astype(np.uint8), k(max(2, round(0.003 * max(H, W))))) > 0
+            # à l'intérieur de l'enveloppe de l'enseigne (son bord, ses plis ne comptent pas)
+            env = np.zeros(comp.shape, np.uint8)
+            cv2.fillConvexPoly(env, cv2.convexHull(cv2.findNonZero(comp.astype(np.uint8))), 1)
+            env = cv2.erode(env, k(max(3, round(0.004 * max(H, W))))) > 0
+            reste = zone[y0:y1, x0:x1] & env & ~comp & ~liseré
+            if reste.sum() > 0.01 * comp.sum():
+                ys_r, xs_r = np.nonzero(reste)
+                yy = np.clip(((ys_r + y0) * f_tr).astype(int), 0, traits.shape[0] - 1)
+                xx = np.clip(((xs_r + x0) * f_tr).astype(int), 0, traits.shape[1] - 1)
+                if float(traits[yy, xx].mean()) > RESTE_TRAITS:
+                    continue
+            # couleur de la plaque prolongée doucement dans les lettres (léger dégradé suivi), avec son grain
+            mm = rgb[y0:y1, x0:x1].astype(np.float32)
+            p = comp.astype(np.float32)
+            sig = max(4.0, 0.01 * max(w, h))
+            med = np.median(px, axis=0)
+            poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
+            doux = (cv2.GaussianBlur(mm * p[..., None], (0, 0), sig) + med * 1e-3) / (poids + 1e-3)
+            sigma = np.minimum(1.4826 * np.median(np.abs(px - med), axis=0), 6.0)
+            grain = np.random.default_rng(i).standard_normal(mm.shape).astype(np.float32) * sigma
+            # liseré des lettres compris (photo très contrastée : un fin contour restait, fantôme du mot)
+            lr = cv2.dilate(lettres.astype(np.uint8), k(max(2, round(0.003 * max(H, W))))) > 0
+            p[lr] = 0                                            # la couleur prise loin du liseré
+            poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
+            doux = (cv2.GaussianBlur(mm * p[..., None], (0, 0), sig) + med * 1e-3) / (poids + 1e-3)
+            c = out[y0:y1, x0:x1]
+            c[lr] = np.clip(doux + grain + 0.5, 0, 255).astype(np.uint8)[lr]
+            fait[y0:y1, x0:x1] |= comp | lr
+    return out, fait
+
+
+def plaques(rgb: np.ndarray, zone: np.ndarray, mini: float = PLAQUE_MINI, passes: int = 3) -> tuple[np.ndarray, np.ndarray]:
+    """Voir _plaques ; plusieurs passes, chacune sur l'image déjà nettoyée : une bannière en léger dégradé était vue
+    comme deux couleurs, chacune n'en prenant que la moitié (façade, 16/12/2026)."""
+    out, fait = rgb, np.zeros(zone.shape, bool)
+    for _ in range(passes):
+        neuf, f = _plaques(out, zone, mini)
+        if not np.any(neuf != out):
+            break
+        out, fait = neuf, fait | f
+    return (out if out is not rgb else rgb.copy()), fait

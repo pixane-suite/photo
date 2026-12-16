@@ -778,6 +778,23 @@ class ActionsPhotoIA:
                     reste = fond_choix.a_boucher(bouche & zone, fini, [
                         el[1] & zone for i, el in enumerate(elements) if el[0] == fond_choix.TEXTE and zones[i].any()])
                     envoi = fond_choix.boucher(rempli, reste) if reste.any() else rempli
+            # texte presque partout : les grandes enseignes unies vidées sans IA (lettres = trous de la plaque) ; Qwen
+            # y faisait des taches floues (façade d'enseignes, 16/12/2026). Remises telles quelles après l'IA.
+            if lisible:
+                zt = np.zeros_like(zone)
+                for i, el in enumerate(elements):
+                    if el[0] == fond_choix.TEXTE and zones[i].any():
+                        zt |= el[1] & zone
+                if proteger is not None and proteger.shape == zt.shape:
+                    zt &= ~proteger
+                if zt.any():
+                    try:
+                        rp, plaque = fond_uni.plaques(rempli, zt)
+                    except Exception:                       # le remplissage ne doit jamais empêcher d'enlever
+                        rp, plaque = rempli, np.zeros_like(zone)
+                    if plaque.any():
+                        rempli = envoi = rp
+                        aplat["image"], aplat["plaques"] = rp, plaque
             groupes = []
             mini = max(256, min(768, int(0.4 * max(H, W))))
             for g in fond_choix.grouper(zones):
@@ -890,6 +907,9 @@ class ActionsPhotoIA:
                     morceau = np.ascontiguousarray(res[y - c[1]:y - c[1] + h, x - c[0]:x - c[0] + w])
                     out = fond.recoller(out, morceau, g["zone"], g["c"], ombres_de=sans, proches=g["objets"],
                                         garder=garder, refait=g["refait"])
+                if "plaques" in aplat:                     # enseignes vidées sans IA : telles quelles
+                    pl = aplat["plaques"] & ~garder
+                    out[pl] = aplat["image"][pl]
                 # personne ou objet enlevé d'un fond uni : le léger fantôme laissé par l'IA ramené à la couleur du fond,
                 # l'ombre pâle enlevée, la photo d'origine remise tout autour
                 objets_el = [m_el & zone for nom_el, m_el, _o in elements if nom_el != fond_choix.TEXTE]

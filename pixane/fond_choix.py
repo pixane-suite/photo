@@ -863,6 +863,7 @@ def meme_dessin(avant: np.ndarray, apres: np.ndarray, m: np.ndarray) -> float:
     return mieux
 
 
+DEVANT = {"tree", "christmas tree", "palm tree", "pole", "street light", "traffic light"}
 TEMOINS = {"sign", "traffic light", "street light", "clock", "painting", "picture frame", "poster", "television"}
 
 
@@ -871,12 +872,17 @@ def temoins(mots: list[str], masques: list[np.ndarray], coches: list[bool]) -> l
     rond devant une voiture, à moitié effacé dans une proposition sur deux, 13/12/2026). Pas un panneau dont le texte
     est coché : il change, c'est voulu."""
     enleves = np.zeros(masques[0].shape, bool) if masques else None
-    for m, c in zip(masques, coches):
+    objets = enleves.copy() if masques else None              # sans le texte
+    for mot, m, c in zip(mots, masques, coches):
         if c:
             enleves |= m
+            if mot != TEXTE:
+                objets |= m
+    # un arbre, un poteau devant des enseignes : le texte coché est derrière lui, il reste tel quel (arbre redessiné
+    # flou et sombre par l'IA, façade d'enseignes, 16/12/2026)
     return [m for mot, m, c in zip(mots, masques, coches)
-            if not c and mot in TEMOINS and 0.0005 * m.size < m.sum() <= 0.1 * m.size
-            and (m & enleves).sum() <= 0.02 * m.sum()]
+            if not c and (mot in TEMOINS or mot in DEVANT) and 0.0005 * m.size < m.sum() <= 0.1 * m.size
+            and (m & (objets if mot in DEVANT else enleves)).sum() <= 0.02 * m.sum()]
 
 
 def temoin_abime(avant: np.ndarray, apres: np.ndarray, gardes: list[np.ndarray], zone: np.ndarray) -> bool:
