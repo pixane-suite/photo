@@ -139,7 +139,7 @@ def _sans_accents(t: str) -> str:
 
 
 def fichier_guide() -> Path:
-    return RACINE / "docs" / ("GUIDE_en.md" if langue_active() == "en" else "GUIDE.md")
+    return RACINE / "docs" / ("GUIDE_en.md" if langue_active() != "fr" else "GUIDE.md")
 
 
 def chapitres(md: str) -> list[Chapitre]:
@@ -361,7 +361,7 @@ def image_licence(largeur: int = 480) -> QLabel | None:
     """Image « Licence Pixane : gratuit, non commercial, modifiable » (la même que dans le README), dans la langue
     de Pixane, à la largeur voulue ; None si le fichier manque."""
     from PySide6.QtGui import QGuiApplication, QPixmap
-    nom = "licence-pixane-en.png" if langue_active() == "en" else "licence-pixane.png"
+    nom = "licence-pixane-en.png" if langue_active() != "fr" else "licence-pixane.png"
     pm = QPixmap(str(Path(__file__).resolve().parent / "ressources" / nom))
     if pm.isNull():
         return None
@@ -381,7 +381,7 @@ class FenetreLicence(DialogueTravail):
         super().__init__(parent)
         self.setWindowTitle(tr("Licence Pixane 1.3"))
         self.resize(760, 640)
-        f = RACINE / ("LICENSE.en.txt" if langue_active() == "en" else "LICENSE")
+        f = RACINE / ("LICENSE.en.txt" if langue_active() != "fr" else "LICENSE")
         try:
             texte = f.read_text(encoding="utf-8-sig")
         except OSError:
@@ -390,7 +390,7 @@ class FenetreLicence(DialogueTravail):
         image = image_licence(560)
         if image is not None:
             lay.addWidget(image)
-        if langue_active() == "en":
+        if langue_active() != "fr":
             note = QLabel(tr("Traduction de courtoisie : seul le texte français (fichier LICENSE) fait foi."))
             note.setWordWrap(True)
             lay.addWidget(note)

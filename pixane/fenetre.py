@@ -862,7 +862,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         sous = m.addMenu(tr("Langue"))
         groupe = QActionGroup(self)
         actuel = self.reglages.value("langue", langue.AUTO)
-        for code, texte in [(langue.AUTO, tr("Comme Windows"))] + list(langue.LANGUES.items()):
+        for code, texte in [(langue.AUTO, tr("Comme Windows"))] + [(l["code"], langue.libelle(l))
+                                                                     for l in langue.disponibles()]:
             a = QAction(texte, self, checkable=True)
             a.setData(code)
             a.setChecked(code == actuel)
@@ -2266,7 +2267,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.reglages.setValue("dossier", v["dossier"])
         # langue et taille de l'interface : au prochain démarrage, une seule question
         demarrage = False
-        if v["langue"] != self.reglages.value("langue", langue.AUTO):
+        if v["langue"] != self.reglages.value("langue", langue.AUTO) or v.get("traduction_chargee"):
             self.reglages.setValue("langue", v["langue"])
             demarrage = True
         if v["echelle"] != self._echelle_reglee():

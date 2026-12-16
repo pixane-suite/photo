@@ -92,11 +92,29 @@ These choices can be changed in **Edit > Preferences > Artificial intelligence**
 and follows the Windows light / dark mode. **View > Theme** menu: *Same as Windows*, *Light* or *Dark*.
 The sun / moon button in the top bar also switches between light and dark.
 
-**Language**: Pixane Photo is available in **French** and **English**. By default it uses the Windows language
-(French if Windows is in French, English otherwise). **View > Language** menu: *Same as Windows*, *Français*
-or *English*; Pixane Photo then offers to restart to apply the language (the AI engine restarts too, about
+**Language**: Pixane Photo is available in **French** and **English** (complete); other languages, translated by
+users, are added to the list on their own with their translated share ("Nederlands — 87 %"): a text they do not have
+yet is shown in English. By default it uses the Windows language if it has it, English otherwise. **View > Language**
+menu (or **Preferences > Display**): *Same as Windows* or one of the languages; Pixane Photo then offers to restart to apply the language (the AI engine restarts too, about
 20 seconds). Standard buttons (Yes / No / Cancel, right-click menu) follow the same language.
-Layer names that already exist keep their original language.
+Layer names that already exist keep their original language. This English guide is also shown for the other
+languages, like the licence.
+
+**Translating Pixane Photo into your language**, no programming needed: **Preferences > Display > Translate into
+another language…**
+1. Choose your language, then **Create the translation file…**: an Excel workbook (.xlsx) with three columns,
+   Français, English and Translation (on a yellow background), which also opens in LibreOffice or Google Sheets. If the
+   language has already been started, what is done is already in it: you complete it instead of starting from scratch.
+2. Fill in the **Translation** column. Keep the markers between braces (**{n}**, **{nom}**…, replaced by a number, a
+   name…) as they are, and the **&** that underlines a menu letter; leave the first row as it is (it keeps the language
+   code, for example "(nl — Nederlands)").
+3. **Load a translation to try it…**: Pixane Photo reads the workbook again, leaves out damaged texts (a lost marker,
+   for example: it tells you), and offers to restart. Your language is then shown with "(trial translation)", **on this
+   PC only**. **Remove the trial translations** goes back to the languages supplied.
+4. Send the workbook as an attachment to an **Issue** on the GitHub page of Pixane Photo. It will be added in a future
+   version, and you will automatically be listed among the **helpers** ("About" window and GitHub page), under the name
+   or nickname you choose (never your e-mail address). A half-filled file is useful too. Only the author adds
+   translations to the software: the licence does not allow a modified version to be distributed under another name.
 
 **Interface size**: **View > Interface size** menu: from **75 %** (very compact) to **200 %**. Everything changes
 together: text, icons, buttons, panels. This percentage comes on top of the Windows scaling: on a small laptop

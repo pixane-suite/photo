@@ -15,9 +15,11 @@ ICONE = Path(__file__).parent / "ressources" / "pixane.ico"
 
 def traduire_qt(app: QApplication, langue: str) -> None:
     """Traduit les textes fournis par Qt (boutons Oui / Non / Annuler, menu clic droit, fenêtres standard)."""
-    QLocale.setDefault(QLocale(langue))
+    QLocale.setDefault(QLocale(langue.replace("-", "_")))
     traducteur = QTranslator(app)
-    if traducteur.load(f"qtbase_{langue}", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+    dossier = QLibraryInfo.path(QLibraryInfo.TranslationsPath)
+    code = langue.replace("-", "_")
+    if traducteur.load(f"qtbase_{code}", dossier) or traducteur.load(f"qtbase_{code.split('_')[0]}", dossier):
         app.installTranslator(traducteur)
 
 

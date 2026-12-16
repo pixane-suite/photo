@@ -14,6 +14,13 @@ Prochain installateur : **numéro supérieur à 0.34.1**, sinon la mise à jour 
   parties, période, recherche, suivi en direct ; mode dépannage jusqu'à la fermeture ; fiche de bug préparée et page
   « New issue » de GitHub ouverte (rien n'est envoyé tout seul). EN : *Activity log and “Report a bug”*.
 
+- **Traduire Pixane Photo dans une autre langue** (Préférences > Affichage > Traduire dans une autre langue…) :
+  classeur Excel à remplir (français, anglais, traduction ; reprise d'une langue commencée), chargé pour l'essayer sur
+  son PC, textes abîmés écartés ; les langues livrées s'ajoutent d'elles-mêmes à la liste avec leur part traduite, texte
+  absent en anglais ; aidants dans « À propos » et le README ; une astuce. EN : *Translating Pixane Photo into another
+  language*. Le jour de la publication : Issue épinglée « Help translate Pixane Photo into your language » (étiquettes
+  help wanted et translation), lien dans les notes, sujet « translation » sur le dépôt, ligne dans la feuille de route.
+
 ## Corrections
 
 - **Récupérer le fond sur une photo couverte d'enseignes** : les grandes enseignes d'une couleur sont vidées sans IA,

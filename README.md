@@ -181,11 +181,30 @@ Ce qui suit est le guide complet. C'est le même texte que le fichier `docs\GUID
 et suit le mode clair / sombre de Windows. Menu **Affichage > Thème** : *Comme Windows*, *Clair* ou *Sombre*.
 Le bouton soleil / lune de la barre du haut bascule aussi entre clair et sombre.
 
-**Langue** : Pixane Photo existe en **français** et en **anglais**. Par défaut, il prend la langue de Windows
-(français si Windows est en français, anglais sinon). Menu **Affichage > Langue** : *Comme Windows*, *Français*
-ou *English* ; Pixane Photo propose alors de redémarrer pour appliquer la langue (le moteur IA redémarre aussi,
+**Langue** : Pixane Photo existe en **français** et en **anglais** (complets) ; d'autres langues, traduites par des
+utilisateurs, s'ajoutent d'elles-mêmes à la liste avec leur part traduite (« Nederlands — 87 % ») : un texte qu'elles
+n'ont pas encore s'affiche en anglais. Par défaut, il prend la langue de Windows s'il l'a, sinon l'anglais. Menu
+**Affichage > Langue** (ou **Préférences > Affichage**) : *Comme Windows* ou une des langues ; Pixane Photo propose alors de redémarrer pour appliquer la langue (le moteur IA redémarre aussi,
 environ 20 secondes). Les boutons standard (Oui / Non / Annuler, menu clic droit) suivent la même langue.
-Les noms de calques déjà créés gardent leur langue d'origine. Guide en anglais : `docs\GUIDE_en.md`.
+Les noms de calques déjà créés gardent leur langue d'origine. Guide en anglais : `docs\GUIDE_en.md` (affiché aussi
+pour les autres langues, comme la licence).
+
+**Traduire Pixane Photo dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire dans une
+autre langue…**
+1. Choisissez votre langue, puis **Créer le fichier de traduction…** : un classeur Excel (.xlsx) à trois colonnes,
+   Français, English et Traduction (sur fond jaune), qui s'ouvre aussi dans LibreOffice ou Google Sheets. Si la langue
+   est déjà commencée, ce qui est fait est déjà dedans : vous complétez au lieu de repartir de zéro.
+2. Remplissez la colonne **Traduction**. Gardez tels quels les repères entre accolades (**{n}**, **{nom}**…, remplacés
+   par un nombre, un nom…) et le **&** qui souligne la lettre d'un menu ; laissez la première ligne comme elle est (elle
+   garde le code de la langue, par exemple « (nl — Nederlands) »).
+3. **Charger une traduction pour l'essayer…** : Pixane Photo relit le classeur, écarte les textes abîmés (un repère
+   perdu, par exemple : il le dit), et propose de redémarrer. Votre langue s'affiche alors avec « (traduction en
+   essai) », **sur ce PC seulement**. **Retirer les traductions en essai** revient aux langues livrées.
+4. Envoyez le classeur en pièce jointe d'une **Issue** sur la page GitHub de Pixane Photo. Il sera ajouté dans une
+   prochaine version, et vous figurerez d'office parmi les **aidants** (fenêtre « À propos » et page GitHub), sous le nom
+   ou le pseudo que vous choisissez (jamais votre adresse e-mail). Un fichier à moitié rempli est utile aussi.
+   Seul l'auteur ajoute les traductions au logiciel : la licence ne permet pas de diffuser une version modifiée sous un
+   autre nom.
 
 **Taille de l'interface** : menu **Affichage > Taille de l'interface** : de **75 %** (très compacte) à **200 %**.
 Tout change ensemble : textes, icônes, boutons, panneaux. Ce pourcentage s'ajoute à la mise à l'échelle de
@@ -305,11 +324,29 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   fermée, et quand Pixane Photo se ferme normalement.
 - **En cas d'erreur** : si une commande échoue, Pixane Photo l'affiche et la note dans
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
-- **Journal de bord** (**Aide > Ouvrir le dossier des journaux**, `%LOCALAPPDATA%\Pixane\logs`) : un fichier par
-  logiciel de la Suite et par jour. Démarrage (version, Windows, processeur, mémoire, cartes graphiques), photos
-  ouvertes et enregistrées, actions des menus, avertissements et erreurs. Si Pixane Photo **plante**, ou si sa
-  fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de calcul. En cas de
-  problème, c'est ce fichier qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
+- **Aide > Journal de fonctionnement…** (`%LOCALAPPDATA%\Pixane\logs`) : ce que fait Pixane Photo, jour par jour.
+  Toujours actif, il note l'essentiel : démarrage et fermeture (version, Windows, langue, processeur, mémoire, cartes
+  graphiques), photos ouvertes et enregistrées, mises à jour, chaque message d'erreur affiché, les erreurs et les
+  opérations de l'IA qui échouent. Si Pixane Photo **plante**, ou si sa fenêtre **ne répond plus** pendant 10 secondes,
+  il y écrit où en était chacun de ses fils de calcul. Gardé **60 jours et 50 Mo** au plus. **Rien de personnel**, même
+  dans le fichier : chemins, adresses (web, courriel, IP), noms entre guillemets, noms de fichiers, nom de votre compte
+  et du PC sont remplacés par `<chemin>`, `<adresse>`, `<nom>` ; une photo est désignée par un repère anonyme
+  (« image #3fa2 »). **Rien n'est envoyé** tout seul. La fenêtre montre les lignes, la plus récente en haut, les
+  **erreurs en rouge** et le détail en gris, avec des cases par partie (programme, images, IA, mises à jour), **Détail
+  technique**, **Erreurs seulement**, une période (aujourd'hui, 7, 30 ou 60 jours) et une recherche (Ctrl+F) ; elle suit
+  les nouvelles lignes en direct, et une ligne choisie s'affiche en entier en bas.
+  - **Mode dépannage** (case en bas, jusqu'à la fermeture de Pixane Photo) : note aussi chaque commande avec sa touche,
+    son menu ou son bouton, la réponse donnée aux questions, la durée de chaque opération longue, la taille des photos
+    ouvertes (jamais leur nom), les blocages de la fenêtre de plus d'1,5 seconde, la mémoire toutes les 5 minutes et, à
+    l'activation, l'environnement et les réglages enregistrés. Sur une journée, le détail s'arrête à 25 Mo.
+  - **Signaler un bug…** : prépare une fiche, en français ou en anglais selon la langue du logiciel (résumé, étapes
+    pour reproduire, résultat obtenu et attendu, fréquence, environnement, réglages, journal replié : les lignes
+    affichées, sinon les 30 dernières minutes), la copie dans le presse-papiers et ouvre la page « New issue » de
+    GitHub avec la fiche dedans (si elle est trop longue, collez la fiche complète avec Ctrl+V). Vous relisez et
+    cliquez vous-même sur « Create » (compte GitHub gratuit ; une Issue est visible par tous) : rien n'est envoyé sans
+    vous.
+- **Où voir ce qui s'est passé ?** Aide > Journal de fonctionnement, case **Erreurs seulement**. **J'ai trouvé un
+  bug** : allumez le mode dépannage, refaites ce qui provoque le problème, puis **Signaler un bug…**.
 - **Aide > Préparer un rapport pour l'auteur…** : un fichier .zip sur le **Bureau**, avec ce que vous écrivez (ce qui
   s'est passé, votre avis), la description du PC (Windows, processeur, mémoire, cartes graphiques et pilotes, écrans,
   logiciels Pixane installés) et les journaux des 7 derniers jours : logiciels de la Suite, installateurs, moteur IA.
@@ -326,6 +363,8 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   - Le **poids du fichier** s'affiche en direct.
   - Les informations de l'appareil (EXIF : modèle, date, parfois le lieu) sont **enlevées** par défaut (case pour
     les garder). Nom proposé : `<photo>_web.jpg`.
+  - La **résolution** est toujours écrite (JPEG et PNG) : une image A4 réduite reste un A4 de 21 × 29,7 cm dans un
+    traitement de texte ou à l'impression.
 - **Fichier > Filigrane…** : un **texte** (« © votre nom ») ou un **logo** (PNG transparent conseillé) posé sur les
   images **exportées**. Réglages : police, gras, couleur, **place** (9 positions) ou **répété sur toute l'image**,
   taille (en % de la largeur), opacité, marge, angle, ombre douce ; aperçu sur l'image ouverte. Cochez **Ajouter le
@@ -2122,11 +2161,26 @@ Non : l'installateur le cherche, et le bouton **Parcourir…** permet d'indiquer
 ### Comment changer la langue ?
 Menu **Affichage > Langue**. Pixane Photo redémarre pour l'appliquer.
 
+### Comment traduire Pixane Photo dans ma langue ?
+**Préférences > Affichage > Traduire dans une autre langue…** : créez le classeur de traduction, remplissez la colonne
+« Traduction » (Excel, LibreOffice ou Google Sheets), chargez-le pour l'essayer, puis envoyez-le en pièce jointe d'une
+[Issue](../../issues/new). Il sera ajouté dans une prochaine version et vous figurerez parmi les aidants. Détails dans le
+guide (partie « Langue » de la fenêtre).
+
 ### Puis-je l'utiliser au travail ?
 Oui, gratuitement, aussi en entreprise. Il est seulement interdit de le vendre, le louer ou l'intégrer dans une offre payante. Attention : le modèle **Flux Fill** (Effacer, Remplir, Agrandir) est sous licence non commerciale ; vérifiez qu'elle convient à votre usage.
 
 ### Comment le désinstaller ?
 Paramètres de Windows > Applications > Pixane Photo. Le désinstalleur demande s'il faut aussi supprimer le moteur IA et les réglages.
+
+## Aidants
+
+Merci aux personnes qui aident Pixane Photo. Chaque personne dont la traduction est ajoutée y figure d'office.
+
+<!-- aidants -->
+*Personne pour l'instant : envie de traduire Pixane Photo dans votre langue ? Voir
+[Comment traduire Pixane Photo dans ma langue ?](#comment-traduire-pixane-photo-dans-ma-langue-)*
+<!-- /aidants -->
 
 ## Développer
 

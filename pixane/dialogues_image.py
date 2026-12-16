@@ -363,6 +363,10 @@ class APropos(QDialog):
         image = image_licence(480)
         if image is not None:
             lay.addWidget(image)
+        from .aidants import texte_a_propos
+        merci = QLabel(texte_a_propos())
+        merci.setWordWrap(True)
+        lay.addWidget(merci)
         liens = QHBoxLayout()
         for nom, action in ((tr("Licence"), lambda: FenetreLicence(self).exec()),
                             (tr("Éléments tiers"), lambda: FenetreTiers(self.couleurs, self).exec()),

@@ -83,9 +83,19 @@ class DialoguePreferences(DialogueTravail):
         self.theme = _liste(((theme.AUTO, tr("Comme Windows")), (theme.CLAIR, tr("Clair")),
                              (theme.SOMBRE, tr("Sombre"))), fenetre.mode_theme)
         form.addRow(tr("Thème"), self.theme)
-        self.langue = _liste([(langue.AUTO, tr("Comme Windows"))] + list(langue.LANGUES.items()),
-                             r.value("langue", langue.AUTO))
+        self.langue = QComboBox()
+        self.traduction_chargee = False      # traduction en essai chargée ou retirée : redémarrage à proposer
+        self._remplir_langues(r.value("langue", langue.AUTO))
+        traduire = QPushButton(tr("Traduire dans une autre langue…"))
+        traduire.setToolTip(tr("Traduire {logiciel} dans votre langue, sans savoir programmer : un classeur à remplir, "
+                               "à essayer tout de suite, puis à envoyer pour une prochaine version.",
+                               logiciel="Pixane Photo"))
+        traduire.clicked.connect(self._traduire)
         form.addRow(tr("Langue"), self.langue)
+        ligne = QHBoxLayout()
+        ligne.addWidget(traduire)
+        ligne.addStretch(1)
+        form.addRow("", ligne)
         self.echelle = _liste([(pc, texte_echelle(pc)) for pc in ECHELLES], fenetre._echelle_reglee())
         form.addRow(tr("Taille de l'interface"), self.echelle)
         self.icones = _liste(list(textes_icones().items()), fenetre._taille_icones())
@@ -282,8 +292,23 @@ class DialoguePreferences(DialogueTravail):
         if d:
             self.dossier.setText(str(Path(d)))
 
+    def _remplir_langues(self, choix: str):
+        self.langue.clear()
+        self.langue.addItem(tr("Comme Windows"), langue.AUTO)
+        for l in langue.disponibles():
+            self.langue.addItem(langue.libelle(l), l["code"])
+        self.langue.setCurrentIndex(max(0, self.langue.findData(choix)))
+
+    def _traduire(self):
+        from . import traduire_langue
+        change, code = traduire_langue.ouvrir(self)
+        if change:
+            self.traduction_chargee = True
+            self._remplir_langues(code or self.langue.currentData())
+
     def valeurs(self) -> dict:
         return {"theme": self.theme.currentData(), "langue": self.langue.currentData(),
+                "traduction_chargee": self.traduction_chargee,
                 "echelle": self.echelle.currentData(), "icones": self.icones.currentData(),
                 "barre_rapide": self.barre_rapide.isChecked(), "grille": self.grille.value(),
                 "polices": self.polices.isChecked(), "orthographe": self.orthographe.isChecked(),

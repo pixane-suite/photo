@@ -96,11 +96,30 @@ essayés sur un vrai PC à 16 Go : les durées sont des estimations.
 et suit le mode clair / sombre de Windows. Menu **Affichage > Thème** : *Comme Windows*, *Clair* ou *Sombre*.
 Le bouton soleil / lune de la barre du haut bascule aussi entre clair et sombre.
 
-**Langue** : Pixane Photo existe en **français** et en **anglais**. Par défaut, il prend la langue de Windows
-(français si Windows est en français, anglais sinon). Menu **Affichage > Langue** : *Comme Windows*, *Français*
-ou *English* ; Pixane Photo propose alors de redémarrer pour appliquer la langue (le moteur IA redémarre aussi,
+**Langue** : Pixane Photo existe en **français** et en **anglais** (complets) ; d'autres langues, traduites par des
+utilisateurs, s'ajoutent d'elles-mêmes à la liste avec leur part traduite (« Nederlands — 87 % ») : un texte qu'elles
+n'ont pas encore s'affiche en anglais. Par défaut, il prend la langue de Windows s'il l'a, sinon l'anglais. Menu
+**Affichage > Langue** (ou **Préférences > Affichage**) : *Comme Windows* ou une des langues ; Pixane Photo propose alors de redémarrer pour appliquer la langue (le moteur IA redémarre aussi,
 environ 20 secondes). Les boutons standard (Oui / Non / Annuler, menu clic droit) suivent la même langue.
-Les noms de calques déjà créés gardent leur langue d'origine. Guide en anglais : `docs\GUIDE_en.md`.
+Les noms de calques déjà créés gardent leur langue d'origine. Guide en anglais : `docs\GUIDE_en.md` (affiché aussi
+pour les autres langues, comme la licence).
+
+**Traduire Pixane Photo dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire dans une
+autre langue…**
+1. Choisissez votre langue, puis **Créer le fichier de traduction…** : un classeur Excel (.xlsx) à trois colonnes,
+   Français, English et Traduction (sur fond jaune), qui s'ouvre aussi dans LibreOffice ou Google Sheets. Si la langue
+   est déjà commencée, ce qui est fait est déjà dedans : vous complétez au lieu de repartir de zéro.
+2. Remplissez la colonne **Traduction**. Gardez tels quels les repères entre accolades (**{n}**, **{nom}**…, remplacés
+   par un nombre, un nom…) et le **&** qui souligne la lettre d'un menu ; laissez la première ligne comme elle est (elle
+   garde le code de la langue, par exemple « (nl — Nederlands) »).
+3. **Charger une traduction pour l'essayer…** : Pixane Photo relit le classeur, écarte les textes abîmés (un repère
+   perdu, par exemple : il le dit), et propose de redémarrer. Votre langue s'affiche alors avec « (traduction en
+   essai) », **sur ce PC seulement**. **Retirer les traductions en essai** revient aux langues livrées.
+4. Envoyez le classeur en pièce jointe d'une **Issue** sur la page GitHub de Pixane Photo. Il sera ajouté dans une
+   prochaine version, et vous figurerez d'office parmi les **aidants** (fenêtre « À propos » et page GitHub), sous le nom
+   ou le pseudo que vous choisissez (jamais votre adresse e-mail). Un fichier à moitié rempli est utile aussi.
+   Seul l'auteur ajoute les traductions au logiciel : la licence ne permet pas de diffuser une version modifiée sous un
+   autre nom.
 
 **Taille de l'interface** : menu **Affichage > Taille de l'interface** : de **75 %** (très compacte) à **200 %**.
 Tout change ensemble : textes, icônes, boutons, panneaux. Ce pourcentage s'ajoute à la mise à l'échelle de

@@ -10,6 +10,11 @@ Liste des étapes décidées avec Christophe. Cocher quand c'est fait (et mettre
 - [x] **Calques** (validé par Christophe le 08/11/2026) : panneau (œil, nom, opacité, cadenas, ordre, nouveau /
   dupliquer / supprimer / fusionner / aplatir), IA sur calques, gomme de calque, format .ora.
 
+- [x] Langues traduites par les utilisateurs (16/12/2026, comme TwinPanel) : classeur de traduction, essai sur son PC,
+  aidants. Pour intégrer une traduction reçue : la charger pour l'essayer, recopier le .json du dossier
+  %LOCALAPPDATA%\Pixane\traductions\Pixane Photo dans pixane/langues, une ligne dans pixane/aidants.py et dans la
+  partie « Aidants » des deux README, puis `python tests/essai_langues.py`.
+
 ## À faire (dans cet ordre, sauf décision contraire)
 1. [ ] **Français / anglais** — fait le 08/11/2026, à valider par Christophe : tout le programme dans les deux langues ; par défaut la
    langue de Windows (choisie aussi par l'installateur), changeable dans le menu ; guide en anglais aussi.

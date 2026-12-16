@@ -107,8 +107,26 @@ def valeurs(texte: str) -> set[str]:
 def main():
     cles = textes_du_code()
     erreurs = []
+    livrees = set()
     for fichier in sorted((CODE / "langues").glob("*.json")):
         trad = json.loads(fichier.read_text(encoding="utf-8"))
+        livrees.add(fichier.stem)
+        if fichier.stem != "en":
+            # langue traduite par un utilisateur : code valable, aucun texte inconnu, mêmes repères que le français
+            # et accolades bien formées ; des textes peuvent manquer (ils s'affichent en anglais)
+            sys.path.insert(0, str(RACINE))
+            from pixane import langue
+            inconnus = sorted(trad.keys() - cles)
+            abimes = sorted(k for k in trad.keys() & cles if not langue.memes_reperes(k, trad[k]))
+            mauvais_code = fichier.stem == "fr" or not re.match(r"^[a-z]{2,3}(-[A-Z]{2})?$", fichier.stem)
+            print(f"{fichier.name} : {len(trad.keys() & cles)} / {len(cles)} textes traduits, {len(inconnus)} inconnu(s), "
+                  f"{len(abimes)} repère(s) abîmé(s){', CODE NON VALABLE' if mauvais_code else ''}")
+            for k in inconnus:
+                print("  INCONNU :", repr(k))
+            for k in abimes:
+                print("  REPÈRES :", repr(k), "->", repr(trad[k]))
+            erreurs += inconnus + abimes + ([fichier.name] if mauvais_code else [])
+            continue
         manquants = sorted(cles - trad.keys())
         inutiles = sorted(trad.keys() - cles)
         mauvais = [k for k in cles & trad.keys() if valeurs(k) != valeurs(trad[k])]
@@ -124,6 +142,11 @@ def main():
         for k in mauvais:
             print("  {valeurs} :", repr(k))
         erreurs += manquants + mauvais + vides
+    # aidants : chacun a sa langue livrée
+    for code in re.findall(r'^\s*dict\(nom=.*?langue="([^"]+)"', (CODE / "aidants.py").read_text(encoding="utf-8"), re.M):
+        if code not in livrees:
+            print(f"aidants.py : la langue « {code} » d'un aidant n'est pas livrée")
+            erreurs.append(code)
     print("ERREURS :", len(erreurs) if erreurs else "aucune")
     return 1 if erreurs else 0
 
