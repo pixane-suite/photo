@@ -9,6 +9,11 @@ Prochain installateur : **numéro supérieur à 0.34.1**, sinon la mise à jour 
 
 ## Nouveautés
 
+- **Journal de fonctionnement et « Signaler un bug »** (Aide > Journal de fonctionnement…) : journal toujours actif,
+  gardé 60 jours et 50 Mo, sans rien de personnel (chemins, adresses, noms remplacés) ; fenêtre avec erreurs en rouge,
+  parties, période, recherche, suivi en direct ; mode dépannage jusqu'à la fermeture ; fiche de bug préparée et page
+  « New issue » de GitHub ouverte (rien n'est envoyé tout seul). EN : *Activity log and “Report a bug”*.
+
 ## Corrections
 
 - **Récupérer le fond sur une photo couverte d'enseignes** : les grandes enseignes d'une couleur sont vidées sans IA,

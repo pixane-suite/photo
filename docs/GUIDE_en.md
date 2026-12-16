@@ -209,11 +209,27 @@ before **OK**; **Cancel** leaves everything as it was. The same settings stay in
   The copies are deleted when the photo is saved or closed, and when Pixane Photo closes normally.
 - **If an error occurs**: when a command fails, Pixane Photo shows it and writes it to
   `%LOCALAPPDATA%\Pixane\erreurs.log` (useful to report the problem).
-- **Log** (**Help > Open the logs folder**, `%LOCALAPPDATA%\Pixane\logs`): one file per program of the Suite and
-  per day. Startup (version, Windows, processor, memory, graphics cards), photos opened and saved, menu actions,
-  warnings and errors. If Pixane Photo **crashes**, or if its window **stops responding** for 10 seconds, it writes
-  there what each of its threads was doing. If you have a problem, attach this file to your message. Kept 14 days;
-  **nothing is sent** anywhere.
+- **Help > Activity log…** (`%LOCALAPPDATA%\Pixane\logs`): what Pixane Photo does, day by day. Always on, it
+  records the essentials: startup and closing (version, Windows, language, processor, memory, graphics cards), photos
+  opened and saved, updates, each error message shown, errors and AI operations that fail. If Pixane Photo
+  **crashes**, or if its window **stops responding** for 10 seconds, it writes there what each of its threads was
+  doing. Kept **60 days and 50 MB** at most. **Nothing personal**, even in the file: paths, addresses (web, e-mail,
+  IP), names between quotes, file names, your account name and the PC name are replaced by `<chemin>`, `<adresse>`,
+  `<nom>`; a photo is shown by an anonymous mark ("image #3fa2"). **Nothing is sent** on its own. The window shows the
+  lines, the most recent at the top, **errors in red** and detail in grey, with boxes for each part (program, images,
+  AI, updates), **Technical detail**, **Errors only**, a period (today, 7, 30 or 60 days) and a search (Ctrl+F); it
+  follows new lines live, and a chosen line is shown in full at the bottom.
+  - **Troubleshooting mode** (box at the bottom, until Pixane Photo is closed): also records each command with its
+    key, menu or button, the answer given to questions, the duration of each long operation, the size of opened photos
+    (never their name), window freezes longer than 1.5 seconds, the memory every 5 minutes and, when turned on, the
+    environment and the saved settings. Over one day, detail stops at 25 MB.
+  - **Report a bug…**: prepares a report, in French or English depending on the language of the software (summary,
+    steps to reproduce, actual and expected result, frequency, environment, settings, folded log: the lines shown,
+    otherwise the last 30 minutes), copies it to the clipboard and opens GitHub's "New issue" page with the report in
+    it (if it is too long, paste the full report with Ctrl+V). You read it again and click "Create" yourself (free
+    GitHub account; an issue is visible to everyone): nothing is sent without you.
+- **Where can I see what happened?** Help > Activity log, box **Errors only**. **I found a bug**: turn on
+  troubleshooting mode, do again what causes the problem, then **Report a bug…**.
 - **Help > Prepare a report for the author…**: a .zip file on the **Desktop**, with what you write (what happened,
   your opinion), the PC description (Windows, processor, memory, graphics cards and drivers, screens, installed Pixane
   programs) and the logs of the last 7 days: programs of the Suite, installers, AI engine. No photo, video or project;

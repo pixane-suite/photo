@@ -220,11 +220,29 @@ onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les 
   fermée, et quand Pixane Photo se ferme normalement.
 - **En cas d'erreur** : si une commande échoue, Pixane Photo l'affiche et la note dans
   `%LOCALAPPDATA%\Pixane\erreurs.log` (utile pour signaler le problème).
-- **Journal de bord** (**Aide > Ouvrir le dossier des journaux**, `%LOCALAPPDATA%\Pixane\logs`) : un fichier par
-  logiciel de la Suite et par jour. Démarrage (version, Windows, processeur, mémoire, cartes graphiques), photos
-  ouvertes et enregistrées, actions des menus, avertissements et erreurs. Si Pixane Photo **plante**, ou si sa
-  fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de calcul. En cas de
-  problème, c'est ce fichier qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
+- **Aide > Journal de fonctionnement…** (`%LOCALAPPDATA%\Pixane\logs`) : ce que fait Pixane Photo, jour par jour.
+  Toujours actif, il note l'essentiel : démarrage et fermeture (version, Windows, langue, processeur, mémoire, cartes
+  graphiques), photos ouvertes et enregistrées, mises à jour, chaque message d'erreur affiché, les erreurs et les
+  opérations de l'IA qui échouent. Si Pixane Photo **plante**, ou si sa fenêtre **ne répond plus** pendant 10 secondes,
+  il y écrit où en était chacun de ses fils de calcul. Gardé **60 jours et 50 Mo** au plus. **Rien de personnel**, même
+  dans le fichier : chemins, adresses (web, courriel, IP), noms entre guillemets, noms de fichiers, nom de votre compte
+  et du PC sont remplacés par `<chemin>`, `<adresse>`, `<nom>` ; une photo est désignée par un repère anonyme
+  (« image #3fa2 »). **Rien n'est envoyé** tout seul. La fenêtre montre les lignes, la plus récente en haut, les
+  **erreurs en rouge** et le détail en gris, avec des cases par partie (programme, images, IA, mises à jour), **Détail
+  technique**, **Erreurs seulement**, une période (aujourd'hui, 7, 30 ou 60 jours) et une recherche (Ctrl+F) ; elle suit
+  les nouvelles lignes en direct, et une ligne choisie s'affiche en entier en bas.
+  - **Mode dépannage** (case en bas, jusqu'à la fermeture de Pixane Photo) : note aussi chaque commande avec sa touche,
+    son menu ou son bouton, la réponse donnée aux questions, la durée de chaque opération longue, la taille des photos
+    ouvertes (jamais leur nom), les blocages de la fenêtre de plus d'1,5 seconde, la mémoire toutes les 5 minutes et, à
+    l'activation, l'environnement et les réglages enregistrés. Sur une journée, le détail s'arrête à 25 Mo.
+  - **Signaler un bug…** : prépare une fiche, en français ou en anglais selon la langue du logiciel (résumé, étapes
+    pour reproduire, résultat obtenu et attendu, fréquence, environnement, réglages, journal replié : les lignes
+    affichées, sinon les 30 dernières minutes), la copie dans le presse-papiers et ouvre la page « New issue » de
+    GitHub avec la fiche dedans (si elle est trop longue, collez la fiche complète avec Ctrl+V). Vous relisez et
+    cliquez vous-même sur « Create » (compte GitHub gratuit ; une Issue est visible par tous) : rien n'est envoyé sans
+    vous.
+- **Où voir ce qui s'est passé ?** Aide > Journal de fonctionnement, case **Erreurs seulement**. **J'ai trouvé un
+  bug** : allumez le mode dépannage, refaites ce qui provoque le problème, puis **Signaler un bug…**.
 - **Aide > Préparer un rapport pour l'auteur…** : un fichier .zip sur le **Bureau**, avec ce que vous écrivez (ce qui
   s'est passé, votre avis), la description du PC (Windows, processeur, mémoire, cartes graphiques et pilotes, écrans,
   logiciels Pixane installés) et les journaux des 7 derniers jours : logiciels de la Suite, installateurs, moteur IA.

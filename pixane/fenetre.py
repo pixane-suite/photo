@@ -940,9 +940,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         a.setChecked(self.reglages.value("maj_auto", False, type=bool))
         a.toggled.connect(lambda v: self.reglages.setValue("maj_auto", v))
         m.addSeparator()
-        a = self._action(m, tr("Ouvrir le dossier des journaux"), None, journal_bord.ouvrir_dossier, "a_journaux")
-        a.setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
-                        "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."))
+        a = self._action(m, tr("&Journal de fonctionnement…"), None, self.journal_fonctionnement, "a_journaux")
+        a.setToolTip(tr("Ce que fait le logiciel, ses erreurs et ses plantages, jour par jour (gardé 60 jours, rien de "
+                        "personnel, rien n'est envoyé) ; mode dépannage et « Signaler un bug »."))
         a = self._action(m, tr("Préparer un rapport pour l'auteur…"), None, self.preparer_rapport, "a_rapport")
         a.setToolTip(tr("Un fichier .zip sur le Bureau, avec votre avis, la description du PC et les journaux : à "
                         "envoyer vous-même si vous le voulez (rien n'est envoyé tout seul)."))
@@ -2602,13 +2602,20 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def _tache(self, fonction, ok, erreur, cle: str | None = None) -> Tache:
         t = Tache(fonction, cle)
         self._taches.add(t)
+        nom = getattr(fonction, "__qualname__", "?").replace(".<locals>", "")
+        debut = time.monotonic()
+        partie = "AI" if cle or any(m in nom for m in ("ia", "fond", "effacer", "moteur", "detour")) else "Program"
 
         def fin_ok(r):
             self._taches.discard(t)
+            journal_bord.detail_(f"opération {nom} finie en {time.monotonic() - debut:.1f} s", partie)
             ok(r)
 
         def fin_erreur(m):
             self._taches.discard(t)
+            journal_bord.ecrire("erreur" if m else "detail",
+                                f"opération {nom} {'en échec après' if m else 'annulée après'} "
+                                f"{time.monotonic() - debut:.1f} s{' : ' + str(m) if m else ''}", partie)
             erreur(m)
         t.fini.connect(fin_ok)
         t.echec.connect(fin_erreur)
@@ -2624,7 +2631,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.charger(chemin)
 
     def charger(self, chemin: str):
-        journal_bord.info(f"ouvrir {chemin}")
+        journal_bord.info(f"ouvrir {journal_bord.pseudonyme('image', str(chemin).lower())} "
+                          f"(.{Path(chemin).suffix.lower().lstrip('.')})", "Project")
+        if journal_bord.detail_actif():
+            try:
+                journal_bord.detail_(f"image ouverte : {Path(chemin).stat().st_size / 2 ** 20:.1f} Mo", "Project")
+            except OSError:
+                pass
         for d in self.documents:                     # déjà ouverte : on revient à son onglet
             if d.chemin is not None and str(d.chemin.resolve()).lower() == str(Path(chemin).resolve()).lower():
                 self._installer_document(d)
@@ -2678,7 +2691,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def enregistrer(self) -> bool:
         if not self.doc:
             return False
-        journal_bord.info(f"enregistrer {self.doc.chemin}")
+        journal_bord.info(f"enregistrer {journal_bord.pseudonyme('image', str(self.doc.chemin).lower())} "
+                          f"(.{Path(str(self.doc.chemin)).suffix.lower().lstrip('.')})", "Project")
         from .raw import est_raw
         if (self.doc.chemin is None or est_raw(self.doc.chemin)      # un RAW n'est jamais remplacé, ni un dessin
                 or self.doc.chemin == self.doc.svg_origine):          # SVG ouvert en pixels (il serait perdu)
@@ -3835,6 +3849,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def echec(message):
             attente.hide()
             attente.deleteLater()
+            journal_bord.ecrire("erreur" if message else "info",
+                                f"Mise à jour : téléchargement {'en échec : ' + message if message else 'annulé'}",
+                                "Update")
             if message:
                 QMessageBox.warning(self, titre, message)
 
@@ -3920,8 +3937,22 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         icone_app = QApplication.instance().windowIcon()
         APropos(icone_app.pixmap(96, 96) if not icone_app.isNull() else None, self, self.couleurs).exec()
 
+    def journal_fonctionnement(self):
+        """Aide > Journal de fonctionnement… (mode dépannage, Signaler un bug)."""
+        from . import __version__, journal_fenetre
+        from .langue import langue as langue_courante
+        journal_fenetre.ouvrir(self, {
+            "nom": NOM, "version": __version__, "depot": "pixane-suite/photo",
+            "fichiers": [NOM], "parties": ("Program", "Project", "AI", "Update"),
+            "environnement": lambda: [
+                (tr("Langue"), langue_courante()),
+                (tr("Taille de l'interface"), f"{self.reglages.value('echelle_interface', 100)} %")],
+            "reglages": lambda: journal_bord.reglages_simples(self.reglages)})
+
     def verifier_maj(self, silencieux: bool = False):
         def ok(info):
+            journal_bord.info(f"Recherche de mise à jour : version {info['version']} disponible" if info["versions"]
+                              else "Recherche de mise à jour : à jour", "Update")
             if info["versions"]:
                 f = FenetreNouveautes(info, self)
                 if f.exec() == QDialog.Accepted:
@@ -3933,6 +3964,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 QMessageBox.information(self, tr("Mise à jour"), tr("Pixane Photo est à jour."))
 
         def echec(message):
+            journal_bord.ecrire("info" if silencieux else "erreur", f"Recherche de mise à jour impossible : {message}",
+                                "Update")
             if not silencieux:
                 QMessageBox.information(self, tr("Mise à jour"), message or tr("La recherche a échoué."))
 
@@ -3964,6 +3997,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def ok(chemin):
             attente.hide()
             attente.deleteLater()
+            journal_bord.info(f"Mise à jour {info['version']} : téléchargée et vérifiée", "Update")
             if confirmer and QMessageBox.question(
                     self, titre, tr("Pixane Photo {v} est téléchargé et vérifié.\n\nPixane va se fermer, installer "
                                     "la mise à jour (une petite fenêtre montre l'avancement), puis se rouvrir.",

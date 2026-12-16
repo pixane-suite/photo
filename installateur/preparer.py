@@ -71,8 +71,10 @@ def main():
     essai = re.search(r"^ESSAI = True", (RACINE / "pixane" / "__init__.py").read_text(encoding="utf-8"), re.M)
     (RACINE / "publication" / "marque.txt").write_text("essai" if essai else "", encoding="ascii")
     # vérification : rien de personnel
-    suspects = [p for p in SORTIE.rglob("*") if p.suffix.lower() in (".log", ".jpg", ".jpeg", ".safetensors",
-                                                                      ".ckpt", ".pt", ".pth", ".piximg", ".ora")
+    suspects = [p for p in SORTIE.rglob("*") if (p.suffix.lower() in (".log", ".dmp", ".jpg", ".jpeg", ".safetensors",
+                                                                       ".ckpt", ".pt", ".pth", ".piximg", ".ora")
+                                                  or p.name.lower() in ("logs", "journaux", "erreurs.log")
+                                                  or p.name.endswith("-plantage.txt"))
                 and p.name not in ("pixane.pth", "pyside_icon.jpg")]
     taille = sum(p.stat().st_size for p in SORTIE.rglob("*") if p.is_file())
     print(f"Version {version} ; {taille / 1e6:.0f} Mo dans {SORTIE}")

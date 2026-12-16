@@ -32,7 +32,7 @@ def signaler_erreurs() -> None:
     def crochet(type_, valeur, tb):
         texte = "".join(traceback.format_exception(type_, valeur, tb))
         from . import journal_bord
-        journal_bord.erreur("erreur non attrapée :\n" + texte.rstrip())
+        journal_bord.erreur("erreur non attrapée :\n" + journal_bord.pile_lisible(texte.rstrip()))
         try:
             dossier = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Pixane"
             dossier.mkdir(parents=True, exist_ok=True)
