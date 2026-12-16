@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QStandardPaths
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QLabel, QMessageBox,
-                               QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
+                               QPushButton, QVBoxLayout, QWidget)
 
 from . import classeur_traduction as classeur, journal_bord, langue
 from .langue import tr
@@ -25,13 +25,12 @@ def _documents() -> str:
     return QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
 
 
-def ouvrir(parent) -> tuple[bool, str | None]:
-    """Ouvre la fenêtre. Renvoie (changé, code) : changé si une traduction en essai a été chargée ou retirée
-    (redémarrage à proposer) ; code : la langue chargée (None si on a seulement retiré)."""
-    etat = {"change": False, "code": None}
-    d = QDialog(parent)
-    d.setWindowTitle(tr("Traduire dans une autre langue"))
+def panneau(parent, change) -> QWidget:
+    """Le contenu, à placer dans une partie qui se déplie (Préférences > Affichage, comme TwinPanel) : change(code) est
+    appelé quand une traduction en essai est chargée (son code) ou retirée (None)."""
+    d = QWidget(parent)
     v = QVBoxLayout(d)
+    v.setContentsMargins(0, 0, 0, 0)
     aide = QLabel(tr(
         "1. Choisissez la langue et créez le fichier de traduction (un classeur Excel, qui s'ouvre aussi dans "
         "LibreOffice ou Google Sheets).\n"
@@ -42,10 +41,12 @@ def ouvrir(parent) -> tuple[bool, str | None]:
         "prochaine version, et vous figurerez d'office parmi les aidants (« À propos » et page GitHub).\n"
         "Un fichier à moitié rempli est utile aussi : les textes manquants s'affichent en anglais.",
         logiciel=LOGICIEL))
+    aide.setObjectName("discret")
     aide.setWordWrap(True)
-    aide.setMinimumWidth(d.fontMetrics().horizontalAdvance("M") * 40)
     v.addWidget(aide)
     choix = QComboBox()
+    choix.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    choix.setMinimumContentsLength(12)
     for l in langue.langues_a_traduire():
         choix.addItem(f"{l['nom']} ({l['code']})", l["code"])
     # proposée d'avance : la langue de Windows si le logiciel ne l'a pas encore, sinon le néerlandais
@@ -56,22 +57,24 @@ def ouvrir(parent) -> tuple[bool, str | None]:
     if i < 0:
         i = choix.findData("nl")
     choix.setCurrentIndex(max(0, i))
-    form = QFormLayout()
-    form.addRow(tr("Langue à traduire"), choix)
-    v.addLayout(form)
     creer = QPushButton(tr("Créer le fichier de traduction…"))
     charger = QPushButton(tr("Charger une traduction pour l'essayer…"))
     retirer = QPushButton(tr("Retirer les traductions en essai"))
-    retirer.setEnabled(_a_des_essais())
-    for b in (creer, charger, retirer):
-        v.addWidget(b)
+    retirer.setVisible(_a_des_essais())
+    # comme TwinPanel : la langue et « Créer… » sur une ligne, « Charger… » et « Retirer… » sur la suivante
+    l1 = QHBoxLayout()
+    l1.addWidget(choix, 1)
+    l1.addWidget(creer)
+    v.addLayout(l1)
+    l2 = QHBoxLayout()
+    l2.addWidget(charger)
+    l2.addWidget(retirer)
+    l2.addStretch(1)
+    v.addLayout(l2)
     message = QLabel()
+    message.setObjectName("message_accent")
     message.setWordWrap(True)
     v.addWidget(message)
-    fermer = QDialogButtonBox(QDialogButtonBox.Close)
-    fermer.button(QDialogButtonBox.Close).setText(tr("Fermer"))
-    fermer.rejected.connect(d.reject)
-    v.addWidget(fermer)
 
     def faire_creer():
         code = choix.currentData()
@@ -119,8 +122,8 @@ def ouvrir(parent) -> tuple[bool, str | None]:
         except OSError as e:
             QMessageBox.warning(d, tr("Traduction"), str(e))
             return
-        etat.update(change=True, code=code)
-        retirer.setEnabled(True)
+        retirer.setVisible(True)
+        change(code)
         pc = langue.pourcent(textes)
         if ecartes > 0:
             message.setText(tr("Traduction « {langue} » chargée : {pc} % des textes. {n} texte(s) écarté(s), car leurs "
@@ -141,12 +144,33 @@ def ouvrir(parent) -> tuple[bool, str | None]:
         for l in langue.disponibles():
             if l["essai"]:
                 langue.fichier_essai(l["code"]).unlink(missing_ok=True)
-        etat["change"] = True
-        retirer.setEnabled(_a_des_essais())
+        retirer.setVisible(_a_des_essais())
+        change(None)
         message.setText(tr("Traductions en essai retirées."))
 
     creer.clicked.connect(faire_creer)
     charger.clicked.connect(faire_charger)
     retirer.clicked.connect(faire_retirer)
+    return d
+
+
+def ouvrir(parent) -> tuple[bool, str | None]:
+    """Le même contenu dans une petite fenêtre à part. Renvoie (changé, code) : changé si une traduction en essai a été
+    chargée ou retirée (redémarrage à proposer) ; code : la langue chargée (None si on a seulement retiré)."""
+    etat = {"change": False, "code": None}
+
+    def change(code):
+        etat["change"] = True
+        if code:
+            etat["code"] = code
+    d = QDialog(parent)
+    d.setWindowTitle(tr("Traduire dans une autre langue"))
+    d.setMinimumWidth(d.fontMetrics().horizontalAdvance("M") * 44)
+    v = QVBoxLayout(d)
+    v.addWidget(panneau(d, change))
+    fermer = QDialogButtonBox(QDialogButtonBox.Close)
+    fermer.button(QDialogButtonBox.Close).setText(tr("Fermer"))
+    fermer.rejected.connect(d.reject)
+    v.addWidget(fermer)
     d.exec()
     return etat["change"], etat["code"]

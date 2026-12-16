@@ -100,8 +100,8 @@ menu (or **Preferences > Display**): *Same as Windows* or one of the languages; 
 Layer names that already exist keep their original language. This English guide is also shown for the other
 languages, like the licence.
 
-**Translating Pixane Photo into your language**, no programming needed: **Preferences > Display > Translate into
-another language…**
+**Translating Pixane Photo into your language**, no programming needed: **Preferences > Display > Translate Pixane
+Photo into another language** (click this title to unfold it)
 1. Choose your language, then **Create the translation file…**: an Excel workbook (.xlsx) with three columns,
    Français, English and Translation (on a yellow background), which also opens in LibreOffice or Google Sheets. If the
    language has already been started, what is done is already in it: you complete it instead of starting from scratch.
@@ -122,10 +122,14 @@ screen, choose 85 % or 75 % to save space; on a 4K screen, 125 % to 200 %. Pixan
 it (the open image is reopened). **View > Tool icon size** (*Small*, *Normal*, *Large*, *Very large*) changes only
 the tool bar on the left, right away.
 
-**Preferences** (**Edit > Preferences…** menu, Ctrl+,): all lasting settings in one place, in tabs. Nothing changes
-before **OK**; **Cancel** leaves everything as it was. The same settings stay in the menus.
-- **Display**: theme, language, interface size, tool icon size, quick access bar, grid spacing. The language and the
-  interface size change at the next start (Pixane Photo offers to restart); the rest right away.
+**Preferences** (**Edit > Preferences…** menu, Ctrl+,): all lasting settings in one place: the sections are on the
+left, the chosen page on the right (the window opens again on the last section seen). Nothing changes before **OK**;
+**Cancel** leaves everything as it was. The same settings stay in the menus.
+- **Display**: language (with **Translate Pixane Photo into another language** unfolding below it), theme, **font**
+  and **text size** (9 to 28 points; empty font: Segoe UI, the Pixane one), interface size, tool icon size, quick
+  access bar, grid spacing. The language and the interface size change at the next start (Pixane Photo offers to
+  restart); the rest, font and text size included, right away in every window. Font and text size change the text
+  only; the interface size enlarges everything (text, icons, buttons).
 - **Installed features**: *Similar font search*, *Spelling and hyphenation* and its languages: the options chosen at
   installation, which can be changed here.
 - **Artificial intelligence**: *Put results in a new layer*, *Expand the image in full definition*, *Tips during calculations*;

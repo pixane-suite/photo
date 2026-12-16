@@ -2225,7 +2225,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if not d.exec():
             return
         v = d.valeurs()
-        if v["theme"] != self.mode_theme:
+        # police et taille du texte (comme TwinPanel) : elles suivent le thème, appliquées tout de suite
+        apparence = (v["police"] != theme.police() or v["taille_texte"] != theme.taille_texte())
+        self.reglages.setValue("affichage/police", v["police"])
+        self.reglages.setValue("affichage/taille_texte", v["taille_texte"])
+        if v["theme"] != self.mode_theme or apparence:
             self.changer_theme(v["theme"])
         if v["icones"] != self._taille_icones():
             self.changer_taille_icones(v["icones"])

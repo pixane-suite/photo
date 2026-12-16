@@ -189,8 +189,8 @@ environ 20 secondes). Les boutons standard (Oui / Non / Annuler, menu clic droit
 Les noms de calques déjà créés gardent leur langue d'origine. Guide en anglais : `docs\GUIDE_en.md` (affiché aussi
 pour les autres langues, comme la licence).
 
-**Traduire Pixane Photo dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire dans une
-autre langue…**
+**Traduire Pixane Photo dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire Pixane
+Photo dans une autre langue** (cliquez sur ce titre pour le déplier)
 1. Choisissez votre langue, puis **Créer le fichier de traduction…** : un classeur Excel (.xlsx) à trois colonnes,
    Français, English et Traduction (sur fond jaune), qui s'ouvre aussi dans LibreOffice ou Google Sheets. Si la langue
    est déjà commencée, ce qui est fait est déjà dedans : vous complétez au lieu de repartir de zéro.
@@ -213,11 +213,15 @@ Windows : sur un petit écran de portable, choisissez 85 % ou 75 % pour gagner d
 **Affichage > Taille des icônes des outils** (*Petites*, *Normales*, *Grandes*, *Très grandes*) change seulement la
 barre des outils à gauche, tout de suite.
 
-**Préférences** (menu **Édition > Préférences…**, Ctrl+,) : tous les réglages durables au même endroit, en
-onglets. Rien ne change avant **OK** ; **Annuler** laisse tout comme avant. Les mêmes réglages restent dans les menus.
-- **Affichage** : thème, langue, taille de l'interface, taille des icônes des outils, barre d'accès rapide, écart de
-  la grille. La langue et la taille de l'interface changent au prochain démarrage (Pixane Photo propose de
-  redémarrer) ; le reste tout de suite.
+**Préférences** (menu **Édition > Préférences…**, Ctrl+,) : tous les réglages durables au même endroit : les
+rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la dernière rubrique vue). Rien ne change avant
+**OK** ; **Annuler** laisse tout comme avant. Les mêmes réglages restent dans les menus.
+- **Affichage** : langue (avec **Traduire Pixane Photo dans une autre langue**, qui se déplie en dessous), thème,
+  **police** et **taille du texte** (9 à 28 points ; police vide : Segoe UI, celle de Pixane), taille de l'interface,
+  taille des icônes des outils, barre d'accès rapide, écart de la grille. La langue et la taille de l'interface changent
+  au prochain démarrage (Pixane Photo propose de redémarrer) ; le reste, police et taille du texte comprises, tout de
+  suite dans toutes les fenêtres. La police et la taille du texte changent les textes seulement ; la taille de
+  l'interface agrandit tout (textes, icônes, boutons).
 - **Fonctions installées** : *Recherche de police semblable*, *Orthographe et césure* et ses langues : les options
   choisies à l'installation, modifiables ici.
 - **Intelligence artificielle** : *Mettre les résultats dans un nouveau calque*, *Agrandir l'image en pleine
@@ -2162,7 +2166,7 @@ Non : l'installateur le cherche, et le bouton **Parcourir…** permet d'indiquer
 Menu **Affichage > Langue**. Pixane Photo redémarre pour l'appliquer.
 
 ### Comment traduire Pixane Photo dans ma langue ?
-**Préférences > Affichage > Traduire dans une autre langue…** : créez le classeur de traduction, remplissez la colonne
+**Préférences > Affichage > Traduire … dans une autre langue** (partie qui se déplie) : créez le classeur de traduction, remplissez la colonne
 « Traduction » (Excel, LibreOffice ou Google Sheets), chargez-le pour l'essayer, puis envoyez-le en pièce jointe d'une
 [Issue](../../issues/new). Il sera ajouté dans une prochaine version et vous figurerez parmi les aidants. Détails dans le
 guide (partie « Langue » de la fenêtre).

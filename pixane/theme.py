@@ -110,7 +110,42 @@ def _fleches(couleur: str) -> tuple[str, str]:
     return chemins[0], chemins[1]
 
 
+TAILLE_TEXTE = 10
+
+
+def _reglages():
+    import os
+    from PySide6.QtCore import QSettings
+    return QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane"))
+
+
+def police() -> str:
+    """Police choisie (Préférences > Affichage, comme TwinPanel) ; vide : Segoe UI, celle de Pixane."""
+    return str(_reglages().value("affichage/police", "") or "").strip()
+
+
+def taille_texte() -> int:
+    """Taille du texte choisie, de 9 à 28 points (10 par défaut)."""
+    try:
+        t = int(_reglages().value("affichage/taille_texte", TAILLE_TEXTE))
+    except (TypeError, ValueError):
+        return TAILLE_TEXTE
+    return t if 9 <= t <= 28 else TAILLE_TEXTE
+
+
 def feuille_de_style(c: Couleurs) -> str:
+    """Feuille de style, avec la police et la taille du texte choisies (toutes les tailles suivent)."""
+    import re
+    rapport = taille_texte() / TAILLE_TEXTE
+    s = re.sub(r"font-size: (\d+(?:\.\d+)?)pt",
+               lambda m: f"font-size: {round(float(m.group(1)) * rapport * 2) / 2:g}pt", _feuille(c))
+    p = police().replace('"', "")
+    if p:
+        s = s.replace('* { font-family: "Segoe UI Variable Text"', f'* {{ font-family: "{p}", "Segoe UI Variable Text"', 1)
+    return s
+
+
+def _feuille(c: Couleurs) -> str:
     haut, bas = _fleches(c.texte)
     return f"""
 * {{ font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 10pt; }}
@@ -151,6 +186,20 @@ QMainWindow > QTabBar::tab:selected {{ background: {c.panneau}; color: {c.texte}
 QFrame#panneau {{ background: {c.panneau}; border: 1px solid {c.bordure}; border-radius: 8px; }}
 QLabel#discret {{ color: {c.discret}; }}
 QLabel#titre_section {{ color: {c.discret}; font-size: 9pt; font-weight: 600; }}
+
+/* Préférences à la façon de TwinPanel : rubriques à gauche, titre de page, libellés discrets au-dessus des champs */
+QListWidget#rubriques {{ background: transparent; border: none; outline: none; }}
+QListWidget#rubriques::item {{ padding: 7px 10px; border-radius: 6px; margin: 1px 0; color: {c.texte}; }}
+QListWidget#rubriques::item:hover {{ background: {c.survol}; }}
+QListWidget#rubriques::item:selected {{ background: {c.accent_doux}; color: {c.texte}; font-weight: 600; }}
+QTabWidget#pages_options::pane {{ border: none; }}
+QScrollArea#zone_options, QWidget#page_options {{ background: transparent; }}
+QLabel#titre_page {{ font-size: 14pt; font-weight: 600; margin-bottom: 4px; }}
+QWidget#page_options QLabel {{ color: {c.discret}; }}
+QWidget#page_options QLabel#titre_page {{ color: {c.texte}; }}
+QLabel#message_accent {{ color: {c.accent}; }}
+QToolButton#depliable {{ border: none; padding: 4px 0; font-weight: 600; color: {c.texte}; }}
+QToolButton#depliable:checked, QToolButton#depliable:hover {{ background: transparent; color: {c.accent}; }}
 QPushButton#carte {{ background: {c.panneau}; border: 1px solid {c.bordure}; border-radius: 8px;
                      padding: 10px 12px; text-align: left; }}
 QPushButton#carte:hover {{ border-color: {c.accent}; background: {c.survol}; }}
@@ -246,6 +295,6 @@ def appliquer(app: QApplication, mode: str) -> Couleurs:
     for role in (QPalette.ButtonText, QPalette.WindowText, QPalette.Text):
         p.setColor(QPalette.Disabled, role, QColor(c.discret))
     app.setPalette(p)
-    app.setFont(QFont("Segoe UI", 10))
+    app.setFont(QFont(police() or "Segoe UI", taille_texte()))
     app.setStyleSheet(feuille_de_style(c))
     return c
