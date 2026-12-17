@@ -13,6 +13,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,13 +53,169 @@ def texte_installation() -> str:
     return (tr("Pilotage de Pixane Photo par un assistant IA (protocole MCP). Pixane Photo doit être ouvert, avec la "
                "case « Laisser un assistant IA piloter Pixane Photo » cochée (Préférences > Intelligence artificielle).")
             + "\n\n" + tr("Claude Code : dans un terminal, tapez")
-            + f'\n  claude mcp add {NOM_SERVEUR} -- "{exe}" "{script}"\n\n'
+            + f'\n  claude mcp add -s user {NOM_SERVEUR} -- "{exe}" "{script}"\n'
+            + tr("puis redémarrez Claude Code. Si le message « already exists » apparaît, tapez d'abord :")
+            + f"\n  claude mcp remove {NOM_SERVEUR} -s user\n\n"
             + tr("Claude Desktop : Paramètres > Développeur > Modifier la configuration, puis ajoutez dans "
                  "claude_desktop_config.json :")
             + f'\n{{\n  "mcpServers": {{\n    "{NOM_SERVEUR}": {{ "command": "{j(exe)}", "args": ["{j(script)}"] }}\n'
               f"  }}\n}}\n\n"
             + tr("Autre assistant compatible MCP : un serveur « stdio » dont la commande est le Python ci-dessus, avec "
                  "le fichier du relais en argument."))
+
+
+# ---------------------------------------------------------------------- branchement en un clic (comme Pixane Video)
+# Claude Code : « claude mcp add -s user » (tous les dossiers), l'ancien branchement du même nom remplacé. Claude
+# Desktop : ajout dans claude_desktop_config.json (le reste gardé, copie .avant-pixane). Essais :
+# PIXANE_ESSAI_CLAUDE=<faux claude>, PIXANE_ESSAI_CLAUDE_DESKTOP=<faux dossier>.
+
+def _absent() -> str:
+    return tr("Claude Code n'est pas installé sur cet ordinateur (commande « claude » introuvable).")
+
+
+def trouver_claude_code() -> str:
+    """Chemin de la commande claude (vide : pas installée)."""
+    essai = os.environ.get("PIXANE_ESSAI_CLAUDE")
+    if essai:
+        return essai
+    trouve = shutil.which("claude")               # claude.exe, .cmd… (PATHEXT)
+    if trouve:
+        return trouve
+    for p in (Path.home() / ".local" / "bin" / "claude.exe",
+              Path(os.environ.get("APPDATA") or Path.home()) / "npm" / "claude.cmd"):
+        if p.is_file():
+            return str(p)
+    return ""
+
+
+def _lancer_claude(claude: str, args: list[str]) -> tuple[int, str]:
+    """(code de sortie, texte) ; -1 : pas lancé ou trop long."""
+    if claude.lower().endswith((".cmd", ".bat")):     # guillemets autour de tout, et de chaque morceau
+        commande = 'cmd.exe /d /s /c "' + " ".join(f'"{a}"' for a in [claude, *args]) + '"'
+    else:
+        commande = [claude, *args]
+    try:
+        r = subprocess.run(commande, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return -1, str(e)
+    return r.returncode, r.stdout.decode("utf-8", "replace").strip()
+
+
+def brancher_claude_code() -> tuple[bool, str]:
+    """(réussi, message) ; attend la fin de « claude » (quelques secondes)."""
+    claude = trouver_claude_code()
+    if not claude:
+        return False, _absent()
+    _lancer_claude(claude, ["mcp", "remove", NOM_SERVEUR, "-s", "user"])     # sinon « already exists »
+    code, sortie = _lancer_claude(claude, ["mcp", "add", "-s", "user", NOM_SERVEUR, "--", *relais()])
+    journal_bord.info(f"assistant : branchement Claude Code, code {code}", "Assistant")
+    if code != 0:
+        return False, tr("Claude Code n'a pas accepté le branchement.") + "\n\n" + sortie
+    return True, tr("Pixane Photo est branché à Claude Code, dans tous les dossiers. Redémarrez Claude Code (fermez-le et "
+                    "relancez « claude ») pour qu'il le voie.")
+
+
+def _serveur_json() -> dict:
+    exe, script = relais()
+    return {"command": exe, "args": [script]}
+
+
+def _ecrire_json(f: Path, doc: dict):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".pixane-tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def ouvrir_claude_code(dossier: Path) -> tuple[bool, str, int]:
+    """(réussi, message, pid). Ouvre Claude Code dans un terminal (Windows Terminal, sinon une console), déjà branché par
+    --mcp-config : rien à inscrire ni à redémarrer."""
+    claude = trouver_claude_code()
+    if not claude:
+        return False, _absent(), 0
+    config = fichier_connexion().with_name("claude-code-photo.json")     # (Pixane Video a le sien)
+    try:
+        _ecrire_json(config, {"mcpServers": {NOM_SERVEUR: _serveur_json()}})
+    except OSError:
+        return False, tr("Impossible d'écrire {fichier}.", fichier=config), 0
+    if not dossier.is_dir():
+        dossier = Path.home()
+    titre = "Claude Code - Pixane Photo"
+    terminal = None if os.environ.get("PIXANE_ESSAI_CLAUDE") else shutil.which("wt")
+    try:
+        if terminal and claude.lower().endswith(".exe"):
+            p = subprocess.Popen([terminal, "--title", titre, "-d", str(dossier), claude, "--mcp-config", str(config)],
+                                 cwd=str(dossier), close_fds=True)
+        else:                                     # la console reste ouverte quand Claude Code se ferme (/k)
+            terminal = None
+            p = subprocess.Popen(f'cmd.exe /d /s /k "title {titre} & "{claude}" --mcp-config "{config}""',
+                                 cwd=str(dossier), creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)
+    except OSError as e:
+        journal_bord.erreur(f"assistant : Claude Code pas lancé ({e})", "Assistant")
+        return False, tr("Claude Code n'a pas pu être lancé."), 0
+    journal_bord.info(f"assistant : Claude Code ouvert ({'Windows Terminal' if terminal else 'console'})", "Assistant")
+    return True, "", p.pid
+
+
+def dossiers_claude_desktop() -> list[Path]:
+    """Dossiers de configuration de Claude Desktop (vide : pas installé)."""
+    essai = os.environ.get("PIXANE_ESSAI_CLAUDE_DESKTOP")
+    if essai:
+        return [Path(essai)]
+    dossiers = []
+    if os.environ.get("APPDATA"):
+        dossiers.append(Path(os.environ["APPDATA"]) / "Claude")
+    if os.environ.get("LOCALAPPDATA"):            # version du Microsoft Store : dossier à part
+        dossiers += [p / "LocalCache" / "Roaming" / "Claude"
+                     for p in (Path(os.environ["LOCALAPPDATA"]) / "Packages").glob("Claude_*")]
+    return [d for d in dossiers if d.is_dir()]
+
+
+def brancher_claude_desktop() -> tuple[bool, str]:
+    dossiers = dossiers_claude_desktop()
+    if not dossiers:
+        return False, tr("Claude Desktop n'est pas installé sur cet ordinateur (ou n'a jamais été ouvert).")
+    for d in dossiers:
+        f = d / "claude_desktop_config.json"
+        doc = {}
+        try:
+            contenu = f.read_bytes() if f.exists() else b""
+        except OSError:
+            return False, tr("Impossible de lire {fichier}.", fichier=f)
+        if contenu.strip():
+            try:
+                doc = json.loads(contenu.decode("utf-8-sig"))
+            except ValueError:
+                doc = None
+            if not isinstance(doc, dict) or not isinstance(doc.get("mcpServers", {}), dict):
+                return False, tr("La configuration de Claude Desktop ({fichier}) n'est pas lisible : rien n'a été changé.",
+                                 fichier=f)
+        try:
+            copie = f.with_name(f.name + ".avant-pixane")     # copie de sécurité, une fois
+            if contenu.strip() and not copie.exists():
+                copie.write_bytes(contenu)
+            doc.setdefault("mcpServers", {})[NOM_SERVEUR] = _serveur_json()
+            _ecrire_json(f, doc)
+        except OSError:
+            return False, tr("Impossible d'écrire {fichier}.", fichier=f)
+    journal_bord.info(f"assistant : branchement Claude Desktop ({len(dossiers)} dossier(s))", "Assistant")
+    return True, tr("Pixane Photo est branché à Claude Desktop. Quittez Claude Desktop (aussi dans la zone de "
+                    "notification, près de l'horloge) et relancez-le pour qu'il le voie.")
+
+
+def brancher_installation(reglages) -> int:
+    """Installateur, case « Brancher aux assistants IA » : coche la case et branche ceux qui sont là (sans rien
+    demander ; un assistant absent est simplement passé). Renvoie le nombre d'assistants branchés."""
+    reglages.setValue(CLE, True)
+    reglages.sync()
+    faits = 0
+    if trouver_claude_code():
+        faits += brancher_claude_code()[0]
+    if dossiers_claude_desktop():
+        faits += brancher_claude_desktop()[0]
+    journal_bord.info(f"installation : {faits} assistant(s) IA branché(s)", "Assistant")
+    return faits
 
 
 @dataclass
@@ -82,6 +240,8 @@ def _rpc_erreur(id_, code: int, message: str) -> dict:
 class Serveur(QObject):
     """Serveur MCP sur 127.0.0.1. executer(nom, arguments) -> Reponse, appelé dans le fil de l'interface."""
     connecte = Signal(str)
+    presence = Signal(int)            # nombre de relais branchés (connexions gardées ouvertes tant qu'ils vivent)
+    refuse = Signal()                 # demande sans la bonne clé
 
     def __init__(self, parent, outils: list[Outil], executer, instructions: str):
         super().__init__(parent)
@@ -90,11 +250,15 @@ class Serveur(QObject):
         self._tampons: dict[QTcpSocket, bytes] = {}
         self._occupe = False                     # une demande est en cours (une image attendue…)
         self._attente: set[QTcpSocket] = set()   # connexions dont une demande attend la fin de celle-ci
+        self._presents: set[QTcpSocket] = set()  # connexions qui ont donné la bonne clé
         self.port = 0
         self.jeton = ""
         self.client = ""
 
     # ------------------------------------------------------------------ marche / arrêt
+    def presents(self) -> int:
+        return len(self._presents)
+
     def en_marche(self) -> bool:
         return self._serveur is not None and self._serveur.isListening()
 
@@ -132,6 +296,9 @@ class Serveur(QObject):
         for s in list(self._tampons):
             s.abort()
         self._tampons.clear()
+        if self._presents:
+            self._presents.clear()
+            self.presence.emit(0)
         self._serveur.deleteLater()
         self._serveur = None
         try:
@@ -150,6 +317,9 @@ class Serveur(QObject):
     def _fermee(self, s: QTcpSocket):
         self._tampons.pop(s, None)
         self._attente.discard(s)
+        if s in self._presents:
+            self._presents.discard(s)
+            self.presence.emit(len(self._presents))
         s.deleteLater()
 
     # ------------------------------------------------------------------ HTTP
@@ -214,7 +384,11 @@ class Serveur(QObject):
             if entetes.get(b"authorization", b"") != b"Bearer " + self.jeton.encode():
                 journal_bord.attention("assistant : demande refusée (jeton absent ou faux)", "Assistant")
                 self._repondre(s, 401)
+                self.refuse.emit()
                 continue
+            if s not in self._presents:            # le relais reste branché par cette connexion tant qu'il vit
+                self._presents.add(s)
+                self.presence.emit(len(self._presents))
             if methode != b"POST" or chemin not in (b"/mcp", b"/"):
                 self._repondre(s, 405)
                 continue

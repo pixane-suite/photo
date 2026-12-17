@@ -372,6 +372,11 @@ COMMANDES: dict[str, str] = {
     "a_ia_nouveau_calque": '<path d="M3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/><path d="M12 3 3 7.5 12 12l9-4.5z"/>' + ETINCELLE,
     "a_ia_profondeur": ('<path d="M2.5 19l5.5-8 4 5 3-3.5 6.5 6.5z"/>'
                         '<circle stroke="A" cx="17" cy="6.5" r="3" stroke-dasharray="1.6 1.6"/>'),
+    "a_occupation": ('<path d="M4 17.5a8.5 8.5 0 1 1 16 0"/><path d="M6.5 13h.01M8.5 9.5h.01M12 8h.01M17.5 13h.01"/>'
+                     '<path stroke="A" d="M12 16l4-5.5"/>'),
+    "a_claude_code": ('<rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M6.5 9l3 3-3 3"/>'
+                      '<path stroke="A" d="M12 15h5.5"/>'),
+    "a_rapport": DOC + '<path stroke="A" d="M8.5 13h7M8.5 16.5h4.5"/>',
     "a_installer_moteur": PUCE + '<path stroke="A" d="M12 9v6M9.5 12.5 12 15l2.5-2.5"/>',
     "IA/Retouche du visage (IA)…": VISAGE + ETINCELLE,
     "IA/Maquillage (IA)…": ('<rect x="8" y="12" width="8" height="9" rx="1"/><path d="M9.5 12V8h5v4"/>'

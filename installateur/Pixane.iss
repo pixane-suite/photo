@@ -101,7 +101,9 @@ MinVersion=10.0
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 UsedUserAreasWarning=no
-CloseApplications=yes
+; force : en mise à jour silencieuse, un programme qui refuse de se fermer arrêtait tout sans rien dire (constaté dans
+; Pixane Video le 17/12/2026)
+CloseApplications=force
 RestartApplications=no
 ChangesAssociations=yes
 
@@ -129,6 +131,8 @@ french.DossierInvalide=Ce dossier ne contient pas ComfyUI (main.py et son Python
 french.CreerIcone=Créer une icône sur le Bureau
 french.Associer=Ouvrir les projets Pixane Photo (.piximg) avec Pixane Photo
 french.Fonctions=Fonctions :
+french.AssistantIA=Brancher Pixane Photo aux assistants IA installés sur ce PC (Claude Code, Claude Desktop) : on peut alors lui demander une retouche en quelques mots. Rien n'est téléchargé ; sans assistant installé, rien ne se passe.
+french.BranchementAssistants=Branchement aux assistants IA…
 french.TailleInterface=Taille de l'interface (modifiable ensuite dans Affichage > Taille de l'interface ; ce choix ne remplace pas celui déjà fait dans Pixane Photo) :
 french.Taille100=Normale (100 %)
 french.Taille85=Compacte (85 %, pour les petits écrans)
@@ -191,6 +195,8 @@ english.DossierInvalide=This folder does not contain ComfyUI (main.py and its Py
 english.CreerIcone=Create a desktop icon
 english.Associer=Open Pixane Photo projects (.piximg) with Pixane Photo
 english.Fonctions=Features:
+english.AssistantIA=Connect Pixane Photo to the AI assistants installed on this PC (Claude Code, Claude Desktop): you can then ask it for retouching in a few words. Nothing is downloaded; with no assistant installed, nothing happens.
+english.BranchementAssistants=Connecting to AI assistants…
 english.TailleInterface=Interface size (can be changed later in View > Interface size; this choice does not replace one already made in Pixane Photo):
 english.Taille100=Normal (100 %)
 english.Taille85=Compact (85 %, for small screens)
@@ -243,6 +249,10 @@ Name: "policesgoogle"; Description: "{cm:PolicesGoogle}"; GroupDescription: "{cm
 Name: "orthographe"; Description: "{cm:Orthographe}"; GroupDescription: "{cm:Fonctions}"; Flags: checkablealone
 Name: "orthographe\fr"; Description: "{cm:OrthoFr}"
 Name: "orthographe\en"; Description: "{cm:OrthoEn}"
+#ifndef Essai
+; jamais dans la copie d'essai : elle inscrirait son propre chemin dans les vrais réglages de Claude
+Name: "assistantia"; Description: "{cm:AssistantIA}"; GroupDescription: "{cm:Fonctions}"
+#endif
 Name: "taille100"; Description: "{cm:Taille100}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive
 Name: "taille85"; Description: "{cm:Taille85}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive unchecked
 Name: "taille125"; Description: "{cm:Taille125}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive unchecked
@@ -315,6 +325,10 @@ Name: "{autoprograms}\{#NomRaccourci}"; Filename: "{app}\python\Pixane.exe"; Par
 Name: "{autodesktop}\{#NomRaccourci}"; Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane"; WorkingDir: "{app}"; IconFilename: "{app}\pixane.ico"; AppUserModelID: "{#IdBarre}"; Tasks: desktopicon
 
 [Run]
+; Case « Brancher aux assistants IA » : Pixane s'inscrit lui-même (sans fenêtre), puis la case des Préférences est cochée.
+#ifndef Essai
+Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane /brancher-assistants"; WorkingDir: "{app}"; StatusMsg: "{cm:BranchementAssistants}"; Tasks: assistantia; Check: not MiseAJour; Flags: runhidden waituntilterminated runasoriginaluser
+#endif
 ; Dernière page : une case par action, lancées dans l'ordre. Un téléchargement (moteur IA ou traducteur) attend que
 ; sa fenêtre soit fermée ; ensuite Pixane s'ouvre si sa case « Lancer Pixane » est cochée (demandé par Christophe le
 ; 14/11/2026 : en installation neuve avec le traducteur, Pixane s'ouvrait d'office, sans case).
@@ -1220,6 +1234,24 @@ begin
 end;
 
 { ---------------------------------------------------------------- étapes }
+{ Relais de l'assistant IA (python.exe relais_mcp.py, lancé par Claude Code ou Claude Desktop) : il garde python.exe ouvert
+  et bloquerait la mise à jour. Arrêté avant l'installation (seulement ceux de ce dossier) ; l'assistant le relance. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  Dossier: String;
+begin
+  Result := '';
+  Dossier := ExpandConstant('{app}');
+  StringChangeEx(Dossier, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+       '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | ' +
+       'Where-Object { $_.ExecutablePath -like ''' + Dossier + '\python\python.exe'' -and $_.CommandLine -like ''*relais_mcp*'' } | ' +
+       'ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
+       '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Log('Relais de l''assistant IA arrêtés (code ' + IntToStr(Code) + ')');
+end;
+
 procedure InitializeWizard;
 begin
   DossierPrecedent;                   { lu avant que l'installation ne remplace l'inscription }

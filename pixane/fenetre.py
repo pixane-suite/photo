@@ -824,6 +824,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         a.setToolTip(tr("Petite barre sur la photo avec les actions utiles du moment (sous la sélection : Effacer, "
                         "Remplir… ; sans sélection : Sélectionner le sujet, Agrandir…)"))
         a.toggled.connect(self._barre_ctx_visible)
+        a = self._action(m, tr("Afficher l'occupation du PC"), None, None, "a_occupation")
+        a.setCheckable(True)
+        a.setChecked(self.reglages.value("occupation", True, type=bool))
+        a.setToolTip(tr("Jauges en bas de la fenêtre : processeur (CPU), carte graphique (GPU), mémoire vidéo (VRAM) et "
+                        "mémoire (RAM)"))
+        a.toggled.connect(self._montrer_occupation)
         # option choisie à l'installation (case « Recherche de police semblable »), modifiable ici
         a = self._action(m, tr("Recherche de police semblable"), None, None, "a_option_polices")
         a.setCheckable(True)
@@ -932,6 +938,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         m.setToolTipsVisible(True)
         m.addSeparator()
         self._action(m, tr("Installer le moteur IA…"), None, self.installer_moteur, "a_installer_moteur")
+        self._action(m, tr("Ouvrir Claude Code (piloter Pixane Photo)"), None,
+                     lambda *_: self.assistant.ouvrir_claude_code(), "a_claude_code").setToolTip(
+            tr("Ouvre Claude Code dans un terminal, déjà branché à Pixane Photo : demandez-lui la retouche en quelques "
+               "mots"))
 
         m = self.menuBar().addMenu(tr("&Aide"))
         self._action(m, tr("Guide de Pixane Photo"), None, lambda: self.guide(), "a_guide")
@@ -2181,6 +2191,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         for p_ in (self.pastille_moteur, self.pastille_image):
             p_.setObjectName("pastille_etat")
         self.statusBar().addWidget(self.pastille_moteur)
+        from .occupation import CLE as CLE_OCCUPATION, Occupation
+        self.occupation = Occupation(self, self.couleurs)       # jauges au milieu (Affichage)
+        self.statusBar().addWidget(self.occupation, 1)
+        self.occupation.montrer(self.reglages.value(CLE_OCCUPATION, True, type=bool))
         self.statusBar().addPermanentWidget(self.pastille_image)
         self.statusBar().setSizeGripEnabled(False)
         self.canevas.infos.connect(self._infos_image)
@@ -2197,12 +2211,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._peindre_pastille_moteur()
 
     def _peindre_pastille_moteur(self):
-        c = self.couleurs
+        from . import pastille
         etat = self.moteur.etat
-        couleur = c.vert if etat == "prêt" else c.rouge if etat in ("introuvable", "erreur", "incomplet") \
-            else c.orange
-        texte = tr("Moteur IA : {etat}", etat=self.texte_moteur)
-        self.pastille_moteur.setText(f'<span style="color:{couleur}">●</span>&nbsp; {texte}')
+        couleur = pastille.VERT if etat == "prêt" else pastille.ROUGE if etat in ("introuvable", "erreur", "incomplet") \
+            else pastille.ORANGE
+        self.pastille_moteur.setText(tr("Moteur IA : {etat}", etat=self.texte_moteur))
+        pastille.colorer(self.pastille_moteur, couleur, self.couleurs, clignote=couleur == pastille.ORANGE)
+
+    def _montrer_occupation(self, oui: bool):
+        from .occupation import CLE
+        self.reglages.setValue(CLE, oui)
+        self.occupation.montrer(oui)
 
     # ---------------------------------------------------------- thème
     def changer_theme(self, mode: str):
@@ -2368,6 +2387,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if hasattr(self, "panneau_texte"):
             self.panneau_texte.appliquer_icones()
         self._peindre_pastille_moteur()
+        self.occupation.couleurs = c
+        self.occupation.update()
+        if hasattr(self, "assistant"):
+            self.assistant.maj_pastille()
 
     def _maj_cible_degrade(self):
         """Étiquette « → dans le masque » de l'outil Dégradé."""
@@ -2855,6 +2878,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._sauver_interface()
         self.moteur.arreter()
         self.assistant.arreter()
+        self.occupation.arreter()
         traduction.arreter()
         self._recuperation.tout_effacer()
         self.reglages.setValue("texte_defaut", json.dumps(self.panneau_texte.defaut.vers_dict(), ensure_ascii=False))

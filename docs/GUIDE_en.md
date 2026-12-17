@@ -86,7 +86,8 @@ These choices can be changed in **Edit > Preferences > Artificial intelligence**
 | **Photo (centre)** | The photo; the selected area appears in transparent red |
 | **"Artificial intelligence" panel (right)** | Erase, Fill, Expand image, Upscale |
 | **"Layers" panel (right, below)** | The layers of the image (see chapter 6) |
-| **Status bar (bottom)** | AI engine status (coloured dot), photo size |
+| **Status bar (bottom)** | **AI engine** badge (blinking orange: starting; green: ready; red: problem), PC usage, **AI assistant** badge (if enabled), photo size |
+| **PC usage** | At the bottom centre, four gauges updated every second: processor (**CPU**), graphics card (**GPU**), video memory (**VRAM**), memory (**RAM**). Green up to 60%, orange up to 85%, red above; the figures in GB are in the tooltip. To hide them: **View > Show PC usage** |
 
 **Colours**: Pixane Photo uses the accent colour chosen in Windows (Settings > Personalization > Colors)
 and follows the Windows light / dark mode. **View > Theme** menu: *Same as Windows*, *Light* or *Dark*.
@@ -984,9 +985,14 @@ An AI assistant (Claude Code, Claude Desktop or another **MCP**-compatible progr
 "brighten the photo a little, crop it square around the face, add the text Happy birthday at the top, then save it
 as a JPEG on the desktop".
 
-- **Preferences > Artificial intelligence**: tick **Let an AI assistant control Pixane Photo** (unticked at first),
-  then **Copy the setup text** and follow it: one line to type for Claude Code, a few lines to add to the Claude
-  Desktop configuration. You only do this once.
+- **The easiest way: AI > Open Claude Code (control Pixane Photo)**. Claude Code opens in a terminal, already connected:
+  describe the retouching you want. If it is not installed, Pixane Photo offers its installation page.
+- **Connect once and for all**: **Preferences > Artificial intelligence**, buttons **Connect to Claude Code** and
+  **Connect to Claude Desktop** (then restart the assistant). The **Let an AI assistant control Pixane Photo** box is
+  ticked at the same time; untick it to cut everything off. The installer offers it too (*Connect Pixane Photo to the AI
+  assistants* box). For another MCP-compatible assistant: **Copy the setup text** and follow it.
+- The **AI assistant** badge, at the bottom right, shows the status: grey (not connected), blinking orange (connecting),
+  green (connected, with its name, and the time of its last action in the tooltip), red (problem explained in the tooltip).
 - Pixane Photo must be open. The connection only works **on this computer** and is protected by a random key. Pixane
   Photo sends nothing over the Internet; what you tell the assistant follows the rules of the assistant you chose.
 - The assistant can: read the image (size, layers, selection), **look** at it, open an image or create one, select

@@ -12,10 +12,10 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QEventLoop, QIODevice, QRect, Qt, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QBuffer, QEventLoop, QIODevice, QRect, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QImage
 from PySide6.QtWidgets import (QApplication, QDockWidget, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QPushButton, QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from . import assistant
 from .assistant import Outil, Reponse
@@ -72,6 +72,15 @@ class PiloteAssistant:
         self.point = None                          # (pile d'annulation, index) avant le premier changement
         self.outils = self._outils()
         self._panneau()
+        # pastille « Assistant IA » de la barre d'état (comme Pixane Video)
+        self.client = ""                           # nom de l'assistant connecté
+        self.probleme = ""
+        self.heure_connexion = self.heure_action = ""
+        self.attente = 0.0                         # « Ouvrir Claude Code » : orange jusqu'à la connexion (90 s au plus)
+        self.pastille = QLabel()
+        self.pastille.setObjectName("pastille_etat")
+        fenetre.statusBar().insertPermanentWidget(0, self.pastille)
+        self.maj_pastille()
 
     # ------------------------------------------------------------------ marche
     def actif(self) -> bool:
@@ -85,14 +94,94 @@ class PiloteAssistant:
         if not self.actif():
             if self.serveur is not None:
                 self.serveur.arreter()
+            self.maj_pastille()
             return
         if self.serveur is None:
             self.serveur = assistant.Serveur(self.f, self.outils, self.executer, INSTRUCTIONS)
-            self.serveur.connecte.connect(lambda c: self.f.statusBar().showMessage(
-                tr("Un assistant IA est connecté à Pixane Photo ({client}).", client=c or "?"), 8000))
+            self.serveur.connecte.connect(self._connecte)
+            self.serveur.presence.connect(self._presence)
+            self.serveur.refuse.connect(self._refuse)
+        self.probleme = ""
         if not self.serveur.demarrer():
-            self.f.statusBar().showMessage(tr("L'assistant IA ne peut pas être branché : aucun port libre sur cet "
-                                              "ordinateur."), 8000)
+            self.probleme = tr("L'assistant IA ne peut pas être branché : aucun port libre sur cet ordinateur.")
+            self.f.statusBar().showMessage(self.probleme, 8000)
+        self.maj_pastille()
+
+    # ------------------------------------------------------------------ pastille de la barre d'état
+    def _connecte(self, client: str):
+        self.client = {"claude-code": "Claude Code", "claude-ai": "Claude Desktop"}.get(client, client) or tr("assistant")
+        self.heure_connexion = time.strftime("%H:%M")
+        self.f.statusBar().showMessage(tr("Un assistant IA est connecté à Pixane Photo ({client}).",
+                                          client=self.client), 8000)
+        self.maj_pastille()
+
+    def _presence(self, n: int):
+        if n > 0:
+            self.probleme = ""
+            self.heure_connexion = self.heure_connexion or time.strftime("%H:%M")
+        else:
+            self.heure_connexion = ""              # la prochaine connexion aura sa propre heure
+        self.maj_pastille()
+
+    def _refuse(self):
+        self.probleme = tr("Une demande a été refusée (clé fausse) : relancez l'assistant.")
+        self.maj_pastille()
+
+    def maj_pastille(self):
+        from . import pastille
+        p, c = self.pastille, self.f.couleurs
+        p.setVisible(self.actif())
+        if not self.actif():
+            return
+        present = self.serveur is not None and self.serveur.presents() > 0
+        if present:
+            self.attente = 0.0
+        if self.probleme and not present:
+            p.setText(tr("Assistant IA : problème"))
+            p.setToolTip(self.probleme)
+            pastille.colorer(p, pastille.ROUGE, c)
+        elif present:
+            p.setText(tr("Assistant IA connecté : {client}", client=self.client or tr("assistant")))
+            heures = [tr("Connecté à {heure}.", heure=self.heure_connexion)] if self.heure_connexion else []
+            if self.heure_action:
+                heures.append(tr("Dernière action à {heure}.", heure=self.heure_action))
+            p.setToolTip(" ".join(heures) + "\n" + tr("Ses changements sont dans le panneau « Changements de "
+                                                      "l'assistant » (Garder / Tout refuser)."))
+            pastille.colorer(p, pastille.VERT, c)
+        elif self.attente and time.monotonic() - self.attente < 90:
+            p.setText(tr("Assistant IA : connexion…"))
+            p.setToolTip(tr("Claude Code démarre et se branche à Pixane Photo."))
+            pastille.colorer(p, pastille.ORANGE, c, clignote=True)
+        else:
+            p.setText(tr("Assistant IA : non connecté"))
+            p.setToolTip(tr("Pixane Photo est prêt à être piloté : ouvrez Claude Code (menu IA) ou votre assistant. Un "
+                            "assistant déjà ouvert se rebranche à sa prochaine demande."))
+            pastille.colorer(p, pastille.GRIS, c)
+
+    def ouvrir_claude_code(self):
+        """IA > Ouvrir Claude Code : coche la case (elle reste modifiable) et ouvre Claude Code déjà branché."""
+        f = self.f
+        if not self.actif():
+            f.reglages.setValue(assistant.CLE, True)
+            self.mettre_a_jour()
+        ok, message, _pid = assistant.ouvrir_claude_code(
+            Path(str(f.reglages.value("dossier", "") or Path.home() / "Pictures")))
+        if ok:
+            self.attente = time.monotonic()
+            self.maj_pastille()
+            QTimer.singleShot(91000, f, self.maj_pastille)        # plus orange après 90 s
+            f.statusBar().showMessage(tr("Claude Code s'ouvre, déjà branché à Pixane Photo : décrivez-lui la retouche "
+                                         "voulue."), 10000)
+            return
+        boite = QMessageBox(QMessageBox.Warning, tr("Ouvrir Claude Code"), message, QMessageBox.Close, f)
+        page = None
+        if not assistant.trouver_claude_code():
+            boite.setInformativeText(tr("Claude Code est l'assistant IA d'Anthropic (compte Claude nécessaire). Après son "
+                                        "installation, revenez ici : rien d'autre à régler."))
+            page = boite.addButton(tr("Page d'installation de Claude Code"), QMessageBox.ActionRole)
+        boite.exec()
+        if page is not None and boite.clickedButton() is page:
+            QDesktopServices.openUrl(QUrl("https://claude.com/claude-code"))
 
     def arreter(self):
         if self.serveur is not None:
@@ -152,6 +241,8 @@ class PiloteAssistant:
         if outil is None:
             return Reponse(f"Unknown tool: {nom}", True)
         f = self.f
+        self.heure_action = time.strftime("%H:%M")
+        self.maj_pastille()
         pile = f.historique if f.doc else None
         avant = (pile, pile.index()) if pile is not None else None
         try:

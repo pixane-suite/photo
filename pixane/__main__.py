@@ -87,6 +87,14 @@ def main():
     from . import journal_bord
     journal_bord.demarrer("Pixane Photo")
     signaler_erreurs()
+    # installateur, case « Brancher aux assistants IA » : sans fenêtre, puis s'arrête
+    if "/brancher-assistants" in sys.argv[1:]:
+        from PySide6.QtCore import QCoreApplication, QSettings
+        from . import assistant
+        app = QCoreApplication(sys.argv)
+        assistant.brancher_installation(QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane")))
+        journal_bord.arreter()
+        sys.exit(0)
     if sys.platform == "win32":
         # pour que la barre des tâches montre l'icône de Pixane et non celle de Python
         import ctypes

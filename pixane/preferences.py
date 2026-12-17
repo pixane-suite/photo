@@ -10,7 +10,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QCompleter, QDialog, QDialogButtonBox, QFileDialog,
-                               QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                               QFontComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPushButton,
                                QSpinBox, QVBoxLayout, QWidget)
 
 from .fenetre_travail import DialogueTravail
@@ -261,6 +262,30 @@ class DialoguePreferences(DialogueTravail):
             QApplication.clipboard().setText(assistant.texte_installation())
             b_copier.setText(tr("Copié !"))
         b_copier.clicked.connect(copier)
+
+        def brancher(titre, faire):
+            QApplication.setOverrideCursor(Qt.WaitCursor)        # « claude » répond en quelques secondes
+            try:
+                ok, message = faire()
+            finally:
+                QApplication.restoreOverrideCursor()
+            if ok and not self.assistant.isChecked():
+                self.assistant.setChecked(True)
+                message += "\n\n" + tr("La case « Laisser un assistant IA piloter Pixane Photo » vient d'être cochée : "
+                                       "validez les Préférences avec OK.")
+            (QMessageBox.information if ok else QMessageBox.warning)(self, titre, message)
+        b_code = QPushButton(tr("Brancher à Claude Code"))
+        b_code.setToolTip(tr("Inscrit Pixane Photo dans Claude Code, pour tous les dossiers (remplace un ancien "
+                             "branchement)"))
+        b_code.clicked.connect(lambda: brancher(tr("Brancher à Claude Code"), assistant.brancher_claude_code))
+        b_bureau = QPushButton(tr("Brancher à Claude Desktop"))
+        b_bureau.setToolTip(tr("Ajoute Pixane Photo dans la configuration de Claude Desktop (le reste est gardé)"))
+        b_bureau.clicked.connect(lambda: brancher(tr("Brancher à Claude Desktop"), assistant.brancher_claude_desktop))
+        ligne = QHBoxLayout()
+        ligne.addWidget(b_code)
+        ligne.addWidget(b_bureau)
+        ligne.addStretch(1)
+        form.addRow(ligne)
         form.addRow(b_copier)
         d = dossier_moteur()
         moteur = QLabel(d or tr("pas trouvé"))

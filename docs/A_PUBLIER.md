@@ -13,7 +13,13 @@ Prochain installateur : **numéro supérieur à 0.35.0**, sinon la mise à jour 
 - **Effacer / Récupérer le fond plus rapide à l'écran** : la première proposition s'affiche dès qu'elle est prête (environ 2 minutes au lieu de 4 sur une carte de 8 Go), la suivante se calcule pendant qu'on regarde.
 - **Qualité maximale** de Récupérer le fond / Effacer (Qwen-Image-Edit Q8, 22 Go) : proposée dans les Préférences seulement avec une carte graphique de 16 Go et plus ; jamais choisie en automatique.
 
+- **Assistant IA branché en un clic** : IA > Ouvrir Claude Code (déjà branché), Préférences > Brancher à Claude Code / à Claude Desktop, case « Brancher aux assistants IA » dans l'installateur.
+- Pastilles **Moteur IA** et **Assistant IA** colorées en entier : grise (non connecté), orange qui clignote (démarrage, connexion), verte (prêt / connecté), rouge (problème).
+- **Occupation du PC** au milieu de la barre du bas : jauges en couleur CPU, GPU, VRAM, RAM (Affichage > Afficher l'occupation du PC).
+
 ## Corrections
+
+- Mise à jour automatique : un assistant IA resté ouvert ne la bloque plus.
 
 - Effacer une personne sur un cheval, un vélo, une moto… : les deux sont enlevés dès le premier passage (le cheval restait, un second calcul était nécessaire : 7 à 8 minutes au lieu de 2).
 - Fond refait : plus de fines rayures dans le grain (le grain d'un bardage ou d'un mur à rainures était recopié sur le sable ou le sol).

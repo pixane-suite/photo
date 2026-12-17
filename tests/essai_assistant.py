@@ -48,6 +48,20 @@ fichier = assistant.fichier_connexion()
 ok(fichier.is_file() and json.loads(fichier.read_text())["port"] == f.assistant.serveur.port, "fichier de connexion écrit")
 original = tableau(f.doc.image.convertToFormat(FORMAT_IMAGE)).copy()
 
+# ---- pastilles et jauges de la barre d'état
+pastille = f.assistant.pastille
+ok(pastille.isVisible() and pastille.property("etat") == "gris", f"pastille grise : {pastille.text()}")
+fin = time.time() + 6
+while time.time() < fin and f.occupation.mesure.processeur < 0:
+    app.processEvents()
+    time.sleep(0.02)
+m = f.occupation.mesure
+ok(0 <= m.processeur <= 100 and 0 < m.memoire < m.memoire_totale, f"jauges : {f.occupation.toolTip()!r}")
+f.a_occupation.setChecked(False)
+ok(not f.occupation.isVisible() and f.occupation._fil is None, "occupation masquée : mesures arrêtées")
+f.a_occupation.setChecked(True)
+ok(f.occupation.isVisible() and f.occupation._fil is not None, "occupation remontrée")
+
 # ---- le relais, lancé comme par l'assistant
 exe, script = assistant.relais()
 relais = subprocess.Popen([exe, script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=dict(os.environ))
@@ -90,6 +104,7 @@ def outil(nom, **args):
 r = demander("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "essai"}, "capabilities": {}})
 ok(r is not None and r["result"]["serverInfo"]["name"] == "pixane-photo" and r["result"]["instructions"],
    "initialize : nom du serveur et conseils")
+ok(pastille.property("etat") == "vert" and "essai" in pastille.text(), f"pastille verte : {pastille.text()}")
 demander("notifications/initialized", notification=True)
 r = demander("tools/list")
 noms = [o["name"] for o in r["result"]["tools"]] if r else []
@@ -181,10 +196,56 @@ for nom, ent in (("sans jeton", {}), ("faux jeton", {"Authorization": "Bearer 12
         time.sleep(0.01)
 ok(resultats == {"sans jeton": 401, "faux jeton": 401, "page web": 403, "bon jeton": 200}, f"sécurité : {resultats}")
 
+ok(pastille.property("etat") == "vert", "demande refusée : l'assistant connecté reste vert")
+
+# ---- branchement en un clic : faux claude.cmd (note ses arguments) et faux dossier de Claude Desktop
+faux = sortie / "faux claude é"
+faux.mkdir(exist_ok=True)
+note = faux / "note.txt"
+note.unlink(missing_ok=True)
+(faux / "claude.cmd").write_text('@echo off\r\necho %*>>"%~dp0note.txt"\r\nexit /b 0\r\n', encoding="ascii")
+bureau = faux / "Desktop"
+bureau.mkdir(exist_ok=True)
+for x in bureau.iterdir():
+    x.unlink()
+conf = bureau / "claude_desktop_config.json"
+conf.write_text('{"theme": "sombre", "mcpServers": {"autre": {"command": "x"}}}', encoding="utf-8")
+os.environ["PIXANE_ESSAI_CLAUDE"] = str(faux / "claude.cmd")
+os.environ["PIXANE_ESSAI_CLAUDE_DESKTOP"] = str(bureau)
+bon, message = assistant.brancher_claude_code()
+lignes_note = note.read_text(errors="replace").splitlines()
+ok(bon and len(lignes_note) == 2 and "remove" in lignes_note[0] and '"add" "-s" "user" "pixane-photo" "--"' in lignes_note[1]
+   and "relais_mcp.py" in lignes_note[1], f"brancher à Claude Code : {lignes_note}")
+bon, message = assistant.brancher_claude_desktop()
+d = json.loads(conf.read_text(encoding="utf-8"))
+ok(bon and d["theme"] == "sombre" and d["mcpServers"]["autre"] == {"command": "x"}
+   and d["mcpServers"]["pixane-photo"]["args"][0].endswith("relais_mcp.py")
+   and (bureau / "claude_desktop_config.json.avant-pixane").is_file(), "brancher à Claude Desktop : le reste gardé")
+conf.write_text("pas du json", encoding="utf-8")
+bon, message = assistant.brancher_claude_desktop()
+ok(not bon and conf.read_text() == "pas du json", "configuration illisible : rien changé")
+conf.write_text("{}", encoding="utf-8")
+note.unlink()
+r = subprocess.run([sys.executable, "-m", "pixane", "/brancher-assistants"], timeout=60,
+                   cwd=Path(__file__).resolve().parents[1])
+ok(r.returncode == 0 and "relais_mcp.py" in note.read_text(errors="replace") and "pixane-photo" in conf.read_text(),
+   "/brancher-assistants (installateur) : les deux branchés, sans fenêtre")
+note.unlink()
+bon, message, pid = assistant.ouvrir_claude_code(sortie)
+fin = time.time() + 15
+while time.time() < fin and not note.exists():
+    time.sleep(0.1)
+time.sleep(0.3)
+config = fichier.with_name("claude-code-photo.json")
+ok(bon and note.exists() and "--mcp-config" in note.read_text(errors="replace")
+   and "pixane-photo" in json.loads(config.read_text(encoding="utf-8"))["mcpServers"], "ouvrir Claude Code : branché")
+subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)      # la console de l'essai
+
 # ---- case décochée : serveur arrêté, le relais le dit
 QSettings("Pixane", "Pixane-essais-assistant").setValue(assistant.CLE, False)
 f.assistant.mettre_a_jour()
 ok(not f.assistant.serveur.en_marche() and not fichier.exists(), "case décochée : serveur arrêté, fichier effacé")
+ok(not pastille.isVisible(), "case décochée : pastille cachée")
 c, err, r = outil("read_state")
 ok(r is not None and "error" in r and "Pixane Photo" in r["error"]["message"], "relais : Pixane absent expliqué")
 relais.stdin.close()
