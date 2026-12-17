@@ -95,6 +95,8 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 **Confort**
 - Interface en **français** et en **anglais** (langue de Windows par défaut), **traduisible par chacun dans sa langue** (classeur Excel à remplir, essayé tout de suite) ; **police et taille du texte** au choix
+- **Piloter Pixane Photo par un assistant IA** (Claude Code, Claude Desktop… compatible MCP) : il regarde la photo et la retouche, chaque changement peut être gardé ou refusé ; **branché en un clic** (ou dès l'installation), **IA > Ouvrir Claude Code** déjà branché
+- **Occupation du PC** (processeur, carte graphique, mémoires) en bas de la fenêtre
 - **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de fonctionnement** sans rien de personnel et **Signaler un bug** (fiche GitHub préparée, rien n'est envoyé tout seul) ; réglages adaptés aux **PC de 16 Go**
 - **Taille de l'interface** réglable de 75 % à 200 % (petits écrans, écrans 4K), aussi dans l'installateur ; taille des icônes des outils
 - Thème clair ou sombre, couleur d'accent de Windows ; guide intégré avec recherche (F1) ; **Préférences** (Ctrl+,)
@@ -175,7 +177,8 @@ Ce qui suit est le guide complet. C'est le même texte que le fichier `docs\GUID
 | **Photo (au centre)** | La photo ; la zone sélectionnée apparaît en rouge transparent |
 | **Panneau « Intelligence artificielle » (à droite)** | Effacer, Remplir, Agrandir l'image, Upscale |
 | **Panneau « Calques » (à droite, en dessous)** | Les calques de l'image (voir chapitre 6) ; onglet **Historique** à côté |
-| **Barre d'état (en bas)** | État du moteur IA (point de couleur), taille de la photo |
+| **Barre d'état (en bas)** | Pastille **Moteur IA** (orange qui clignote : il démarre ; verte : prêt ; rouge : problème), occupation du PC, pastille **Assistant IA** (si elle est activée), taille de la photo |
+| **Occupation du PC** | Au milieu en bas, quatre jauges mises à jour chaque seconde : processeur (**CPU**), carte graphique (**GPU**), mémoire vidéo (**VRAM**), mémoire (**RAM**). Vert jusqu'à 60 %, orange jusqu'à 85 %, rouge au-delà ; les chiffres en Go sont dans la bulle. Pour les masquer : **Affichage > Afficher l'occupation du PC** |
 
 **Couleurs** : Pixane Photo prend la couleur d'accent choisie dans Windows (Paramètres > Personnalisation > Couleurs)
 et suit le mode clair / sombre de Windows. Menu **Affichage > Thème** : *Comme Windows*, *Clair* ou *Sombre*.
@@ -229,7 +232,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   fois plus lent, le PC reste utilisable ; *Normal* : pleine vitesse, les autres logiciels passent d'abord ; *Maximum* : le
   plus rapide, les autres logiciels peuvent ramer ; le choix vaut aussi pour Pixane Video et change tout de suite, même
   pendant un calcul) ; **Mémoire du moteur IA** (automatique, normale ou réduite : la réduite
-  est faite pour les PC avec 16 Go de mémoire vive) ; **Récupérer le fond** (version automatique, normale ou légère) ;
+  est faite pour les PC avec 16 Go de mémoire vive) ; **Récupérer le fond** (version automatique, normale ou légère ; avec une carte graphique de 16 Go et plus, aussi
+  **qualité maximale**, 22 Go de plus à télécharger, un peu plus lente) ;
   *Prévenir quand ce PC a peu de mémoire vive* ; le dossier du moteur IA et le bouton *Installer ou compléter le
   moteur IA…*. La mémoire et la version servent au prochain démarrage du moteur IA.
 - **Enregistrement** : fréquence de la **copie de récupération** (toutes les 1, 3, 5 ou 10 minutes, ou jamais) et
@@ -238,7 +242,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **Mises à jour** : *Vérifier les mises à jour au démarrage*, et un bouton pour chercher tout de suite.
 
 **Moteur IA** : au démarrage, Pixane Photo lance l'IA (ComfyUI) en arrière-plan, sans fenêtre. Comptez environ
-20 secondes. Le point en bas à gauche passe au vert quand le moteur est prêt ; les actions IA sont grisées avant.
+20 secondes. La pastille en bas à gauche passe au vert quand le moteur est prêt ; les actions IA sont grisées avant.
 
 ### Panneaux, espaces de travail et confort
 - **Panneaux déplaçables** : attrapez un panneau par son titre pour le poser sur un autre bord, le laisser flottant
@@ -1022,7 +1026,8 @@ chose est marquée « imparfaite, à vérifier » :
 
 - Module facultatif d'environ **26 Go** (licence Apache-2.0), à ajouter par **IA > Installer le moteur IA** (case
   « Récupérer le fond ») ; 32 Go de mémoire vive conseillés. Avec 16 Go, choisissez la **version légère** (case sous
-  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Le mode sans sélection utilise aussi **SAM 3.1** (déjà
+  « Récupérer le fond » à l'installation, ou Édition > Préférences > Intelligence artificielle). Avec une carte graphique de 16 Go et plus, la **qualité
+  maximale** se choisit au même endroit, puis *Installer ou compléter le moteur IA…* la télécharge. Le mode sans sélection utilise aussi **SAM 3.1** (déjà
   dans le moteur IA).
 
 ### Supprimer les personnes (menu IA)
@@ -1106,6 +1111,32 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
   (vert = net, rouge = flou ; *Taille du pinceau* ; *Effacer les coups de pinceau*). Aperçu en direct sur la photo ; s'applique au calque choisi (dans la sélection s'il y en a une). Modèle
   **Depth Anything 3 Small** (137 Mo, Apache-2.0), facultatif : case *Flou selon la profondeur* à l'installation de
   Pixane Photo, ou dans **IA > Installer le moteur IA…**.
+
+### Piloter Pixane Photo par un assistant IA
+
+Un assistant IA (Claude Code, Claude Desktop ou un autre logiciel compatible **MCP**) peut retoucher la photo à votre
+place : « éclaircis un peu la photo, recadre-la en carré autour du visage, ajoute le texte Joyeux anniversaire en
+haut, puis enregistre-la en JPEG sur le bureau ».
+
+- **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
+  décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.
+- **Brancher une fois pour toutes** : **Préférences > Intelligence artificielle**, boutons **Brancher à Claude Code** et
+  **Brancher à Claude Desktop** (puis relancez l'assistant). La case **Laisser un assistant IA piloter Pixane Photo** se
+  coche en même temps ; décochez-la pour tout couper. L'installateur le propose aussi (case *Brancher Pixane Photo aux
+  assistants IA*). Pour un autre assistant compatible MCP : **Copier le texte d'installation** et suivez-le.
+- La pastille **Assistant IA**, en bas à droite, montre l'état : grise (non connecté), orange qui clignote (connexion),
+  verte (connecté, avec son nom et l'heure de sa dernière action dans la bulle), rouge (problème expliqué dans la bulle).
+- Pixane Photo doit être ouvert. Le branchement ne marche que **sur cet ordinateur** et il est protégé par une clé
+  tirée au hasard. Pixane Photo n'envoie rien sur Internet ; ce que vous dites à l'assistant suit les règles de
+  l'assistant que vous avez choisi.
+- L'assistant peut : lire l'image (taille, calques, sélection), la **regarder**, ouvrir une image ou en créer une,
+  sélectionner (tout, rectangle, ellipse, inverser), recadrer, changer la taille, tourner, retourner, appliquer les
+  **réglages** et les **filtres**, ajouter et régler des calques, ajouter un **texte**, utiliser les outils IA sans
+  fenêtre (sélectionner le sujet, supprimer l'arrière-plan, Upscale, réduire le bruit), annuler et exporter une
+  copie. Pour **Effacer** et **Récupérer le fond**, la fenêtre des propositions s'ouvre : c'est vous qui choisissez.
+- **Tout reste sous votre contrôle** : chaque changement va dans l'historique (Ctrl+Z) et dans le panneau
+  **Changements de l'assistant**. **Garder** les accepte tous ; **Tout refuser** remet l'image comme elle était
+  avant le premier changement (Ctrl+Y les retrouve si vous changez d'avis).
 
 ---
 
