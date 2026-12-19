@@ -5,7 +5,7 @@ plusieurs modifications. Ce jour-là, tout ce qui est listé ici sert à mettre 
 etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jour).
 
 **Dernière publication : 0.35.0** (16/12/2026, GitHub pixane-suite/photo v0.35.0, version normale, signée : pixane-maj.json + .sig).
-Installateur 0.36.0 préparé le 17/12/2026, **pas encore publié** (accord et signature de Christophe à demander).
+Installateur 0.36.0 refait le 19/12/2026, **pas encore publié** (accord et signature de Christophe à demander).
 Prochain installateur : **numéro supérieur à 0.35.0**, sinon la mise à jour ne sera pas proposée.
 
 ## Nouveautés
@@ -17,8 +17,8 @@ Prochain installateur : **numéro supérieur à 0.35.0**, sinon la mise à jour 
 - **Assistant IA branché en un clic** : IA > Ouvrir Claude Code (déjà branché), Préférences > Brancher à Claude Code / à Claude Desktop, case « Brancher aux assistants IA » dans l'installateur.
 - Pastilles **Moteur IA** et **Assistant IA** colorées en entier : grise (non connecté), orange qui clignote (démarrage, connexion), verte (prêt / connecté), rouge (problème).
 - **Occupation du PC** au milieu de la barre du bas : jauges en couleur CPU, GPU, VRAM, RAM (Affichage > Afficher l'occupation du PC).
-- README et guide : liste des assistants IA qui peuvent piloter le logiciel (Claude en un clic ; Codex, Gemini CLI, Cursor,
-  VS Code avec Copilot, LM Studio et autres compatibles MCP à la main).
+- **Codex, Gemini CLI et LM Studio branchés en un clic** (Préférences > IA, et case de l'installateur), en plus de Claude Code et
+  Claude Desktop ; README et guide : liste des assistants qui peuvent piloter le logiciel.
 
 ## Corrections
 

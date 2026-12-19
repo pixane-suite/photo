@@ -990,11 +990,16 @@ as a JPEG on the desktop".
 | Assistant | Connection to Pixane Photo |
 |---|---|
 | **Claude Code**, **Claude Desktop** (Anthropic) | in one click |
-| **Codex** (OpenAI), **Gemini CLI** (Google), **Cursor**, **VS Code** with GitHub Copilot, **LM Studio** (AI on your PC) | by hand, with **Copy the setup text**; compatible according to their documentation, not yet tried with Pixane Photo |
+| **Codex** (OpenAI), **Gemini CLI** (Google), **LM Studio** (AI on your PC) | in one click too; set up according to their documentation, not yet tried in real use |
+| **Cursor**, **VS Code** with GitHub Copilot | by hand, with **Copy the setup text**; compatible according to their documentation, not yet tried with Pixane Photo |
 | Any other program that accepts a local MCP server ("stdio") | by hand, in the same way |
 
 An assistant used only in the browser (the ChatGPT website, for example) cannot connect directly: Pixane Photo can only be
 reached from your own computer.
+
+For **Codex**, **Gemini CLI** and **LM Studio**: **Connect to…** buttons in the Preferences, then restart the assistant. The
+rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM Studio, then turn on
+`pixane-photo` in the tools of the conversation, with a model that can use tools.
 
 - **The easiest way: AI > Open Claude Code (control Pixane Photo)**. Claude Code opens in a terminal, already connected:
   describe the retouching you want. If it is not installed, Pixane Photo offers its installation page.

@@ -249,14 +249,14 @@ class DialoguePreferences(DialogueTravail):
         form.addRow(self.prevenir)
         # pilote par un assistant IA (comme Pixane Video, 16/12/2026)
         from . import assistant
-        self.assistant = QCheckBox(tr("Laisser un assistant IA piloter Pixane Photo (Claude, MCP)"))
+        self.assistant = QCheckBox(tr("Laisser un assistant IA piloter Pixane Photo"))
         self.assistant.setChecked(fenetre.reglages.value(assistant.CLE, False, type=bool))
-        self.assistant.setToolTip(tr("Un assistant IA installé sur ce PC (Claude Code, Claude Desktop…) peut lire l'image "
+        self.assistant.setToolTip(tr("Un assistant IA installé sur ce PC (Claude, Codex, Gemini CLI, LM Studio…) peut lire l'image "
                                      "et faire des retouches à votre demande. Seulement depuis cet ordinateur, avec une "
                                      "clé tirée au hasard ; chaque changement peut être annulé ou refusé."))
         form.addRow(self.assistant)
         b_copier = QPushButton(tr("Copier le texte d'installation"))
-        b_copier.setToolTip(tr("À coller dans Claude Code ou Claude Desktop pour y brancher Pixane Photo."))
+        b_copier.setToolTip(tr("Texte à suivre pour brancher vous-même un assistant (Claude, Codex, Gemini CLI, LM Studio, autre)"))
 
         def copier():
             QApplication.clipboard().setText(assistant.texte_installation())
@@ -284,6 +284,17 @@ class DialoguePreferences(DialogueTravail):
         ligne = QHBoxLayout()
         ligne.addWidget(b_code)
         ligne.addWidget(b_bureau)
+        ligne.addStretch(1)
+        form.addRow(ligne)
+        ligne = QHBoxLayout()
+        for nom, titre, faire in (("Codex", tr("Brancher à Codex"), assistant.brancher_codex),
+                                  ("Gemini CLI", tr("Brancher à Gemini CLI"), assistant.brancher_gemini),
+                                  ("LM Studio", tr("Brancher à LM Studio"), assistant.brancher_lm_studio)):
+            b_autre = QPushButton(titre)
+            b_autre.setToolTip(tr("Ajoute Pixane Photo dans la configuration de {assistant} (le reste est gardé)",
+                                  assistant=nom))
+            b_autre.clicked.connect(lambda _=False, t=titre, f=faire: brancher(t, f))
+            ligne.addWidget(b_autre)
         ligne.addStretch(1)
         form.addRow(ligne)
         form.addRow(b_copier)

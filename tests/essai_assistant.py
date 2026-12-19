@@ -212,6 +212,38 @@ conf = bureau / "claude_desktop_config.json"
 conf.write_text('{"theme": "sombre", "mcpServers": {"autre": {"command": "x"}}}', encoding="utf-8")
 os.environ["PIXANE_ESSAI_CLAUDE"] = str(faux / "claude.cmd")
 os.environ["PIXANE_ESSAI_CLAUDE_DESKTOP"] = str(bureau)
+# Codex, Gemini CLI, LM Studio : faux dossier de l'utilisateur
+import shutil  # noqa: E402
+import tomllib  # noqa: E402
+maison = faux / "maison"
+shutil.rmtree(maison, ignore_errors=True)
+maison.mkdir()
+os.environ["PIXANE_ESSAI_MAISON"] = str(maison)
+autres = ((".codex", "config.toml", assistant.brancher_codex), (".gemini", "settings.json", assistant.brancher_gemini),
+          (".lmstudio", "mcp.json", assistant.brancher_lm_studio))
+ok(not any(faire()[0] for _, _, faire in autres) and not list(maison.iterdir()), "assistants absents : rien écrit")
+for d_, f_, faire in autres:
+    (maison / d_).mkdir()
+    ok(faire()[0] and "pixane-photo" in (maison / d_ / f_).read_text(encoding="utf-8"), f"{d_} : fichier créé")
+toml = maison / ".codex" / "config.toml"
+toml.write_bytes('# é\r\nmodel = "x"\r\n[mcp_servers.pixane-photo]\r\ncommand = "ancien"\r\nargs = [\r\n"a",\r\n]\r\n\r\n'
+                 '# suite\r\n[mcp_servers.autre]\r\ncommand = "y"\r\n'.encode())
+bon, message = assistant.brancher_codex()
+d = tomllib.loads(toml.read_text(encoding="utf-8"))
+ok(bon and d["model"] == "x" and d["mcp_servers"]["autre"] == {"command": "y"} and "# suite" in toml.read_text("utf-8")
+   and d["mcp_servers"]["pixane-photo"]["args"][0].endswith("relais_mcp.py"), "Codex : ancien remplacé, le reste gardé")
+for t in ('mcp_servers = { a = { command = "x" } }\n', '[mcp_servers]\npixane-photo = { command = "z" }\n', "abîmé ["):
+    toml.write_text(t, encoding="utf-8")
+    ok(not assistant.brancher_codex()[0] and toml.read_text(encoding="utf-8") == t, "Codex écrit autrement : rien changé")
+toml.unlink()
+js = maison / ".gemini" / "settings.json"
+js.write_text('// remarque\n{"a": 1}', encoding="utf-8")
+ok(not assistant.brancher_gemini()[0] and js.read_text(encoding="utf-8").startswith("// r"), "Gemini avec remarques : rien changé")
+js.write_text('{"a": 1, "mcpServers": {"b": {"url": "u"}}}', encoding="utf-8")
+ok(assistant.brancher_gemini()[0] and json.loads(js.read_text("utf-8"))["mcpServers"]["b"] == {"url": "u"}, "Gemini : reste gardé")
+js.unlink()
+ok([assistant.nom_client(c) for c in ("codex-mcp-client", "gemini-cli-mcp-client", "claude-ai", "zed")]
+   == ["Codex", "Gemini CLI", "Claude Desktop", "zed"], "noms des assistants")
 bon, message = assistant.brancher_claude_code()
 lignes_note = note.read_text(errors="replace").splitlines()
 ok(bon and len(lignes_note) == 2 and "remove" in lignes_note[0] and '"add" "-s" "user" "pixane-photo" "--"' in lignes_note[1]
@@ -228,8 +260,8 @@ conf.write_text("{}", encoding="utf-8")
 note.unlink()
 r = subprocess.run([sys.executable, "-m", "pixane", "/brancher-assistants"], timeout=60,
                    cwd=Path(__file__).resolve().parents[1])
-ok(r.returncode == 0 and "relais_mcp.py" in note.read_text(errors="replace") and "pixane-photo" in conf.read_text(),
-   "/brancher-assistants (installateur) : les deux branchés, sans fenêtre")
+ok(r.returncode == 0 and "relais_mcp.py" in note.read_text(errors="replace") and "pixane-photo" in conf.read_text()
+   and toml.is_file() and js.is_file(), "/brancher-assistants (installateur) : tous branchés, sans fenêtre")
 note.unlink()
 bon, message, pid = assistant.ouvrir_claude_code(sortie)
 fin = time.time() + 15

@@ -109,7 +109,7 @@ class PiloteAssistant:
 
     # ------------------------------------------------------------------ pastille de la barre d'état
     def _connecte(self, client: str):
-        self.client = {"claude-code": "Claude Code", "claude-ai": "Claude Desktop"}.get(client, client) or tr("assistant")
+        self.client = assistant.nom_client(client)
         self.heure_connexion = time.strftime("%H:%M")
         self.f.statusBar().showMessage(tr("Un assistant IA est connecté à Pixane Photo ({client}).",
                                           client=self.client), 8000)

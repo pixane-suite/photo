@@ -1036,11 +1036,16 @@ haut, puis enregistre-la en JPEG sur le bureau ».
 | Assistant | Branchement à Pixane Photo |
 |---|---|
 | **Claude Code**, **Claude Desktop** (Anthropic) | en un clic |
-| **Codex** (OpenAI), **Gemini CLI** (Google), **Cursor**, **VS Code** avec GitHub Copilot, **LM Studio** (IA sur votre PC) | à la main, avec **Copier le texte d'installation** ; compatibles d'après leur documentation, pas encore essayés avec Pixane Photo |
+| **Codex** (OpenAI), **Gemini CLI** (Google), **LM Studio** (IA sur votre PC) | en un clic aussi ; réglages faits d'après leur documentation, pas encore essayés en situation réelle |
+| **Cursor**, **VS Code** avec GitHub Copilot | à la main, avec **Copier le texte d'installation** ; compatibles d'après leur documentation, pas encore essayés avec Pixane Photo |
 | Autre logiciel qui accepte un serveur MCP local (« stdio ») | à la main, de la même façon |
 
 Un assistant utilisé seulement dans le navigateur (le site de ChatGPT, par exemple) ne peut pas se brancher directement :
 Pixane Photo n'est accessible que depuis votre ordinateur.
+
+Pour **Codex**, **Gemini CLI** et **LM Studio** : boutons **Brancher à…** dans les Préférences, puis relancez l'assistant. Le
+reste de sa configuration est gardé, avec une copie terminée par `.avant-pixane`. Dans LM Studio, activez ensuite
+`pixane-photo` dans les outils de la conversation, avec un modèle qui sait utiliser des outils.
 
 - **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
   décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.

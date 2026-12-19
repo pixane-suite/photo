@@ -16,6 +16,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -60,6 +61,12 @@ def texte_installation() -> str:
                  "claude_desktop_config.json :")
             + f'\n{{\n  "mcpServers": {{\n    "{NOM_SERVEUR}": {{ "command": "{j(exe)}", "args": ["{j(script)}"] }}\n'
               f"  }}\n}}\n\n"
+            + tr("Codex : dans un terminal, tapez")
+            + f'\n  codex mcp add {NOM_SERVEUR} -- "{exe}" "{script}"\n'
+            + tr("ou ajoutez à la fin de .codex\\config.toml (dans votre dossier utilisateur) :") + "\n" + bloc_codex()
+            + "\n" + tr("Gemini CLI : dans un terminal, tapez")
+            + f'\n  gemini mcp add -s user {NOM_SERVEUR} "{exe}" "{script}"\n\n'
+            + tr("LM Studio : Install > Edit mcp.json, et le même texte que pour Claude Desktop.") + "\n\n"
             + tr("Autre assistant compatible MCP : un serveur « stdio » dont la commande est le Python ci-dessus, avec "
                  "le fichier du relais en argument."))
 
@@ -172,36 +179,179 @@ def dossiers_claude_desktop() -> list[Path]:
     return [d for d in dossiers if d.is_dir()]
 
 
+def _illisible(assistant: str, f: Path) -> str:
+    return tr("La configuration de {assistant} ({fichier}) n'est pas lisible : rien n'a été changé. Vous pouvez le faire "
+              "vous-même avec « Copier le texte d'installation ».", assistant=assistant, fichier=f)
+
+
+def _pas_installe(assistant: str) -> str:
+    return tr("{assistant} n'est pas installé sur cet ordinateur (ou n'a jamais été ouvert).", assistant=assistant)
+
+
+def _inscrire_json(assistant: str, f: Path) -> str:
+    """Ajoute (ou remplace) Pixane Photo dans « mcpServers » d'un fichier JSON ; le reste est gardé. Vide : réussi, sinon
+    le message d'erreur (rien n'a été changé)."""
+    doc = {}
+    try:
+        contenu = f.read_bytes() if f.exists() else b""
+    except OSError:
+        return tr("Impossible de lire {fichier}.", fichier=f)
+    if contenu.strip():
+        try:
+            doc = json.loads(contenu.decode("utf-8-sig"))
+        except ValueError:
+            doc = None
+        if not isinstance(doc, dict) or not isinstance(doc.get("mcpServers", {}), dict):
+            return _illisible(assistant, f)
+    try:
+        copie = f.with_name(f.name + ".avant-pixane")     # copie de sécurité, une fois
+        if contenu.strip() and not copie.exists():
+            copie.write_bytes(contenu)
+        doc.setdefault("mcpServers", {})[NOM_SERVEUR] = _serveur_json()
+        _ecrire_json(f, doc)
+    except OSError:
+        return tr("Impossible d'écrire {fichier}.", fichier=f)
+    journal_bord.info(f"assistant : branchement {assistant}", "Assistant")
+    return ""
+
+
 def brancher_claude_desktop() -> tuple[bool, str]:
     dossiers = dossiers_claude_desktop()
     if not dossiers:
-        return False, tr("Claude Desktop n'est pas installé sur cet ordinateur (ou n'a jamais été ouvert).")
+        return False, _pas_installe("Claude Desktop")
     for d in dossiers:
-        f = d / "claude_desktop_config.json"
-        doc = {}
-        try:
-            contenu = f.read_bytes() if f.exists() else b""
-        except OSError:
-            return False, tr("Impossible de lire {fichier}.", fichier=f)
-        if contenu.strip():
-            try:
-                doc = json.loads(contenu.decode("utf-8-sig"))
-            except ValueError:
-                doc = None
-            if not isinstance(doc, dict) or not isinstance(doc.get("mcpServers", {}), dict):
-                return False, tr("La configuration de Claude Desktop ({fichier}) n'est pas lisible : rien n'a été changé.",
-                                 fichier=f)
-        try:
-            copie = f.with_name(f.name + ".avant-pixane")     # copie de sécurité, une fois
-            if contenu.strip() and not copie.exists():
-                copie.write_bytes(contenu)
-            doc.setdefault("mcpServers", {})[NOM_SERVEUR] = _serveur_json()
-            _ecrire_json(f, doc)
-        except OSError:
-            return False, tr("Impossible d'écrire {fichier}.", fichier=f)
-    journal_bord.info(f"assistant : branchement Claude Desktop ({len(dossiers)} dossier(s))", "Assistant")
+        erreur = _inscrire_json("Claude Desktop", d / "claude_desktop_config.json")
+        if erreur:
+            return False, erreur
     return True, tr("Pixane Photo est branché à Claude Desktop. Quittez Claude Desktop (aussi dans la zone de "
                     "notification, près de l'horloge) et relancez-le pour qu'il le voie.")
+
+
+# ---- Codex, Gemini CLI, LM Studio (19/12/2026, comme Pixane Video). Essais : PIXANE_ESSAI_MAISON=<faux dossier de
+# l'utilisateur> (les commandes du PC ne sont alors pas cherchées).
+def _maison() -> Path:
+    return Path(os.environ.get("PIXANE_ESSAI_MAISON") or Path.home())
+
+
+def _dossier_assistant(variable: str, sous_variable: str, sous_maison: str, commande: str) -> Path | None:
+    """Dossier de réglages : celui donné par sa variable, sinon dans le dossier de l'utilisateur ; None : pas installé
+    (ni ce dossier, ni la commande)."""
+    essai = bool(os.environ.get("PIXANE_ESSAI_MAISON"))
+    v = "" if essai else os.environ.get(variable, "")
+    d = Path(v) / sous_variable if v else _maison() / sous_maison
+    return d if d.is_dir() or (not essai and shutil.which(commande)) else None
+
+
+def dossier_codex() -> Path | None:
+    return _dossier_assistant("CODEX_HOME", "", ".codex", "codex")
+
+
+def dossier_gemini() -> Path | None:
+    return _dossier_assistant("GEMINI_CLI_HOME", ".gemini", ".gemini", "gemini")
+
+
+def dossier_lm_studio() -> Path | None:
+    try:                                          # emplacement changé : LM Studio l'écrit dans ce petit fichier
+        d = (_maison() / ".lmstudio-home-pointer").read_text(encoding="utf-8").strip()
+        if d and Path(d).is_dir():
+            return Path(d)
+    except (OSError, ValueError):
+        pass
+    d = _maison() / ".lmstudio"
+    return d if d.is_dir() else None
+
+
+def bloc_codex() -> str:
+    """À mettre dans config.toml ; 10 minutes par action (60 secondes d'origine : trop court pour un calcul)."""
+    exe, script = (json.dumps(x, ensure_ascii=False) for x in relais())
+    return f"[mcp_servers.{NOM_SERVEUR}]\ncommand = {exe}\nargs = [{script}]\ntool_timeout_sec = 600\n"
+
+
+def inscrire_toml(texte: str) -> str | None:
+    """Ajoute ou remplace notre partie de config.toml ; None : écrit d'une autre façon (une deuxième inscription rendrait
+    le fichier illisible) ou fichier abîmé."""
+    nom = re.escape(NOM_SERVEUR)
+    entete = re.compile(r"^\s*\[.*\]\s*(#.*)?$")
+    notre = re.compile(rf"""^\s*\[\s*mcp_servers\s*\.\s*(["']?){nom}\1\s*\]\s*(#.*)?$""")
+    fin = "\r\n" if "\r\n" in texte else "\n"
+    lignes = texte.replace("\r\n", "\n").split("\n")
+    debut = next((i for i, l in enumerate(lignes) if notre.match(l)), -1)
+    bloc = bloc_codex().rstrip("\n").split("\n")
+    if debut >= 0:
+        apres = next((i for i in range(debut + 1, len(lignes)) if entete.match(lignes[i])), len(lignes))
+        # lignes vides et remarques juste avant la partie suivante : à elle, gardées
+        while apres > debut + 1 and (not lignes[apres - 1].strip() or lignes[apres - 1].lstrip().startswith("#")):
+            apres -= 1
+        lignes[debut:apres] = bloc
+    else:
+        while lignes and not lignes[-1].strip():
+            lignes.pop()
+        lignes += ([""] if lignes else []) + bloc + [""]
+    nouveau = fin.join(lignes)
+    try:
+        avant, apres_ = tomllib.loads(texte), tomllib.loads(nouveau)
+        avant.setdefault("mcp_servers", {}).pop(NOM_SERVEUR, None)
+        apres_["mcp_servers"].pop(NOM_SERVEUR)
+    except (tomllib.TOMLDecodeError, KeyError, AttributeError):
+        return None
+    return nouveau if avant == apres_ else None      # tout le reste est resté pareil
+
+
+def brancher_codex() -> tuple[bool, str]:
+    d = dossier_codex()
+    if d is None:
+        return False, _pas_installe("Codex")
+    f = d / "config.toml"
+    try:
+        contenu = f.read_bytes() if f.exists() else b""
+    except OSError:
+        return False, tr("Impossible de lire {fichier}.", fichier=f)
+    try:
+        texte = inscrire_toml(contenu.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        texte = None
+    if texte is None:
+        return False, _illisible("Codex", f)
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        copie = f.with_name(f.name + ".avant-pixane")     # copie de sécurité, une fois
+        if contenu.strip() and not copie.exists():
+            copie.write_bytes(contenu)
+        tmp = f.with_name(f.name + ".pixane-tmp")
+        tmp.write_bytes(texte.encode("utf-8"))
+        os.replace(tmp, f)
+    except OSError:
+        return False, tr("Impossible d'écrire {fichier}.", fichier=f)
+    journal_bord.info("assistant : branchement Codex", "Assistant")
+    return True, tr("Pixane Photo est branché à Codex (terminal, application et extension partagent ce réglage). Fermez "
+                    "Codex et relancez-le pour qu'il le voie.")
+
+
+def brancher_gemini() -> tuple[bool, str]:
+    d = dossier_gemini()
+    if d is None:
+        return False, _pas_installe("Gemini CLI")
+    erreur = _inscrire_json("Gemini CLI", d / "settings.json")
+    return not erreur, erreur or tr("Pixane Photo est branché à Gemini CLI. Fermez Gemini CLI et relancez « gemini » pour "
+                                    "qu'il le voie.")
+
+
+def brancher_lm_studio() -> tuple[bool, str]:
+    d = dossier_lm_studio()
+    if d is None:
+        return False, _pas_installe("LM Studio")
+    erreur = _inscrire_json("LM Studio", d / "mcp.json")
+    return not erreur, erreur or tr("Pixane Photo est branché à LM Studio. Fermez LM Studio et relancez-le, puis activez "
+                                    "« pixane-photo » dans les outils de la conversation. Choisissez un modèle qui sait "
+                                    "utiliser des outils.")
+
+
+def nom_client(client: str) -> str:
+    """Nom lisible de l'assistant connecté, sinon tel quel."""
+    c = client.lower()
+    connus = (("claude-code", "Claude Code"), ("claude-ai", "Claude Desktop"), ("codex", "Codex"),
+              ("gemini-cli", "Gemini CLI"), ("lmstudio", "LM Studio"), ("lm-studio", "LM Studio"))
+    return next((n for debut, n in connus if c.startswith(debut)), client) or tr("assistant")
 
 
 def brancher_installation(reglages) -> int:
@@ -214,6 +364,10 @@ def brancher_installation(reglages) -> int:
         faits += brancher_claude_code()[0]
     if dossiers_claude_desktop():
         faits += brancher_claude_desktop()[0]
+    for dossier, faire in ((dossier_codex, brancher_codex), (dossier_gemini, brancher_gemini),
+                           (dossier_lm_studio, brancher_lm_studio)):
+        if dossier() is not None:
+            faits += faire()[0]
     journal_bord.info(f"installation : {faits} assistant(s) IA branché(s)", "Assistant")
     return faits
 
