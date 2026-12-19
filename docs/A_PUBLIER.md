@@ -17,6 +17,8 @@ Prochain installateur : **numéro supérieur à 0.35.0**, sinon la mise à jour 
 - **Assistant IA branché en un clic** : IA > Ouvrir Claude Code (déjà branché), Préférences > Brancher à Claude Code / à Claude Desktop, case « Brancher aux assistants IA » dans l'installateur.
 - Pastilles **Moteur IA** et **Assistant IA** colorées en entier : grise (non connecté), orange qui clignote (démarrage, connexion), verte (prêt / connecté), rouge (problème).
 - **Occupation du PC** au milieu de la barre du bas : jauges en couleur CPU, GPU, VRAM, RAM (Affichage > Afficher l'occupation du PC).
+- README et guide : liste des assistants IA qui peuvent piloter le logiciel (Claude en un clic ; Codex, Gemini CLI, Cursor,
+  VS Code avec Copilot, LM Studio et autres compatibles MCP à la main).
 
 ## Corrections
 

@@ -95,7 +95,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 
 **Comfort**
 - Interface in **French** and **English** (Windows language by default), **translatable by anyone into their language** (an Excel workbook to fill in, tried right away); **font and text size** of your choice
-- **Control Pixane Photo with an AI assistant** (Claude Code, Claude Desktop… MCP-compatible): it looks at the photo and edits it, each change can be kept or refused; **connected in one click** (or right at installation), **AI > Open Claude Code** already connected
+- **Control Pixane Photo with an AI assistant** (**Claude Code, Claude Desktop** in one click; **Codex, Gemini CLI, Cursor, VS Code with Copilot, LM Studio** and other MCP-compatible assistants, connected by hand): it looks at the photo and edits it, each change can be kept or refused; **AI > Open Claude Code** opens it already connected
 - **PC usage** (processor, graphics card, memory) at the bottom of the window
 - **Customizable quick access bar**; **zoomable** window previews; **activity log** with nothing personal and **Report a bug** (GitHub form prepared, nothing is sent on its own); settings suited to **16 GB PCs**
 - **Interface size** from 75 % to 200 % (small screens, 4K screens), also in the installer; tool icon size
@@ -1075,6 +1075,17 @@ AI actions, the result goes into the chosen layer (Ctrl+Z undoes it).
 An AI assistant (Claude Code, Claude Desktop or another **MCP**-compatible program) can edit the photo for you:
 "brighten the photo a little, crop it square around the face, add the text Happy birthday at the top, then save it
 as a JPEG on the desktop".
+
+**Which assistants?** Not only Claude: Pixane Photo uses **MCP**, an open protocol.
+
+| Assistant | Connection to Pixane Photo |
+|---|---|
+| **Claude Code**, **Claude Desktop** (Anthropic) | in one click |
+| **Codex** (OpenAI), **Gemini CLI** (Google), **Cursor**, **VS Code** with GitHub Copilot, **LM Studio** (AI on your PC) | by hand, with **Copy the setup text**; compatible according to their documentation, not yet tried with Pixane Photo |
+| Any other program that accepts a local MCP server ("stdio") | by hand, in the same way |
+
+An assistant used only in the browser (the ChatGPT website, for example) cannot connect directly: Pixane Photo can only be
+reached from your own computer.
 
 - **The easiest way: AI > Open Claude Code (control Pixane Photo)**. Claude Code opens in a terminal, already connected:
   describe the retouching you want. If it is not installed, Pixane Photo offers its installation page.

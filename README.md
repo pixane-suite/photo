@@ -95,7 +95,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 **Confort**
 - Interface en **français** et en **anglais** (langue de Windows par défaut), **traduisible par chacun dans sa langue** (classeur Excel à remplir, essayé tout de suite) ; **police et taille du texte** au choix
-- **Piloter Pixane Photo par un assistant IA** (Claude Code, Claude Desktop… compatible MCP) : il regarde la photo et la retouche, chaque changement peut être gardé ou refusé ; **branché en un clic** (ou dès l'installation), **IA > Ouvrir Claude Code** déjà branché
+- **Piloter Pixane Photo par un assistant IA** (**Claude Code, Claude Desktop** en un clic ; **Codex, Gemini CLI, Cursor, VS Code avec Copilot, LM Studio** et autres assistants compatibles MCP, à brancher à la main) : il regarde la photo et la retouche, chaque changement peut être gardé ou refusé ; **IA > Ouvrir Claude Code** l'ouvre déjà branché
 - **Occupation du PC** (processeur, carte graphique, mémoires) en bas de la fenêtre
 - **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de fonctionnement** sans rien de personnel et **Signaler un bug** (fiche GitHub préparée, rien n'est envoyé tout seul) ; réglages adaptés aux **PC de 16 Go**
 - **Taille de l'interface** réglable de 75 % à 200 % (petits écrans, écrans 4K), aussi dans l'installateur ; taille des icônes des outils
@@ -1117,6 +1117,17 @@ l'intérieur. Comme les autres actions IA, le résultat va dans le calque choisi
 Un assistant IA (Claude Code, Claude Desktop ou un autre logiciel compatible **MCP**) peut retoucher la photo à votre
 place : « éclaircis un peu la photo, recadre-la en carré autour du visage, ajoute le texte Joyeux anniversaire en
 haut, puis enregistre-la en JPEG sur le bureau ».
+
+**Quels assistants ?** Pas seulement Claude : Pixane Photo utilise **MCP**, un protocole ouvert.
+
+| Assistant | Branchement à Pixane Photo |
+|---|---|
+| **Claude Code**, **Claude Desktop** (Anthropic) | en un clic |
+| **Codex** (OpenAI), **Gemini CLI** (Google), **Cursor**, **VS Code** avec GitHub Copilot, **LM Studio** (IA sur votre PC) | à la main, avec **Copier le texte d'installation** ; compatibles d'après leur documentation, pas encore essayés avec Pixane Photo |
+| Autre logiciel qui accepte un serveur MCP local (« stdio ») | à la main, de la même façon |
+
+Un assistant utilisé seulement dans le navigateur (le site de ChatGPT, par exemple) ne peut pas se brancher directement :
+Pixane Photo n'est accessible que depuis votre ordinateur.
 
 - **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
   décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.

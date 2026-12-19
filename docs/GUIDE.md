@@ -1031,6 +1031,17 @@ Un assistant IA (Claude Code, Claude Desktop ou un autre logiciel compatible **M
 place : « éclaircis un peu la photo, recadre-la en carré autour du visage, ajoute le texte Joyeux anniversaire en
 haut, puis enregistre-la en JPEG sur le bureau ».
 
+**Quels assistants ?** Pas seulement Claude : Pixane Photo utilise **MCP**, un protocole ouvert.
+
+| Assistant | Branchement à Pixane Photo |
+|---|---|
+| **Claude Code**, **Claude Desktop** (Anthropic) | en un clic |
+| **Codex** (OpenAI), **Gemini CLI** (Google), **Cursor**, **VS Code** avec GitHub Copilot, **LM Studio** (IA sur votre PC) | à la main, avec **Copier le texte d'installation** ; compatibles d'après leur documentation, pas encore essayés avec Pixane Photo |
+| Autre logiciel qui accepte un serveur MCP local (« stdio ») | à la main, de la même façon |
+
+Un assistant utilisé seulement dans le navigateur (le site de ChatGPT, par exemple) ne peut pas se brancher directement :
+Pixane Photo n'est accessible que depuis votre ordinateur.
+
 - **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
   décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.
 - **Brancher une fois pour toutes** : **Préférences > Intelligence artificielle**, boutons **Brancher à Claude Code** et
