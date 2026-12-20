@@ -13,4 +13,6 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
-(rien pour l'instant)
+- **Ctrl++ / Ctrl+-** zooment à l'endroit de la souris, comme la molette (avant : au milieu).
+- **Zoom à la souris** dans la fenêtre de choix du résultat : toujours à l'endroit exact du curseur, même quand l'image est
+  plus étroite que la zone (avant : ramenée au milieu).

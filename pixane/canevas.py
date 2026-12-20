@@ -360,7 +360,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self.update()
 
     def zoomer(self, facteur: float):
-        self.definir_zoom(self.zoom * facteur, QPointF(self.width() / 2, self.height() / 2))
+        """Ctrl++ / Ctrl+- : à l'endroit de la souris si elle est sur la photo, sinon (bouton, menu) au milieu."""
+        self.definir_zoom(self.zoom * facteur, self._souris or QPointF(self.width() / 2, self.height() / 2))
 
     def _signaler(self):
         if self.doc:

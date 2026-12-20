@@ -336,7 +336,7 @@ left, the chosen page on the right (the window opens again on the last section s
 
 | Action | How |
 |---|---|
-| Zoom | Mouse wheel (around the cursor), Ctrl++ / Ctrl+-, magnifier buttons |
+| Zoom (where the mouse is) | Mouse wheel, Ctrl++ / Ctrl+-; magnifier buttons: in the middle |
 | Fit to window | Ctrl+0 |
 | Actual size (100%): one image pixel = one screen pixel | Ctrl+1 |
 | Move the view | **Hand** tool (H), or hold **Space** and drag, or drag with the **middle button** |

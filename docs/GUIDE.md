@@ -352,7 +352,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 
 | Action | Comment |
 |---|---|
-| Zoomer | Molette (autour du curseur), Ctrl++ / Ctrl+-, boutons loupe |
+| Zoomer (à l'endroit de la souris) | Molette, Ctrl++ / Ctrl+- ; boutons loupe : au milieu |
 | Ajuster à la fenêtre | Ctrl+0 |
 | Taille réelle (100 %) : un pixel de l'image = un pixel de l'écran | Ctrl+1 |
 | Déplacer la vue | Outil **Main** (H), ou maintenir **Espace** et glisser, ou glisser avec le **bouton du milieu** |

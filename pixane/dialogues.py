@@ -51,13 +51,10 @@ class Apercu(QWidget):
             return
         a = self._ajuste()
         self.facteur = max(1.0, min(self.facteur, max(1.0, self.ZOOM_MAX / a)))
-        s = self.echelle()
-        cx, cy = self.centre.x(), self.centre.y()
-        demi_x = self.width() / 2 / (im.width() * s)
-        demi_y = self.height() / 2 / (im.height() * s)
-        cx = 0.5 if demi_x >= 0.5 else min(max(cx, demi_x), 1 - demi_x)
-        cy = 0.5 if demi_y >= 0.5 else min(max(cy, demi_y), 1 - demi_y)
-        self.centre = QPointF(cx, cy)
+        # l'image agrandie couvre toujours la place de l'image entière : en agrandissant, le point sous la souris ne
+        # bouge jamais, même si la zone est plus large ou plus haute que l'image
+        m = 0.5 / self.facteur
+        self.centre = QPointF(min(max(self.centre.x(), m), 1 - m), min(max(self.centre.y(), m), 1 - m))
 
     def _vers_image(self, pos: QPointF) -> QPointF:
         """Point de la zone -> point de l'image (0..1)."""
