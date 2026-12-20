@@ -197,6 +197,12 @@ def _titre(texte: str) -> QLabel:
 
 class PanneauTexte(QScrollArea):
     modifie = Signal(object, str)        # (nouveau Texte, nom du réglage changé)
+
+    def _ajouter_police(self):
+        familles = self.window().ajouter_police()
+        if familles:                     # la première sert tout de suite
+            self.police.setCurrentFont(QFont(familles[0]))
+
     apercu_texte = Signal(object)        # texte essayé (couleur en train d'être choisie) ; None : fin de l'essai
     selection_lettres = Signal(int, int)  # lettres sélectionnées dans la saisie (début, fin), à montrer sur la photo
     apercu_police = Signal(str)          # police survolée dans la liste ("" : liste fermée, retour au texte)
@@ -285,7 +291,14 @@ class PanneauTexte(QScrollArea):
         self.police.setToolTip(tr("La liste montre chaque police avec le début de ton texte (ou de la partie "
                                   "sélectionnée)"))
         self.police.currentFontChanged.connect(lambda f: self._changer("police", f.family()))
-        lay.addWidget(self.police)
+        ligne = QHBoxLayout()
+        self.b_ajouter_police = QToolButton()
+        self.b_ajouter_police.setText("+")
+        self.b_ajouter_police.setToolTip(tr("Ajouter une police…"))
+        self.b_ajouter_police.clicked.connect(self._ajouter_police)
+        ligne.addWidget(self.police, 1)
+        ligne.addWidget(self.b_ajouter_police)
+        lay.addLayout(ligne)
         ligne = QHBoxLayout()
         self.taille = self._entier(4, 5000, " px", "taille")
         self.taille.setToolTip(tr("Taille des lettres, en pixels de la photo"))

@@ -652,6 +652,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._action(m, tr("Fermer la photo"), "Ctrl+W", lambda: self.fermer_onglet(), "a_fermer")
         self._action(m, tr("Photo suivante"), "Ctrl+Tab", lambda: self.onglet_suivant(1))
         self._action(m, tr("Photo précédente"), "Ctrl+Shift+Tab", lambda: self.onglet_suivant(-1))
+        self._action(m, tr("Ajouter une police…"), None, self.ajouter_police, "a_ajouter_police")
         m.addSeparator()
         self._action(m, tr("Quitter"), "Ctrl+Q", self.close)
 
@@ -1891,6 +1892,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.tabifyDockWidget(self.dock_historique, dock)
         self.dock_calques.raise_()
         self.dock_nuancier = dock
+
+    def ajouter_police(self) -> list[str]:
+        from .installation_polices import demander
+        return demander(self)
 
     def imprimer(self):
         """Fichier > Imprimer : l'image visible, sur le papier et à la taille choisis."""

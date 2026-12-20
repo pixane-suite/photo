@@ -1,4 +1,9 @@
 {
+ "Ajouter une police…": "Add a font…",
+ "Ajouter une police": "Add a font",
+ "Polices (*.ttf *.otf *.ttc *.otc *.zip)": "Fonts (*.ttf *.otf *.ttc *.otc *.zip)",
+ "Polices prêtes : {noms}.": "Fonts ready: {noms}.",
+ "Fichiers qui ne sont pas une police TrueType ou OpenType : {n}.": "Files that are not a TrueType or OpenType font: {n}.",
  "  —  encore environ {duree}": "  —  about {duree} left",
  " (de base)": " (built-in)",
  " ({n} illisible(s), ignoré(s))": " ({n} unreadable, skipped)",

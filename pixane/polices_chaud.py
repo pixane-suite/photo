@@ -29,17 +29,25 @@ class Surveillance(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.dossiers = [str(d) for d in styles_polices._dossiers() if d.is_dir()]
+        self.dossiers = [str(d) for d in styles_polices._dossiers()]
         self.connus = _fichiers(self.dossiers)
         self.chargees: dict[str, int] = {}            # fichier -> identifiant Qt (pour le retirer s'il disparaît)
-        self.veille = QFileSystemWatcher(self.dossiers, self)
+        self.veille = QFileSystemWatcher(self)
+        self._veiller()
         self.attente = QTimer(self)
         self.attente.setSingleShot(True)
         self.attente.setInterval(1500)                # l'installation copie puis inscrit : on attend qu'elle finisse
         self.attente.timeout.connect(self.verifier)
         self.veille.directoryChanged.connect(lambda _d: self.attente.start())
 
+    def _veiller(self) -> None:
+        """Le dossier du compte n'existe qu'après la première police installée."""
+        for d in self.dossiers:
+            if Path(d).is_dir() and not any(Path(d) == Path(x) for x in self.veille.directories()):
+                self.veille.addPath(d)
+
     def verifier(self) -> list[str]:
+        self._veiller()
         maintenant = _fichiers(self.dossiers)
         familles = []
         for f in sorted(maintenant - self.connus):

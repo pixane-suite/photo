@@ -464,6 +464,9 @@ alike (no Internet, nothing is downloaded).
   your fonts **once only**, in the background, one minute after starting. The time depends on the **number of
   installed fonts**: about 1 min 20 (and 15 MB) for 1,200 fonts. Unchecked: the feature is
   hidden, nothing runs in the background, and this list is deleted.
+- **Add a font**: **File > Add a font…**, or the **+** button next to the list. Choose one or more .ttf, .otf or .ttc files, or
+  the downloaded **.zip** as it is. The font is installed for your Windows account: it can be used in other applications too, and
+  is removed in **Windows Settings > Personalisation > Fonts**.
 - **Font installed while Pixane Photo is open**: it appears right away in the font list (message in the bottom
   bar), without restarting.
 - **Free Google Fonts** (option, unchecked by default: box in the installer, or **View > Free Google Fonts**, or

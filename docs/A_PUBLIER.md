@@ -9,7 +9,7 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Nouveautés
 
-(rien pour l'instant)
+- **Ajouter une police…** (Fichier, et bouton + du panneau Texte) : .ttf, .otf, .ttc ou directement le .zip téléchargé.
 
 ## Corrections
 

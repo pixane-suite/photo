@@ -572,6 +572,9 @@ ressemblent le plus (sans Internet, rien n'est téléchargé).
   prépare **une seule fois** la liste de vos polices, en arrière-plan, une minute après le démarrage. La durée dépend
   du **nombre de polices installées** : environ 1 min 20 (et 15 Mo) pour 1 200 polices.
   Décochée : la fonction est cachée, rien ne tourne en fond, et cette liste est effacée.
+- **Ajouter une police** : **Fichier > Ajouter une police…**, ou le bouton **+** à côté de la liste. Choisissez un ou plusieurs
+  fichiers .ttf, .otf ou .ttc, ou directement le **.zip** téléchargé. La police est installée pour votre compte Windows : elle sert
+  aussi dans les autres logiciels, et se retire dans **Paramètres de Windows > Personnalisation > Polices**.
 - **Police installée pendant que Pixane Photo est ouvert** : elle apparaît tout de suite dans la liste des polices
   (message dans la barre du bas), sans redémarrer.
 - **Polices gratuites Google Fonts** (option, décochée d'office : case à l'installation, ou **Affichage > Polices
