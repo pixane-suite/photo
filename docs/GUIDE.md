@@ -200,8 +200,12 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW
   n'est jamais remplacé : **Enregistrer** propose un autre fichier (JPG, ou .piximg s'il y a des calques).
 - **SVG** (.svg, .svgz : logos, icônes) : c'est un dessin vectoriel, net à toutes les tailles ; Pixane Photo demande **à
-  quelle taille** l'ouvrir, puis il devient une image en pixels. Glissé sur une photo, il devient un calque dont le
-  grand côté fait la moitié de la photo. **Enregistrer** ne remplace jamais le dessin d'origine.
+  quelle taille** l'ouvrir, puis il devient une image en pixels. **Glissé sur une photo**, il devient un **calque SVG
+  vectoriel** dont le grand côté fait la moitié de la photo : le dessin est gardé tel quel dans le calque, et il est
+  redessiné **net à toutes les tailles** (Ctrl+T pour l'agrandir, le tourner, le déplacer). On peut lui donner un style
+  de calque (contour, ombre, extrusion 3D…). Il reste vectoriel dans un projet **.piximg** et dans un enregistrement en
+  SVG ; *Pixelliser* en fait une image ordinaire (pour le peindre ou le gommer). **Enregistrer** ne remplace jamais le
+  dessin d'origine.
 - **Enregistrer** (Ctrl+S), **Enregistrer sous** (Ctrl+Maj+S) :
   - **.piximg** (projet Pixane Photo) : le format de Pixane Photo. Garde **tout** : calques (noms, ordre, visibilité, opacité,
     verrou), **textes modifiables** et **styles de calque modifiables**. Proposé d'office quand l'image a plusieurs calques ou un texte.
@@ -1090,6 +1094,11 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   rien à y faire.
 - Si la police demandée n'a pas la graisse voulue sur votre PC (par exemple Montserrat installée sans fichier
   « Bold »), il en est prévenu et choisit une graisse qui existe.
+- **Titres nets à toutes les tailles** : il peut donner au texte un contour, une ombre, un fond arrondi (bandeau), le
+  courber ou le poser sur une ligne (diagonale, vague) ; poser un **style de calque** sur n'importe quel calque
+  (contour, ombre, **extrusion 3D**, lueur, biseau, dégradé, styles tout prêts) ; dessiner un **rectangle arrondi**
+  avec un remplissage et un contour de couleurs différentes, une étoile ou un polygone ; importer un **SVG en calque
+  vectoriel**. Tout reste modifiable, et vous pouvez ensuite agrandir ces calques (Ctrl+T) sans perdre de netteté.
 - Pour les textes, il connaît les **graisses** de chaque police (Light, Regular, Medium, Bold…) et peut viser une
   **hauteur des capitales** précise. Pour une pochette carrée posée dans une image 16:9, il peut **prolonger le calque
   jusqu'aux bords** sans changer la taille de l'image.
@@ -1268,10 +1277,11 @@ calque…**. La photo montre le résultat en direct ; **OK** garde le style (une
 | **Incrustation dégradé** | Recouvre le calque d'un dégradé linéaire ou radial, angle et échelle au choix ; un clic sur le dégradé ouvre l'éditeur de dégradé (plusieurs couleurs, opacité) |
 | **Incrustation de motif** | Recouvre le calque d'un motif de la bibliothèque, répété (mode, opacité, échelle de 10 à 1000 %) |
 | **Ombre au sol** | Pour un objet détouré : ombre couchée sur le sol, en perspective, nette au pied et floue au bout. **Tirez le point rond sur la photo** pour choisir sa direction et sa longueur |
+| **Extrusion 3D** | Volume plein derrière le calque, pour les titres « 3D » de dessin animé : profondeur, direction, couleur près des lettres et couleur au fond (dégradé de l'une à l'autre). Case **Partir du contour** : le volume suit aussi le contour extérieur |
 
 - **Styles tout prêts** (en haut) : Ombre douce, Ombre réaliste, Ombre au sol, Autocollant, Contour noir, Contour
   seul, Néon, Or, Chrome, Relief, Gravé, Feu, Bonbon, Verre, Ombre longue, Contour double, Arc-en-ciel, Glitch,
-  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré. Les vignettes sont calculées **sur votre calque**. Un
+  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré, Titre 3D (contour, extrusion et ombre). Les vignettes sont calculées **sur votre calque**. Un
   clic l'essaie, puis chaque effet reste réglable.
 - **Dernier style retenu** : sur un calque sans style, la fenêtre s'ouvre avec le dernier style validé par OK (**Tout
   enlever** : repartir de zéro ; **Annuler** : rien ne change). Un effet ajouté reprend ses derniers réglages.

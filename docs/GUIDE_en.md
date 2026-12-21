@@ -191,8 +191,11 @@ left, the chosen page on the right (the window opens again on the last section s
   retouch with the adjustments (Levels, Curves, Balance…). The RAW file is never replaced: **Save** suggests
   another file (JPG, or .piximg if there are layers).
 - **SVG** (.svg, .svgz: logos, icons): a vector drawing, sharp at any size; Pixane Photo asks **at which size** to open
-  it, then it becomes a pixel image. Dropped on a photo, it becomes a layer whose long side is half that of the photo.
-  **Save** never replaces the original drawing.
+  it, then it becomes a pixel image. **Dropped on a photo**, it becomes a **vector SVG layer** whose long side is half
+  that of the photo: the drawing is kept as it is inside the layer and redrawn **sharp at any size** (Ctrl+T to enlarge,
+  rotate or move it). It can get a layer style (outline, shadow, 3D extrusion…). It stays vector in a **.piximg**
+  project and when saved as SVG; *Rasterize* turns it into an ordinary image (to paint or erase it). **Save** never
+  replaces the original drawing.
 - **Save** (Ctrl+S), **Save as** (Ctrl+Shift+S):
   - **.piximg** (Pixane Photo project): Pixane Photo's own format. Keeps **everything**: layers (names, order, visibility,
     opacity, lock), **editable texts** and **editable layer styles**. Suggested automatically when the image has several layers or a text.
@@ -1041,6 +1044,11 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
 - If the font asked for does not have the wanted weight on your PC (for example Montserrat installed without a "Bold"
   file), it is told so and picks a weight that exists.
+- **Titles sharp at any size**: it can give a text an outline, a shadow, a rounded box (banner), curve it or put it
+  along a line (diagonal, wave); put a **layer style** on any layer (outline, shadow, **3D extrusion**, glow, bevel,
+  gradient, ready-made styles); draw a **rounded rectangle** with a fill and an outline of different colours, a star or
+  a polygon; import an **SVG as a vector layer**. Everything stays editable, and you can then enlarge these layers
+  (Ctrl+T) without losing sharpness.
 - For texts, it knows the **weights** of each font (Light, Regular, Medium, Bold…) and can aim at an exact **capital
   height**. For a square cover placed in a 16:9 image, it can **continue the layer up to the edges** without changing
   the image size.
@@ -1213,10 +1221,11 @@ result live; **OK** keeps the style (a single step in Undo), **Cancel** puts eve
 | **Gradient overlay** | Covers the layer with a linear or radial gradient, any angle and scale; click the gradient to open the gradient editor (several colours, opacity) |
 | **Pattern overlay** | Covers the layer with a repeated pattern from the library (mode, opacity, scale 10 to 1000 %) |
 | **Ground shadow** | For a cut-out object: shadow lying on the ground, in perspective, sharp at the base and blurred at the end. **Drag the round dot on the photo** to choose its direction and length |
+| **3D extrusion** | Solid depth behind the layer, for cartoon "3D" titles: depth, direction, colour near the letters and colour at the back (a gradient from one to the other). **Start from the stroke** box: the depth also follows the outside outline |
 
 - **Ready-made styles** (at the top): Soft shadow, Realistic shadow, Ground shadow, Sticker, Black outline, Outline
   only, Neon, Gold, Chrome, Emboss, Engraved, Fire, Candy, Glass, Long shadow, Double outline, Rainbow, Glitch,
-  80s retro, Silver, Ice, Comic book, 3D text, Golden 3D text. Thumbnails are computed **on your layer**. One
+  80s retro, Silver, Ice, Comic book, 3D text, Golden 3D text, 3D title (outline, extrusion and shadow). Thumbnails are computed **on your layer**. One
   click tries it, then every effect can still be adjusted.
 - **Last style remembered**: on a layer without a style, the window opens with the last style validated with OK
   (**Remove all**: start from scratch; **Cancel**: nothing changes). An added effect takes its last settings.

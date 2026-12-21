@@ -74,11 +74,73 @@ TEXTE = {"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the tex
          "angle": _n("Rotation in degrees"),
          "letter_spacing": _n("Extra space between letters, in pixels (0 = normal, negative = tighter)"),
          "line_spacing": _n("Distance from one line to the next, x the letter height (default 1.2)"),
-         "align": _s("Alignment of the lines: left, center or right")}
+         "align": _s("Alignment of the lines: left, center or right"),
+         "outline_color": _s("Outline of the letters: #RRGGBB (none = no outline)"),
+         "outline_width": _n("Outline thickness in pixels (0 = no outline; default 6 % of size)"),
+         "shadow": _b("Drop shadow on or off"),
+         "shadow_color": _s("Shadow colour #RRGGBB (default black)"),
+         "shadow_opacity": _n("Shadow opacity 0 to 100 (default 70)"),
+         "shadow_distance": _n("Shadow distance in pixels"),
+         "shadow_angle": _n("Shadow direction in degrees: 0 = to the right, 90 = down (default 45)"),
+         "shadow_blur": _n("Shadow blur in pixels (0 = hard shadow)"),
+         "background": _b("Box behind the text (banner) on or off"),
+         "background_color": _s("Box colour #RRGGBB or #AARRGGBB"),
+         "background_padding": _n("Space between the text and the edge of the box, pixels"),
+         "background_radius": _n("Corner radius of the box, pixels (0 = square corners)"),
+         "curve": _n("Text on an arc, degrees: > 0 arched up, < 0 hollow, 360 = full circle (0 = straight)"),
+         "path": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+                  "description": "Text along a line through these image points [[x, y], …] (e.g. a diagonal or a "
+                                 "wave); [] = straight text again"},
+         "path_start": _n("Where the text starts along path, % of its length (default 0)")}
+
+
+# styles de calque : noms anglais -> pixane.styles
+EFFETS_ANGLAIS = {"drop_shadow": "ombre", "shadow": "ombre", "inner_shadow": "ombre_interne", "outer_glow": "lueur",
+                  "glow": "lueur", "inner_glow": "lueur_interne", "stroke": "contour", "outline": "contour",
+                  "bevel": "biseau", "bevel_emboss": "biseau", "color_overlay": "couleur",
+                  "gradient_overlay": "degrade", "gradient": "degrade", "pattern_overlay": "motif",
+                  "ground_shadow": "ombre_sol", "extrusion": "extrusion", "3d": "extrusion"}
+REGLAGES_ANGLAIS = {"color": "couleur", "opacity": "opacite", "size": "taille", "blur": "taille",
+                    "width": "taille", "thickness": "taille", "spread": "etendue", "choke": "etendue",
+                    "blend_mode": "mode", "global_light": "global", "realistic": "realiste", "depth": "profondeur",
+                    "end_color": "couleur_fin", "far_color": "couleur_fin", "from_outline": "avec_contour",
+                    "direction": "angle", "soften": "adoucir", "altitude": "altitude",
+                    "highlight_color": "clair", "highlight_opacity": "opacite_clair", "shade_color": "sombre",
+                    "shade_opacity": "opacite_sombre", "scale": "echelle", "reverse": "inverser",
+                    "gradient_type": "forme", "bevel_style": "forme", "source": "source",
+                    "x": "tx", "length": "ty", "near_blur": "flou", "far_blur": "flou_loin", "fade": "estompe"}
+VALEURS_ANGLAIS = {"outside": "exterieur", "center": "centre", "centre": "centre", "inside": "interieur",
+                   "inner": "interne", "outer": "externe", "emboss": "estampage", "up": "haut", "down": "bas",
+                   "linear": "lineaire", "radial": "radial", "edge": "bord", "multiply": "produit", "screen": "ecran"}
 
 
 def outils_calques() -> list[Outil]:
     return [
+        Outil("layer_style", "Layer style (non-destructive effects, like the fx button of Pixane Photo): outline "
+              "(stroke), drop shadow, 3D extrusion, glow, bevel, colour or gradient overlay, ground shadow. Works on "
+              "text, shape and image layers; the effects follow the layer when it is resized and stay editable. "
+              "Give effects (replaces the style, or adds to it with add true), or a ready-made preset, or clear. "
+              "Effect types and their settings (sizes in pixels, opacity 0-100, angle in degrees counter-clockwise, "
+              "0 = light from the right): stroke {color, size, position outside|center|inside, opacity}; "
+              "drop_shadow {color, opacity, angle (of the light, 120 = from top left), distance, size (blur), "
+              "spread, blend_mode}; extrusion {color (near the letters), end_color (far end), depth, angle "
+              "(direction the depth goes, 315 = down right), from_outline (default true: extrude the outline "
+              "too), opacity}; outer_glow / inner_glow {color, size, spread, opacity}; inner_shadow {color, angle, "
+              "distance, size}; bevel {bevel_style inner|outer|emboss, size, depth (%), angle, altitude, soften}; "
+              "color_overlay {color, opacity, blend_mode}; gradient_overlay {colors [#RRGGBB, …] from start to end, "
+              "angle (90 = bottom to top), gradient_type linear|radial, scale, reverse}; ground_shadow {opacity, "
+              "x, length, near_blur, far_blur}. "
+              "Example of a 3D cartoon title (yellow letters, orange outline and depth): add_text color #FFD43B, "
+              "then layer_style effects [{type stroke, color #E8590C, size 8}, {type extrusion, color #E8590C, "
+              "end_color #9C3600, depth 16}, {type drop_shadow, distance 10, size 16, opacity 45}].",
+              _schema({"index": _i("Layer index (default: the chosen layer)"),
+                       "effects": {"type": "array", "items": {"type": "object"},
+                                   "description": "List of effects: {type, …settings} (see above)"},
+                       "add": _b("Add the effects to the layer's style instead of replacing it"),
+                       "preset": _s("Ready-made style instead of effects (an unknown name returns the list)"),
+                       "fill_opacity": _n("Opacity of the layer's own pixels only, 0-100 (the effects stay): 0 = only "
+                                          "the outline or the shadow"),
+                       "clear": _b("Remove the layer's style")}), True),
         Outil("transform_layer", "Transform one layer, like Ctrl+T: size, position, rotation, flip. The image size does "
               "not change (what goes past the edges is kept). A text layer stays editable unless it is flipped. "
               "Returns the new size and place of the layer.",
@@ -107,8 +169,13 @@ def outils_calques() -> list[Outil]:
               "weights of one family.",
               _schema({"filter": _s("Only families whose name contains this (e.g. condensed, serif)"),
                        "family": _s("Give the styles of this family (name, weight 100 to 900, italic)")})),
-        Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer).",
+        Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer). An SVG "
+              "file becomes a vector layer: it keeps the SVG and is redrawn sharp at any size (transform_layer), and "
+              "layer_style effects can be added to it.",
               _schema({"file": _s("Full path of the image"), "x": _n("Centre, pixels (default: centre of the image)"),
+                       "width": _n("SVG: width in pixels (proportions kept)"),
+                       "height": _n("SVG: height in pixels (proportions kept)"),
+                       "vector": _b("SVG: keep it vector (default true); false = plain pixels"),
                        "y": _n("Centre, pixels"), "fit": _s("Optional size: contain, cover, width or height of the "
                                                             "image (the original is kept for a sharp resize later)"),
                        "name": _s("Layer name (default: the file name)")}, ["file"]), True),
@@ -117,13 +184,22 @@ def outils_calques() -> list[Outil]:
               _schema({"index": _i("Layer index in the shown image (default: the chosen layer)"),
                        "image": _s("Name of the other open image (read_state: open_images), or its number from 0"),
                        "x": _n("Centre in the other image, pixels"), "y": _n("Centre, pixels")}, ["image"]), True),
-        Outil("draw_shape", "Draw a simple shape on a new shape layer (editable later in Pixane Photo).",
-              _schema({"type": _s("line, rectangle or ellipse"),
-                       "x": _n("Left (rectangle, ellipse) or start x (line)"), "y": _n("Top, or start y"),
-                       "width": _n("Width (rectangle, ellipse)"), "height": _n("Height (rectangle, ellipse)"),
-                       "x2": _n("End x (line)"), "y2": _n("End y (line)"), "color": _s("#RRGGBB (default black)"),
+        Outil("draw_shape", "Draw a shape on a new vector shape layer (sharp at any size, editable later in Pixane "
+              "Photo: corner radius, sides, colours). For a title banner: rounded_rectangle with radius, fill_color "
+              "and outline_color. Effects (shadow, 3D extrusion…) can then be added with layer_style.",
+              _schema({"type": _s("line, arrow, rectangle, rounded_rectangle, ellipse, star or polygon"),
+                       "x": _n("Left (shapes) or start x (line, arrow)"), "y": _n("Top, or start y"),
+                       "width": _n("Width (shapes)"), "height": _n("Height (shapes)"),
+                       "x2": _n("End x (line, arrow)"), "y2": _n("End y (line, arrow)"),
+                       "radius": _n("rounded_rectangle: corner radius in pixels (default 18 % of the short side; "
+                                    "half the height = pill shape)"),
+                       "sides": _i("star: number of points, polygon: number of sides (default 5)"),
+                       "fill_color": _s("Fill colour #RRGGBB or #AARRGGBB, or none"),
+                       "outline_color": _s("Outline colour #RRGGBB, or none"),
+                       "color": _s("Old way: one colour (#RRGGBB, default black), used for the fill if fill is true, "
+                                   "else for the outline"),
+                       "fill": _b("Old way, with color: filled (default false = outline only)"),
                        "thickness": _n("Line or outline thickness in pixels (default 4)"),
-                       "fill": _b("Filled (rectangle, ellipse; default false = outline only)"),
                        "opacity": _n("0 to 100 (default 100)"), "name": _s("Layer name")}, ["type", "x", "y"]), True),
         Outil("ai_outpaint", "AI (outpainting): make the canvas bigger and let the AI continue the picture beyond its "
               "edges (e.g. 1920 x 1080 from a square image). Give the new width / height, or the pixels to add on "
@@ -342,6 +418,85 @@ class OutilsCalques:
                                                    doc.reperes, decales))
         return Reponse(f"Canvas {w} x {h} -> {W} x {H} px; the content moved by {dx},{dy} px.")
 
+    # ------------------------------------------------------------------ style de calque
+    def _layer_style(self, a: dict) -> Reponse:
+        from . import styles
+        doc = self._doc()
+        i = int(a["index"]) if a.get("index") is not None else doc.actif
+        if not 0 <= i < len(doc.calques):
+            raise Echec(f"Layer index out of range (0 to {len(doc.calques) - 1}).")
+        c = doc.calques[i]
+        if c.special:
+            raise Echec(f"Layer « {c.nom} » is a group or an adjustment layer: it has no style.")
+        if c.verrou:
+            raise Echec(f"Layer « {c.nom} » is locked.")
+        if a.get("clear"):
+            self._pousser(doc.etat_calque_modifie(i, style=None), tr("Enlever le style"))
+            return Reponse(f"Style of layer {i} removed.")
+        prets = dict(styles.styles_prets())
+        if a.get("preset"):
+            nom = str(a["preset"]).strip().lower()
+            trouve = next((v for k, v in prets.items() if k.lower() == nom), None)
+            if trouve is None:
+                raise Echec(f"Unknown preset. Presets: {', '.join(prets)}.")
+            st = trouve
+        else:
+            effets = a.get("effects")
+            if not effets and a.get("fill_opacity") is None:
+                raise Echec("Give effects, preset, fill_opacity or clear.")
+            nouveaux = tuple(self._effet_style(e) for e in effets or [])
+            base = c.style if (a.get("add") or not effets) and c.style is not None else styles.Style()
+            st = replace(base, effets=base.effets + nouveaux)
+        if a.get("fill_opacity") is not None:
+            st = replace(st, remplissage=max(0.0, min(1.0, float(a["fill_opacity"]) / 100)))
+        self._pousser(doc.etat_calque_modifie(i, style=st), tr("Style du calque"))
+        noms = ", ".join(e.type for e in st.effets if e.actif) or "none"
+        return Reponse(f"Style of layer {i} ({c.nom}): {noms}; fill {round(st.remplissage * 100)} %. "
+                       "Look at it with view_image.")
+
+    def _effet_style(self, e) -> "object":
+        from . import styles
+        if not isinstance(e, dict) or not e.get("type"):
+            raise Echec("Each effect needs a type (stroke, drop_shadow, extrusion, outer_glow, bevel…).")
+        brut = str(e["type"]).strip().lower().replace("-", "_").replace(" ", "_")
+        type_ = EFFETS_ANGLAIS.get(brut, brut)
+        if type_ not in styles.TYPES:
+            raise Echec(f"Unknown effect type: {e['type']}. Types: {', '.join(EFFETS_ANGLAIS)}.")
+        connus = {r[0]: r for r in styles.REGLAGES[type_]}
+        reglages = {}
+        for cle, v in e.items():
+            if cle == "type":
+                continue
+            if cle == "colors" and type_ == "degrade":
+                cols = [self._couleur(x).name() for x in (v or [])]
+                if len(cols) < 2:
+                    raise Echec("A gradient needs at least 2 colors.")
+                reglages["degrade"] = styles._points(*[(c, k / (len(cols) - 1)) for k, c in enumerate(cols)])
+                continue
+            nom = REGLAGES_ANGLAIS.get(cle, cle)
+            if type_ == "ombre_sol" and cle == "size":
+                nom = "flou"
+            if nom not in connus:
+                raise Echec(f"{e['type']}: unknown setting {cle}. Settings: "
+                            f"{', '.join(k for k, v2 in REGLAGES_ANGLAIS.items() if v2 in connus) or ', '.join(connus)}.")
+            genre = connus[nom][2]
+            if genre == "couleur":
+                v = self._couleur(v).name()
+            elif genre == "case":
+                v = bool(v)
+            elif genre == "choix":
+                v = VALEURS_ANGLAIS.get(str(v).lower(), str(v).lower())
+                if v not in connus[nom][4]:
+                    raise Echec(f"{e['type']}.{cle}: {v} is not one of {', '.join(connus[nom][4])}.")
+            else:
+                v = float(v)
+                if len(connus[nom]) > 5:
+                    v = max(connus[nom][4], min(connus[nom][5], v))
+            reglages[nom] = v
+        if "angle" in reglages and "global" in connus:
+            reglages["global"] = False                  # angle donné : pas la lumière commune
+        return styles.Effet.nouveau(type_, **reglages)
+
     # ------------------------------------------------------------------ texte
     def _texte_change(self, t, a: dict):
         """Le texte t avec les paramètres donnés (les autres gardés)."""
@@ -403,9 +558,85 @@ class OutilsCalques:
         taille = ch.get("taille", t.taille)
         if a.get("letter_spacing") is not None:                  # px -> % de la taille (comme le panneau Texte)
             ch["lettres"] = float(a["letter_spacing"]) * 100 / taille
+        self._effets_texte(t, a, ch, taille)
         nouveau = replace(t, **ch)
+        if a.get("path") is not None:
+            from .texte import trace_depuis
+            pts = a["path"]
+            if not pts:
+                nouveau = replace(nouveau, trace=())
+            else:
+                try:
+                    points = [QPointF(float(p[0]), float(p[1])) for p in pts]
+                except (TypeError, ValueError, IndexError):
+                    raise Echec("path must be a list of [x, y] points.")
+                if len(points) < 2:
+                    raise Echec("path needs at least 2 points.")
+                nouveau = replace(nouveau, trace=trace_depuis(nouveau, points), courbe=0.0)
+        if a.get("path_start") is not None:
+            nouveau = replace(nouveau, trace_debut=max(0.0, min(100.0, float(a["path_start"]))))
         self._avis_police = self._graisse_absente(nouveau)
         return nouveau
+
+    def _effets_texte(self, t, a: dict, ch: dict, taille: float):
+        """Contour, ombre, fond et courbe du texte (pixels -> % de la taille, comme le panneau Texte)."""
+        pct = lambda px: float(px) * 100 / max(1e-3, taille)
+
+        def teinte(v, alpha=None):
+            c = self._couleur(v)
+            if alpha is not None:
+                c.setAlphaF(max(0.0, min(1.0, float(alpha) / 100)))
+            return c.name(QColor.HexArgb)
+
+        def aucun(v):
+            return str(v).strip().lower() in ("none", "transparent", "")
+        if a.get("outline_color") is not None:
+            if aucun(a["outline_color"]):
+                ch["contour"] = False
+            else:
+                ch["contour"], ch["contour_couleur"] = True, teinte(a["outline_color"])
+        if a.get("outline_width") is not None:
+            if float(a["outline_width"]) <= 0:
+                ch["contour"] = False
+            else:
+                ch["contour_epaisseur"] = pct(a["outline_width"])
+                ch.setdefault("contour", True)
+        ombre = [k for k in ("shadow_color", "shadow_opacity", "shadow_distance", "shadow_angle", "shadow_blur")
+                 if a.get(k) is not None]
+        if ombre:
+            ch["ombre"] = True
+            if a.get("shadow_color") is not None or a.get("shadow_opacity") is not None:
+                ancienne = QColor(t.ombre_couleur)
+                base = a.get("shadow_color") or ancienne.name()
+                op = a.get("shadow_opacity")
+                ch["ombre_couleur"] = teinte(base, op if op is not None else
+                                             (ancienne.alphaF() * 100 if a.get("shadow_color") is None else 70))
+            if a.get("shadow_distance") is not None:
+                ch["ombre_distance"] = pct(a["shadow_distance"])
+            if a.get("shadow_angle") is not None:
+                ch["ombre_direction"] = float(a["shadow_angle"]) % 360
+            if a.get("shadow_blur") is not None:
+                ch["ombre_flou"] = pct(max(0.0, float(a["shadow_blur"])))
+        if a.get("shadow") is not None:
+            ch["ombre"] = bool(a["shadow"])
+        fond = [k for k in ("background_color", "background_padding", "background_radius") if a.get(k) is not None]
+        if fond:
+            ch["fond"] = True
+            if a.get("background_color") is not None:
+                if aucun(a["background_color"]):
+                    ch["fond"] = False
+                else:
+                    ch["fond_couleur"] = teinte(a["background_color"])
+            if a.get("background_padding") is not None:
+                ch["fond_marge"] = pct(max(0.0, float(a["background_padding"])))
+            if a.get("background_radius") is not None:
+                ch["fond_arrondi"] = pct(max(0.0, float(a["background_radius"])))
+        if a.get("background") is not None:
+            ch["fond"] = bool(a["background"])
+        if a.get("curve") is not None:
+            ch["courbe"] = max(-360.0, min(360.0, float(a["curve"])))
+            if ch["courbe"]:
+                ch["trace"] = ()
 
     @staticmethod
     def _graisse_absente(t) -> str:
@@ -462,6 +693,9 @@ class OutilsCalques:
         chemin = Path(str(a["file"]))
         if not chemin.is_file():
             raise Echec(f"File not found: {chemin}")
+        from . import svg as module_svg
+        if module_svg.est_svg(chemin) and a.get("vector", True):
+            return self._import_svg(chemin, a)
         try:
             img = Document.ouvrir(chemin).image.convertToFormat(FORMAT_CALQUE)
         except Exception as e:  # noqa: BLE001 (format illisible : dit à l'assistant)
@@ -489,6 +723,32 @@ class OutilsCalques:
         apres = (tuple(calques),) + tuple(apres[1:])
         self._pousser(apres, tr("Importer comme calque"))
         return Reponse(f"Imported {chemin.name} ({original.width()} x {original.height()} px). " + self._place(doc.actif))
+
+    def _import_svg(self, chemin: Path, a: dict) -> Reponse:
+        """SVG : calque vectoriel (le fichier est gardé ; net à toutes les tailles)."""
+        from . import calque_forme
+        from .svg import lire_donnees
+        doc = self._doc()
+        W, H = doc.taille()
+        try:
+            donnees = lire_donnees(chemin)
+            essai = calque_forme.depuis_svg(donnees, 0, 0, 1, 1)
+        except (OSError, ValueError):
+            raise Echec(f"Could not read the SVG {chemin.name}.")
+        l, h = essai.params["l"], essai.params["h"]
+        fit = str(a.get("fit") or "").lower()
+        k = self._taille_ajustee(fit, l, h, W, H) if fit else 1.0
+        if a.get("width"):
+            k = float(a["width"]) / l
+        elif a.get("height"):
+            k = float(a["height"]) / h
+        cx = float(a["x"]) if a.get("x") is not None else W / 2
+        cy = float(a["y"]) if a.get("y") is not None else H / 2
+        forme = calque_forme.depuis_svg(donnees, cx - l * k / 2, cy - h * k / 2, l * k, h * k)
+        nom = str(a.get("name") or chemin.stem)
+        self._pousser(doc.etat_nouvelle_forme(forme, nom), tr("Importer comme calque"))
+        return Reponse(f"Imported {chemin.name} as a vector SVG layer ({round(l * k)} x {round(h * k)} px; sharp at any "
+                       "size: resize it with transform_layer). " + self._place(doc.actif))
 
     def _copy_layer_to(self, a: dict) -> Reponse:
         from .document import image_entiere
@@ -528,21 +788,48 @@ class OutilsCalques:
     def _draw_shape(self, a: dict) -> Reponse:
         from . import calque_forme
         doc = self._doc()
-        genre = {"line": "ligne", "rectangle": "rectangle", "ellipse": "ellipse"}.get(str(a["type"]).lower())
+        genre = {"line": "ligne", "arrow": "fleche", "rectangle": "rectangle", "rounded_rectangle": "arrondi",
+                 "roundrect": "arrondi", "rounded": "arrondi", "ellipse": "ellipse", "circle": "ellipse",
+                 "star": "etoile", "polygon": "polygone"}.get(str(a["type"]).lower().replace("-", "_").replace(" ", "_"))
         if genre is None:
-            raise Echec("type must be line, rectangle or ellipse.")
+            raise Echec("type must be line, arrow, rectangle, rounded_rectangle, ellipse, star or polygon.")
         x, y = float(a["x"]), float(a["y"])
-        if genre == "ligne":
+        ouvert = genre in calque_forme.OUVERTS
+        if ouvert:
             if a.get("x2") is None or a.get("y2") is None:
-                raise Echec("A line needs x, y (start) and x2, y2 (end).")
+                raise Echec("A line or an arrow needs x, y (start) and x2, y2 (end).")
             b = QPointF(float(a["x2"]), float(a["y2"]))
         else:
             if not a.get("width") or not a.get("height"):
-                raise Echec("A rectangle or an ellipse needs x, y, width and height.")
+                raise Echec("A shape needs x, y, width and height.")
             b = QPointF(x + float(a["width"]), y + float(a["height"]))
-        couleur = self._couleur(a.get("color") or "#000000")
         epaisseur = max(0.5, min(1000.0, float(a.get("thickness") or 4)))
-        forme = calque_forme.depuis_genre(genre, QPointF(x, y), b, couleur, bool(a.get("fill")), epaisseur)
+
+        def teinte(cle):
+            v = a.get(cle)
+            if v is None or str(v).strip().lower() in ("none", "transparent", ""):
+                return ""
+            return self._couleur(v).name(QColor.HexArgb)
+        if "fill_color" in a or "outline_color" in a:
+            remplissage, trait = teinte("fill_color"), teinte("outline_color")
+            if ouvert:
+                remplissage, trait = "", trait or remplissage or "#ff000000"
+            elif not remplissage and not trait:
+                raise Echec("fill_color and outline_color are both none: nothing would be seen.")
+        else:
+            c = self._couleur(a.get("color") or "#000000").name(QColor.HexArgb)
+            remplir = bool(a.get("fill")) and not ouvert
+            remplissage, trait = (c, "") if remplir else ("", c)
+        cotes = max(3, min(100, int(a.get("sides") or 5)))
+        arrondi = calque_forme.ARRONDI
+        if genre == "arrondi" and a.get("radius") is not None:
+            court = max(1.0, min(abs(b.x() - x), abs(b.y() - y)))
+            arrondi = max(0.0, min(50.0, float(a["radius"]) * 100 / court))
+        pa = QPointF(x, y)
+        forme = calque_forme.Forme(
+            calque_forme.traces_depuis_chemin(calque_forme.chemin_genre(genre, pa, b, cotes, arrondi)),
+            remplissage, trait, epaisseur, genre == "fleche", genre,
+            params=calque_forme.params_genre(genre, pa, b, cotes, arrondi))
         nom = str(a.get("name") or calque_forme.noms_genres().get(genre, tr("Forme")))
         apres = doc.etat_nouvelle_forme(forme, nom)
         if a.get("opacity") is not None:

@@ -32,6 +32,13 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 - **Upscale** : petits textes agrandis nettement (plus redessinés par l'IA) ; image granuleuse débruitée avant, grain
   remis après.
 
+- **Calque SVG vectoriel** : un SVG glissé sur la photo (ou importé par l'assistant) garde son dessin et reste net à
+  toutes les tailles (Ctrl+T), avec style de calque ; gardé dans les projets .piximg.
+- **Style de calque « Extrusion 3D »** (titres « 3D » de dessin animé) et style tout prêt « Titre 3D ».
+- **Assistant IA : titres** : contour, ombre, fond arrondi, texte courbé ou sur une ligne (add_text / edit_text) ;
+  nouvel outil layer_style (tous les styles de calque) ; draw_shape : rectangle arrondi (rayon), étoile, polygone,
+  flèche, remplissage et contour de couleurs différentes ; import_layer d'un SVG en calque vectoriel.
+
 ## Corrections
 
 - **Effacer une ligne de texte** : les lettres d'une ligne voisine à 1 ou 2 px ne sont plus mordues.

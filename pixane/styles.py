@@ -43,6 +43,7 @@ TYPES = {
     "degrade": "Incrustation dégradé",
     "motif": "Incrustation de motif",
     "ombre_sol": "Ombre au sol",
+    "extrusion": "Extrusion 3D",
 }
 
 REGLAGES = {
@@ -133,11 +134,19 @@ REGLAGES = {
         ("flou_loin", "Flou au bout", "px", 25, 0, 250),
         ("estompe", "Estompe au bout", "pourcent", 70),
     ],
+    "extrusion": [
+        ("couleur", "Couleur près des lettres", "couleur", "#e8590c"),
+        ("couleur_fin", "Couleur au fond", "couleur", "#a83c00"),
+        ("opacite", "Opacité", "pourcent", 100),
+        ("angle", "Direction", "angle", 315),
+        ("profondeur", "Profondeur", "px", 12, 1, 400),
+        ("avec_contour", "Partir du contour (si le calque en a un à l'extérieur)", "case", True),
+    ],
 }
 
 # ordre d'empilement (comme Photoshop) : sous le calque, puis dessus
-ORDRE = ["ombre_sol", "ombre", "lueur", "couleur", "degrade", "motif", "ombre_interne", "lueur_interne", "biseau", "contour"]
-SOUS = {"ombre_sol", "ombre", "lueur"}
+ORDRE = ["ombre_sol", "ombre", "lueur", "extrusion", "couleur", "degrade", "motif", "ombre_interne", "lueur_interne", "biseau", "contour"]
+SOUS = {"ombre_sol", "ombre", "lueur", "extrusion"}
 
 
 def defauts(type_: str) -> dict:
@@ -523,6 +532,34 @@ def _ombre_sol(A, e):
     return o * (1 - e.r("estompe") / 100 * tt) * (1 - A)
 
 
+def _base_extrusion(A, style, e):
+    """Forme qui est extrudée : le calque, élargi de son contour extérieur si demandé."""
+    if not e.r("avec_contour"):
+        return A
+    r = max((c.r("taille") for c in style.effets if c.actif and c.type == "contour"
+             and c.r("position") == "exterieur"), default=0)
+    r = max([r] + [c.r("taille") / 2 for c in style.effets if c.actif and c.type == "contour"
+                   and c.r("position") == "centre"])
+    return dilater(A, r) if r > 0 else A
+
+
+def _extrusion(A, base, e):
+    """Volume « 3D » : la forme recopiée pas à pas dans une direction (ombre dure répétée).
+    Rend (couleurs, alpha) : du plus près (couleur) au plus loin (couleur_fin)."""
+    t = math.radians(e.r("angle"))
+    ux, uy = math.cos(t), -math.sin(t)
+    n = max(1, int(math.ceil(e.r("profondeur"))))
+    alpha = np.zeros_like(A)
+    rang = np.zeros_like(A)
+    for k in range(n, 0, -1):                       # du fond vers l'avant : le plus proche gagne
+        s = decaler(base, ux * k, uy * k)
+        rang = np.where(s > 0.5, k / n, rang)
+        alpha = np.maximum(alpha, s)
+    c0, c1 = _rgb(e.r("couleur")), _rgb(e.r("couleur_fin"))
+    rgb = c0[None, None, :] * (1 - rang[..., None]) + c1[None, None, :] * rang[..., None]
+    return rgb.astype(np.float32), alpha * (1 - A)
+
+
 def marge(style: Style) -> int:
     m = 2
     for e in style.effets:
@@ -533,6 +570,9 @@ def marge(style: Style) -> int:
             m = max(m, e.r("distance") + 2.2 * t + e.r("etendue") / 100 * t + 4)
         elif e.type in ("lueur", "contour", "biseau"):
             m = max(m, 1.6 * t + 4)
+        elif e.type == "extrusion":
+            m = max(m, e.r("profondeur") + max([c.r("taille") or 0 for c in style.effets if c.type == "contour"]
+                                               + [0]) * 1.6 + 4)
     return int(math.ceil(m))
 
 
@@ -581,6 +621,9 @@ def rendre_style(image: QImage, style: Style) -> QImage:
             poser(acc, _rgb(e.r("couleur")), _ombre_sol(A, e) * op, "normal")
         elif e.type == "lueur":
             poser(acc, _rgb(e.r("couleur")), _lueur(A, e) * op, e.r("mode"))
+        elif e.type == "extrusion":
+            rgb, al = _extrusion(A, _base_extrusion(A, style, e), e)
+            poser(acc, rgb, al * op, "normal")
         elif e.type == "couleur":
             poser(acc, _rgb(e.r("couleur")), A * op, e.r("mode"))
         elif e.type == "degrade":
@@ -646,6 +689,9 @@ def styles_prets() -> list[tuple[str, Style]]:
         ("Autocollant", _s(("contour", dict(couleur="#ffffff", taille=10)),
                            ("ombre", dict(distance=4, taille=10, opacite=40)))),
         ("Contour noir", _s(("contour", dict(couleur="#000000", taille=4)))),
+        ("Titre 3D", _s(("contour", dict(couleur="#e8590c", taille=6)),
+                        ("extrusion", dict(couleur="#e8590c", couleur_fin="#9c3600", profondeur=14)),
+                        ("ombre", dict(distance=10, taille=16, opacite=45)))),
         ("Contour seul", _s(("contour", dict(couleur="#ffffff", taille=3, position="centre")), remplissage=0.0)),
         ("Néon", _s(("couleur", dict(couleur="#ffffff")),
                     ("lueur_interne", dict(couleur="#00e5ff", taille=6, mode="normal", opacite=90)),

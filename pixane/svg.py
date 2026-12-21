@@ -20,6 +20,15 @@ COTE_MAXI = 16000
 PIXELS_MAXI = 120_000_000
 
 
+def lire_donnees(chemin) -> bytes:
+    """Le texte SVG (un .svgz est décompressé)."""
+    d = Path(chemin).read_bytes()
+    if d[:2] == b"\x1f\x8b":
+        import gzip
+        d = gzip.decompress(d)
+    return d
+
+
 def est_svg(chemin) -> bool:
     return Path(chemin).suffix.lower() in EXTENSIONS_SVG
 

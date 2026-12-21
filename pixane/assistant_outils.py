@@ -464,7 +464,7 @@ class PiloteAssistant(OutilsCalques):
         calques = []
         for i, c in enumerate(doc.calques):
             genre = ("group" if c.groupe else "adjustment" if c.reglage is not None else "text" if c.texte is not None
-                     else "shape" if c.forme is not None else "brush" if c.pinceau is not None
+                     else "svg" if c.forme is not None and c.forme.svg else "shape" if c.forme is not None else "brush" if c.pinceau is not None
                      else "fill" if c.remplissage is not None else "pixels")
             e = {"index": i, "name": c.nom, "kind": genre, "visible": c.visible,
                  "opacity": round(c.opacite * 100), "locked": c.verrou, "blend_mode": c.mode}

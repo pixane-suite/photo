@@ -594,6 +594,76 @@ ok(err and "unsaved" in c[0]["text"] and len(f.documents) == n_avant + 1, "close
 c, err, _ = outil("close_image", discard=True)
 ok(not err and len(f.documents) == n_avant, f"close_image discard ({c[0]['text'][:60]})")
 
+# ---- titres vectoriels : texte stylé, styles de calque, rectangle arrondi, SVG
+import tempfile  # noqa: E402
+from pixane import calque_forme as _cf  # noqa: E402
+c, err, _ = outil("new_image", width=800, height=400)
+c, err, _ = outil("add_text", text="CANDY", size=120, color="#FFD43B", outline_color="#E8590C", outline_width=8,
+                  shadow_distance=10, shadow_blur=6, shadow_opacity=50, background_color="#1A1A40",
+                  background_padding=20, background_radius=30)
+t = f.doc.calque_actif.texte
+ok(not err and t.contour and abs(t.pct(t.contour_epaisseur) - 8) < 0.01 and t.ombre and t.fond
+   and abs(t.pct(t.fond_arrondi) - 30) < 0.01 and abs(QColor(t.ombre_couleur).alphaF() - 0.5) < 0.01,
+   f"add_text : contour, ombre, fond arrondi ({c[0]['text'][:50]})")
+c, err, _ = outil("edit_text", outline_color="none", shadow=False, background=False, curve=60)
+t = f.doc.calque_actif.texte
+ok(not err and not t.contour and not t.ombre and not t.fond and t.courbe == 60, "edit_text : effets enlevés, courbe")
+c, err, _ = outil("edit_text", path=[[100, 350], [700, 50]])
+t = f.doc.calque_actif.texte
+ok(not err and len(t.trace) >= 2 and t.courbe == 0, f"edit_text : texte sur une diagonale ({len(t.trace)} points)")
+i_texte = f.doc.actif
+c, err, _ = outil("layer_style", effects=[{"type": "stroke", "color": "#E8590C", "size": 8},
+                                          {"type": "extrusion", "color": "#E8590C", "end_color": "#9C3600", "depth": 16},
+                                          {"type": "drop_shadow", "distance": 10, "size": 16, "opacity": 45, "angle": 135}])
+st = f.doc.calques[i_texte].style
+ok(not err and st is not None and [e.type for e in st.effets] == ["contour", "extrusion", "ombre"]
+   and st.effets[1].r("profondeur") == 16 and st.effets[2].r("global") is False, f"layer_style : 3 effets ({c[0]['text'][:60]})")
+c, err, _ = outil("layer_style", add=True, effects=[{"type": "gradient_overlay", "colors": ["#FFE066", "#FF922B"]}])
+ok(not err and len(f.doc.calques[i_texte].style.effets) == 4, "layer_style add : dégradé ajouté")
+c, err, _ = outil("layer_style", effects=[{"type": "stroke", "position": "everywhere"}])
+ok(err and "position" in c[0]["text"], "layer_style : valeur inconnue refusée")
+c, err, _ = outil("layer_style", preset="nothing")
+ok(err and "Titre 3D" in c[0]["text"] or "3D" in c[0]["text"], "layer_style : liste des styles tout prêts")
+c, err, _ = outil("layer_style", clear=True)
+ok(not err and f.doc.calques[i_texte].style is None, "layer_style clear")
+c, err, _ = outil("draw_shape", type="rounded_rectangle", x=100, y=100, width=400, height=80, radius=40,
+                  fill_color="#FFFFFF", outline_color="#E8590C", thickness=6)
+fo = f.doc.calque_actif.forme
+ok(not err and fo.genre == "arrondi" and fo.remplissage and fo.contour and abs(fo.params["arrondi"] - 50) < 0.01,
+   f"draw_shape : rectangle arrondi, remplissage et contour ({c[0]['text'][:40]})")
+c, err, _ = outil("draw_shape", type="star", x=10, y=10, width=60, height=60, sides=6, fill_color="#FF0000")
+ok(not err and f.doc.calque_actif.forme.params["cotes"] == 6, "draw_shape : étoile à 6 branches")
+svg_essai = Path(tempfile.gettempdir()) / "pixane-essai-titre.svg"
+svg_essai.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50">'
+                     '<rect x="5" y="5" width="90" height="40" rx="12" fill="#ff8800"/>'
+                     '<circle cx="50" cy="25" r="15" fill="#2244ff"/></svg>', encoding="utf-8")
+c, err, _ = outil("import_layer", file=str(svg_essai), width=200, x=400, y=200)
+cs = f.doc.calque_actif
+ok(not err and cs.forme is not None and cs.forme.svg and "vector" in c[0]["text"], f"import_layer SVG : calque vectoriel ({c[0]['text'][:50]})")
+px = QColor(cs.image.pixel(400, 200))
+ok(px.blue() > 200 and px.red() < 80, f"SVG dessiné à sa place (centre bleu : {px.name()})")
+c, err, _ = outil("transform_layer", scale=400)
+cs = f.doc.calque_actif
+ok(not err and _cf.valide(cs) is not None and cs.forme.svg, f"SVG agrandi 4 fois : reste vectoriel ({c[0]['text'][:50] if c else ''})")
+from pixane.document import image_entiere as _ie
+_img, _x, _y = _ie(cs)
+bord = [QColor(cs.image.pixel(x, 200)).alpha() for x in range(0, 800)]
+nets = sum(1 for a, b in zip(bord, bord[1:]) if 30 < a < 225 and 30 < b < 225)
+ok(nets <= 4, f"SVG agrandi : bords nets (pixels flous en suite : {nets})")
+c, err, _ = outil("read_state")
+ok('"svg"' in c[0]["text"], "read_state : calque de genre svg")
+c, err, _ = outil("layer_style", effects=[{"type": "drop_shadow"}])
+ok(not err, "style de calque sur un calque SVG")
+projet = Path(tempfile.gettempdir()) / "pixane-essai-svg.piximg"
+projet.unlink(missing_ok=True)
+c, err, _ = outil("save_project", file=str(projet))
+from pixane.document import Document as _Doc
+relu = [k for k in _Doc.ouvrir(projet).calques if k.forme is not None and k.forme.svg]
+ok(not err and relu and relu[0].forme.svg == svg_essai.read_bytes(), "projet .piximg : le SVG est gardé")
+projet.unlink(missing_ok=True)
+svg_essai.unlink(missing_ok=True)
+c, err, _ = outil("close_image", discard=True)
+
 # ---- case décochée : serveur arrêté, le relais le dit
 QSettings("Pixane", "Pixane-essais-assistant").setValue(assistant.CLE, False)
 f.assistant.mettre_a_jour()

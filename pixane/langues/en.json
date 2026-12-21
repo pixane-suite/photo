@@ -2822,5 +2822,11 @@
  "Un assistant IA installé sur ce PC (Claude, Codex, Gemini CLI, LM Studio…) peut lire l'image et faire des retouches à votre demande. Seulement depuis cet ordinateur, avec une clé tirée au hasard ; chaque changement peut être annulé ou refusé.": "An AI assistant installed on this PC (Claude, Codex, Gemini CLI, LM Studio…) can read the image and edit it at your request. Only from this computer, with a random key; every change can be undone or refused.",
  "Laisser un assistant IA piloter Pixane Photo": "Let an AI assistant control Pixane Photo",
  "l'assistant IA choisit": "the AI assistant is choosing",
- "Texture d'à côté (sans IA)": "Texture from nearby (no AI)"
+ "Texture d'à côté (sans IA)": "Texture from nearby (no AI)",
+ "Couleur au fond": "Colour at the back",
+ "Couleur près des lettres": "Colour near the letters",
+ "Dessin SVG posé en calque vectoriel : net à toutes les tailles (Ctrl+T).": "SVG drawing placed as a vector layer: sharp at any size (Ctrl+T).",
+ "Extrusion 3D": "3D extrusion",
+ "Partir du contour (si le calque en a un à l'extérieur)": "Start from the stroke (if the layer has an outside one)",
+ "Titre 3D": "3D title"
 }

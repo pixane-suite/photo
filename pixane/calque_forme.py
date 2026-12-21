@@ -10,6 +10,10 @@ l'étoile se changent après coup. Une fois ses points modifiés à la main, la 
 
 Comme le calque de pinceau : le calque n'est un calque de forme que tant que son image est celle dessinée ici (même
 objet) ; une gomme, un filtre, l'IA… en font un calque d'image ordinaire.
+
+Calque SVG (genre « svg ») : la forme garde le fichier SVG lui-même (`svg`) ; params["t"] place le dessin (taille
+naturelle params["l"] × params["h"]) dans l'image. Il est redessiné net à chaque déplacement, agrandissement ou rotation ;
+ses tracés ne sont que son cadre (la Plume ne le modifie pas).
 """
 from __future__ import annotations
 
@@ -49,6 +53,7 @@ class Forme:
     genre: str = "plume"            # d'où vient la forme (nom du calque, rien d'autre)
     rendu: QImage | None = None     # l'image du calque dessinée d'après cette forme (même objet que Calque.image)
     params: dict | None = None      # forme d'un glissé : {genre, a, b, cotes, arrondi, creux, t} (voir plus haut)
+    svg: bytes | None = None        # calque SVG : le fichier (dessin vectoriel gardé tel quel)
 
     def avec(self, **changements) -> "Forme":
         return replace(self, rendu=None, **changements)
@@ -100,6 +105,9 @@ class Forme:
              "fleche": self.fleche, "genre": self.genre}
         if self.params:
             d["params"] = self.params
+        if self.svg:
+            import base64
+            d["svg"] = base64.b64encode(self.svg).decode("ascii")
         return d
 
     @classmethod
@@ -109,7 +117,18 @@ class Forme:
         return cls(traces=traces, remplissage=str(d.get("remplissage", "")), contour=str(d.get("contour", "")),
                    epaisseur=float(d.get("epaisseur", 4)), fleche=bool(d.get("fleche", False)),
                    genre=str(d.get("genre", "plume")),
-                   params=d["params"] if isinstance(d.get("params"), dict) else None)
+                   params=d["params"] if isinstance(d.get("params"), dict) else None,
+                   svg=_svg_depuis(d.get("svg")))
+
+
+def _svg_depuis(v) -> bytes | None:
+    if not v:
+        return None
+    import base64
+    try:
+        return base64.b64decode(v)
+    except ValueError:
+        return None
 
 
 def _depuis_liste(v) -> QTransform:
@@ -211,6 +230,8 @@ def avec_parametres(f: Forme, **changements) -> Forme:
     """La forme redessinée avec d'autres paramètres (cotes, arrondi, creux), à la même place."""
     if not f.params:
         return f
+    if f.svg:
+        return f
     p = dict(f.params, **changements)
     ch = chemin_genre(p["genre"], QPointF(*p["a"]), QPointF(*p["b"]), int(p.get("cotes", 5)),
                       float(p.get("arrondi", ARRONDI)), float(p.get("creux", CREUX)))
@@ -258,8 +279,56 @@ def _pointe(a: QPointF, b: QPointF, epaisseur: float) -> QPolygonF:
     return QPolygonF([b, b + QPointF(math.cos(g), math.sin(g)) * t, b + QPointF(math.cos(d), math.sin(d)) * t])
 
 
+_rendeurs: dict = {}
+
+
+def _rendeur_svg(donnees: bytes):
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtSvg import QSvgRenderer
+    r = _rendeurs.get(donnees)
+    if r is None:
+        if len(_rendeurs) > 16:
+            _rendeurs.clear()
+        r = QSvgRenderer(QByteArray(donnees))
+        _rendeurs[donnees] = r
+    return r
+
+
+def dessiner_svg(p: QPainter, f: Forme):
+    r = _rendeur_svg(f.svg)
+    if not r.isValid() or not f.params:
+        return
+    p.save()
+    p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+    p.setTransform(_depuis_liste(f.params.get("t")), True)
+    r.render(p, QRectF(0, 0, float(f.params.get("l", 1)), float(f.params.get("h", 1))))
+    p.restore()
+
+
+def depuis_svg(donnees: bytes, x: float, y: float, largeur: float, hauteur: float) -> Forme:
+    """Calque SVG : le dessin posé dans le rectangle (x, y, largeur, hauteur) de l'image."""
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtSvg import QSvgRenderer
+    r = QSvgRenderer(QByteArray(donnees))
+    if not r.isValid():
+        raise ValueError("SVG")
+    s = r.defaultSize()
+    l, h = float(s.width()), float(s.height())
+    if l <= 0 or h <= 0:
+        b = r.viewBoxF()
+        l, h = b.width() or 100.0, b.height() or 100.0
+    t = QTransform.fromScale(largeur / l, hauteur / h) * QTransform.fromTranslate(x, y)
+    cadre = QPainterPath()
+    cadre.addRect(QRectF(0, 0, l, h))
+    return Forme(traces_depuis_chemin(t.map(cadre)), "", "", 1.0, False, "svg",
+                 params={"genre": "svg", "l": l, "h": h, "t": _vers_liste(t)}, svg=bytes(donnees))
+
+
 def dessiner(p: QPainter, f: Forme):
     """La forme sur un peintre déjà placé (image du calque ou aperçu)."""
+    if f.svg:
+        dessiner_svg(p, f)
+        return
     p.setRenderHint(QPainter.Antialiasing)
     ch = f.chemin()
     if f.remplissage:
@@ -318,6 +387,8 @@ def calque(c, f: Forme, W: int, H: int):
 def deplacer_point(f: Forme, i: int, j: int, quoi: str, x: float, y: float, symetrique: bool = True) -> Forme:
     """Point j du sous-tracé i : quoi = "p" (le point et ses poignées), "a" ou "b" (une poignée ; l'autre suit en
     miroir si `symetrique` et si elle n'était pas un angle vif)."""
+    if f.svg:                                   # calque SVG : son cadre ne se modifie pas point par point
+        return f
     traces = [list(t) for t in f.traces]
     ferme, pts = traces[i]
     pts = list(pts)
@@ -367,6 +438,8 @@ def point_sur_contour(f: Forme, x: float, y: float, tolerance: float):
 
 def inserer_point(f: Forme, i: int, j: int, t: float) -> tuple[Forme, int]:
     """Nouveau point sur le segment j du sous-tracé i, à t (courbe coupée sans changer de forme). -> (forme, index)."""
+    if f.svg:
+        return f, j
     ferme, pts = f.traces[i]
     pts = list(pts)
     n = len(pts)
@@ -389,6 +462,8 @@ def inserer_point(f: Forme, i: int, j: int, t: float) -> tuple[Forme, int]:
 
 def supprimer_point(f: Forme, i: int, j: int) -> Forme | None:
     """Le point j du sous-tracé i enlevé. None : il ne resterait plus assez de points (la forme est à effacer)."""
+    if f.svg:
+        return f
     traces = list(f.traces)
     ferme, pts = traces[i]
     pts = list(pts)
@@ -404,6 +479,8 @@ def supprimer_point(f: Forme, i: int, j: int) -> Forme | None:
 
 def convertir_point(f: Forme, i: int, j: int) -> Forme:
     """Point en courbe -> angle vif (poignées rentrées) ; angle -> courbe douce (poignées vers ses voisins)."""
+    if f.svg:                                   # calque SVG : son cadre ne se modifie pas point par point
+        return f
     traces = list(f.traces)
     ferme, pts = traces[i]
     pts = list(pts)

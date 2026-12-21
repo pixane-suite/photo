@@ -2862,8 +2862,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return
         for u in urls:
             if sur_photo and not u.lower().endswith(projets):
+                from . import svg
+                if svg.est_svg(u) and self._poser_svg(u, pt):
+                    continue
                 try:
-                    from . import svg
                     cote = max(32, round(max(self.doc.taille()) / 2))    # dessin SVG : la moitié de la photo
                     lu = Document.ouvrir(u, svg.taille_dans(u, cote) if svg.est_svg(u) else None)
                 except Exception:                      # pas une image lisible : on essaie de l'ouvrir
@@ -2975,6 +2977,27 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             except ValueError:
                 pass
         self._poser_image(img, place, tr("Coller"))
+
+    def _poser_svg(self, chemin: str, pt: QPointF | None) -> bool:
+        """SVG glissé sur la photo : calque vectoriel (le fichier est gardé, net à toutes les tailles avec Ctrl+T).
+        False : SVG illisible ici (il est alors posé en pixels)."""
+        from . import calque_forme, svg
+        try:
+            donnees = svg.lire_donnees(chemin)
+            essai = calque_forme.depuis_svg(donnees, 0, 0, 1, 1)
+        except (OSError, ValueError):
+            return False
+        W, H = self.doc.taille()
+        l, h = essai.params["l"], essai.params["h"]
+        k = max(32, max(W, H) / 2) / max(l, h)                   # la moitié de la photo, comme une image glissée
+        c = pt if pt is not None else QPointF(W / 2, H / 2)
+        f = calque_forme.depuis_svg(donnees, c.x() - l * k / 2, c.y() - h * k / 2, l * k, h * k)
+        avant = self.doc.etat()
+        apres = self.doc.etat_nouvelle_forme(f, Path(chemin).stem)
+        self.historique.push(CommandeEtat(self.doc, avant, apres, tr("Glisser une image")))
+        self.statusBar().showMessage(tr("Dessin SVG posé en calque vectoriel : net à toutes les tailles (Ctrl+T)."),
+                                     8000)
+        return True
 
     def _poser_image(self, img: QImage, place: QPoint | None, titre: str, nom: str | None = None):
         """Image collée ou glissée : nouveau calque, à sa taille réelle (rien n'est réduit) ; ce qui dépasse de la
