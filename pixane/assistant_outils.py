@@ -411,7 +411,7 @@ class PiloteAssistant(OutilsCalques):
                   _schema({"factor": _i("2 or 4 (default 2)"),
                            "index": _i("Enlarge only this layer (index from read_state)"),
                            "fit_to_canvas": _s("With index: then size the layer to the image: contain (all of it "
-                                               "visible) or cover (fills the image)")}), True),
+                                               "visible) or cover (fills the image)"), **CHOIX}), True),
             Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
                   True),
             Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
@@ -826,17 +826,18 @@ class PiloteAssistant(OutilsCalques):
         ajuster = "contain" if ajuster is True else str(ajuster or "").lower()
         if ajuster and ajuster not in ("contain", "cover", "false"):
             raise _Echec("fit_to_canvas must be contain or cover.")
-        pile = self.f.historique
-        avant = pile.index()
-        self.f._upscale_calque(i, bornes, {"facteur": facteur, "net": False, "force": 0.0, "cible": "agrandi"},
-                               nouveau=False)
-        self._attendre()
-        if pile is not self.f.historique or pile.index() == avant:
-            raise _Echec("Upscale: not done (cancelled, or the AI engine is not ready — see read_state).")
-        texte = f"Upscale x{facteur} of layer {i}: done. " + self._place(i)
-        if ajuster in ("contain", "cover"):
-            texte += " Then fitted to the image: " + self._transform_layer({"index": i, "fit": ajuster}).texte
-        return Reponse(texte)
+        def ensuite() -> str:                    # après le choix de la proposition (tout de suite, ou pick_proposal)
+            texte = f"Upscale x{facteur} of layer {i}: " + self._place(i)
+            if ajuster in ("contain", "cover"):
+                try:
+                    texte += " Then fitted to the image: " + self._transform_layer({"index": i, "fit": ajuster}).texte
+                except _Echec:                   # déjà à la bonne taille
+                    texte += " It already fits the image."
+            return texte
+        return self._propositions(
+            lambda: self.f._upscale_calque(i, bornes, {"facteur": facteur, "net": False, "force": 0.0,
+                                                      "cible": "agrandi"}, nouveau=False),
+            "Upscale", a, ensuite)
 
     def _ai_denoise(self, a: dict) -> Reponse:
         self._doc()

@@ -281,7 +281,7 @@ ok(err and "larger" in c[0]["text"], "ai_outpaint plus petit : refusé")
 c, err, _ = outil("ai_edit", instruction="")
 ok(err, "ai_edit sans consigne : refusé")
 c, err, _ = outil("ai_upscale", index=k, factor=4)
-ok(vu.get("upscale") == (k, 4, "agrandi", False) and err, f"ai_upscale d'un calque : {vu.get('upscale')}")
+ok(vu.get("upscale") == (k, 4, "agrandi", False) and "no proposal" in c[0]["text"], f"ai_upscale d'un calque : {vu.get('upscale')}")
 f._lancer_agrandir, f._upscale_calque = lancer_agrandir, upscale_calque
 f.moteur.etat = etat_moteur
 app.processEvents()
@@ -458,6 +458,58 @@ ok(not err and f.historique.index() == avant_annule and (f.choix_ouvert is None 
    "cancel_proposals : rien de changé, fenêtre fermée")
 c, err, _ = outil("pick_proposal", n=1)
 ok(err and "No proposals window" in c[0]["text"], "pick_proposal sans fenêtre : message clair")
+# Upscale d'un calque : par les propositions aussi (la fenêtre bloquait l'assistant, 21/12/2026)
+lancer_upscale = f._upscale_calque
+f._upscale_calque = lambda i, bornes, v, nouveau=None: f._lancer("Upscale", False, lambda nom: ({}, ["x"]))
+c, err, _ = outil("ai_upscale", index=f.doc.actif, factor=2, fit_to_canvas="contain")
+ok(not err and "proposal(s) ready" in c[0]["text"], f"ai_upscale d'un calque : propositions ({c[0]['text'][:60] if c else c})")
+c, err, _ = outil("pick_proposal", n=1)
+ok(not err and "Upscale x2 of layer" in c[0]["text"] and ("fitted" in c[0]["text"] or "already fits" in c[0]["text"]),
+   f"ai_upscale : après le choix, remis à la taille de l'image ({c[0]['text'][:90] if c else c})")
+f._upscale_calque = lancer_upscale
+# une demande pendant qu'une autre attend une fenêtre : réponse « occupé » tout de suite (relais à plusieurs connexions)
+from PySide6.QtCore import QTimer as _QTimer
+
+
+def envoyer(methode, params):
+    compteur[0] += 1
+    d = {"jsonrpc": "2.0", "id": compteur[0], "method": methode, "params": params}
+    relais.stdin.write(json.dumps(d).encode() + b"\n")
+    relais.stdin.flush()
+    return compteur[0]
+
+
+occupe = {}
+limite_occupe = time.time() + 30
+
+
+def verifier_occupe():
+    for l in list(lignes):
+        r = json.loads(l)
+        if r.get("id") == occupe.get("id"):
+            occupe["r"] = r
+            occupe["t"] = time.time()
+            lignes.remove(l)
+    if "r" not in occupe and time.time() < limite_occupe:
+        _QTimer.singleShot(200, verifier_occupe)
+        return
+    w = QApplication.activeModalWidget()
+    if w is not None:
+        w.reject()
+
+
+def envoyer_occupe():
+    occupe["id"] = envoyer("tools/call", {"name": "read_state", "arguments": {}})
+    occupe["envoi"] = time.time()
+    _QTimer.singleShot(200, verifier_occupe)
+
+
+_QTimer.singleShot(1500, envoyer_occupe)
+c, err, _ = outil("ai_sharpen", choose="user")
+texte_occ = ((occupe.get("r") or {}).get("result") or {}).get("content", [{}])[0].get("text", "")
+ok("busy with ai_sharpen" in texte_occ and occupe["t"] - occupe["envoi"] < 5,
+   f"demande pendant une fenêtre ouverte : « occupé » tout de suite ({texte_occ[:70]})")
+ok(c and "cancelled" in c[0]["text"], "choose=user : l'utilisateur ferme la fenêtre, rien de changé")
 # ---- 21/12/2026 : Agrandir autour d'un calque, graisses, hauteur des capitales, noir et blanc gardé
 c, err, _ = outil("import_layer", file=sys.argv[1], fit="contain")
 k_img = f.doc.actif

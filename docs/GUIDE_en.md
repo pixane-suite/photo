@@ -1018,7 +1018,7 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   (all, rectangle, ellipse, invert), crop, resize, rotate, flip, apply **adjustments** and **filters**, add and set
   layers, add a **text**, use the AI tools that need no window (select subject, remove background, Upscale, reduce
   noise), undo and export a copy. For **Erase**, **Recover the background**, **Fill**, **Extend the image**, **Edit
-  with an instruction**, **Colorize** and **Sharpness**, the proposals window opens and **the assistant chooses by
+  with an instruction**, **Colorize**, **Sharpness** and the **Upscale of a layer**, the proposals window opens and **the assistant chooses by
   itself**: it looks at all the proposals, checks the details at 100 %, keeps the cleanest, or asks for more (or for
   variants of one proposal). If you tell it "I will choose", it lets you choose in the window.
 - **Its way of working**: it uses **Pixane Photo's own tools first** and looks at the result. If it is still not clean

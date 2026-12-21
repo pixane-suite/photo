@@ -16,6 +16,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -406,6 +407,7 @@ class Serveur(QObject):
         self._serveur: QTcpServer | None = None
         self._tampons: dict[QTcpSocket, bytes] = {}
         self._occupe = False                     # une demande est en cours (une image attendue…)
+        self._en_cours = None                    # (outil, début) de l'outil en train de travailler
         self._attente: set[QTcpSocket] = set()   # connexions dont une demande attend la fin de celle-ci
         self._presents: set[QTcpSocket] = set()  # connexions qui ont donné la bonne clé
         self.port = 0
@@ -493,8 +495,11 @@ class Serveur(QObject):
         if s not in self._tampons:
             return
         self._tampons[s] += bytes(s.readAll().data())
-        if self._occupe:                          # une demande est en cours : celle-ci passera juste après
-            self._attente.add(s)
+        if self._occupe:
+            if self._en_cours is not None:        # un outil travaille : on répond tout de suite (« occupé » pour un
+                self._traiter_tampon(s)           # autre outil, normalement pour le reste), sans rester bloqué derrière
+                return
+            self._attente.add(s)                  # sinon la demande passera juste après
             return
         self._occupe = True
         try:
@@ -603,12 +608,24 @@ class Serveur(QObject):
             args = p.get("arguments") or {}
             if not any(o.nom == nom for o in self.outils) or self.executer is None:
                 return _rpc_erreur(id_, -32602, f"Unknown tool: {nom}")
+            if self._en_cours is not None:         # un autre outil n'a pas fini (calcul de l'IA, fenêtre ouverte…)
+                autre, debut = self._en_cours
+                from PySide6.QtWidgets import QApplication
+                fen = QApplication.activeModalWidget()
+                fen = f' A window is open in Pixane Photo: "{fen.windowTitle()}".' if fen is not None else ""
+                return resultat({"content": [{"type": "text", "text":
+                                  f"Pixane Photo is still busy with {autre} (started {int(time.monotonic() - debut)} s "
+                                  f"ago).{fen} Nothing was done: wait a little and call {nom} again."}],
+                                 "isError": True})
             journal_bord.info(f"assistant : outil {nom} {json.dumps(args, ensure_ascii=False)[:600]}", "Assistant")
+            self._en_cours = (nom, time.monotonic())
             try:
                 r = self.executer(nom, args if isinstance(args, dict) else {})
             except Exception as e:                 # l'assistant voit que l'action n'a pas été faite
                 journal_bord.erreur(f"assistant : {nom} : {e!r}", "Assistant")
                 r = Reponse(f"Internal error in Pixane Photo: {e}", True)
+            finally:
+                self._en_cours = None
             contenu = [{"type": "text", "text": r.texte}]
             if r.png:
                 import base64

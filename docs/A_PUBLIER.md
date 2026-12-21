@@ -17,12 +17,15 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
   les outils IA du menu : Agrandir l'image (outpainting), Remplir, Modifier avec une consigne, Coloriser, Netteté,
   Sélectionner le ciel, Supprimer les personnes.
 - **Assistant IA : il choisit lui-même parmi les propositions** des outils IA (Effacer, Récupérer le fond, Remplir,
-  Agrandir, Modifier avec une consigne, Coloriser, Netteté) : il les voit toutes, vérifie à 100 %, garde la plus
+  Agrandir, Modifier avec une consigne, Coloriser, Netteté, Upscale d'un calque) : il les voit toutes, vérifie à 100 %, garde la plus
   propre ou en demande d'autres / des variantes (outils view_proposal, pick_proposal, more_proposals,
   cancel_proposals ; « choose: user » pour laisser choisir l'utilisateur). Nouvelle règle de travail : les outils de
   Pixane Photo d'abord ; s'ils ne suffisent pas, ses propres moyens, résultat remis comme calque (annulable).
 
 ## Corrections
+
+- **Assistant IA** : une demande envoyée pendant qu'une autre travaille (calcul de l'IA, fenêtre ouverte) reçoit tout
+  de suite « Pixane Photo est occupé par… » au lieu de rester bloquée derrière (relais à plusieurs connexions).
 
 - **Effacer / Récupérer le fond sur une photo noir et blanc** : ce que l'IA refait reste gris (un contour bleu-vert
   pouvait rester au bord de la zone, vu en 16 bits avec plusieurs rectangles).

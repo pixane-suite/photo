@@ -2,11 +2,14 @@
 Pixane Photo ouvert (serveur sur 127.0.0.1, voir assistant.py). Chaque ligne reçue (une demande JSON-RPC) est envoyée à
 Pixane Photo avec le jeton lu dans %LOCALAPPDATA%\\Pixane\\assistant\\pixane-photo.json ; la réponse est écrite sur une
 ligne. Rien d'autre n'est lu ni envoyé. Bibliothèque standard seulement (lancé seul, sans le reste de Pixane).
+Une demande qui arrive pendant qu'une autre travaille (calcul de l'IA) part tout de suite par une autre connexion :
+Pixane Photo répond alors « occupé » au lieu de la laisser attendre derrière (21/12/2026).
 Usage : python relais_mcp.py"""
 import http.client
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 ABSENT = ('Pixane Photo is not open, or the option "Let an AI assistant control Pixane Photo" is not ticked '
@@ -19,9 +22,13 @@ def fichier() -> Path:
     return Path(base) / "Pixane" / "assistant" / "pixane-photo.json"
 
 
+_ECRITURE = threading.Lock()
+
+
 def ecrire(o) -> None:
-    sys.stdout.buffer.write(json.dumps(o, ensure_ascii=False).encode("utf-8") + b"\n")
-    sys.stdout.buffer.flush()
+    with _ECRITURE:                              # réponses de plusieurs demandes en même temps : une ligne chacune
+        sys.stdout.buffer.write(json.dumps(o, ensure_ascii=False).encode("utf-8") + b"\n")
+        sys.stdout.buffer.flush()
 
 
 class Liaison:
@@ -71,8 +78,35 @@ class Liaison:
         return b"", "Pixane Photo does not answer."
 
 
+def traiter(liaison: Liaison, demande: bytes, o) -> None:
+    notification = not isinstance(o, dict) or "id" not in o
+    corps, probleme = liaison.envoyer(demande)
+    if notification:
+        return
+    if probleme and not corps:
+        ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme}})
+        return
+    if corps:
+        try:
+            ecrire(json.loads(corps.decode("utf-8")))
+        except (ValueError, UnicodeDecodeError):
+            ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme or
+                                                                   "Unreadable answer from Pixane Photo."}})
+
+
 def main() -> int:
-    liaison = Liaison()
+    libres = [Liaison()]                         # connexions libres (une de plus si toutes travaillent)
+    verrou = threading.Lock()
+
+    def lancer(demande: bytes, o) -> None:
+        with verrou:
+            liaison = libres.pop() if libres else Liaison()
+        try:
+            traiter(liaison, demande, o)
+        finally:
+            with verrou:
+                libres.append(liaison)
+
     for ligne in sys.stdin.buffer:
         demande = ligne.strip()
         if not demande:
@@ -82,19 +116,7 @@ def main() -> int:
         except (ValueError, UnicodeDecodeError):
             ecrire({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
             continue
-        notification = not isinstance(o, dict) or "id" not in o
-        corps, probleme = liaison.envoyer(demande)
-        if notification:
-            continue
-        if probleme and not corps:
-            ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme}})
-            continue
-        if corps:
-            try:
-                ecrire(json.loads(corps.decode("utf-8")))
-            except (ValueError, UnicodeDecodeError):
-                ecrire({"jsonrpc": "2.0", "id": o.get("id"), "error": {"code": -32000, "message": probleme or
-                                                                       "Unreadable answer from Pixane Photo."}})
+        threading.Thread(target=lancer, args=(demande, o), daemon=True).start()
     return 0
 
 

@@ -593,9 +593,10 @@ class OutilsCalques:
         c = self.f.choix_ouvert
         return c if c is not None and c.isVisible() else None
 
-    def _propositions(self, lancer, titre: str, a: dict) -> Reponse:
+    def _propositions(self, lancer, titre: str, a: dict, ensuite=None) -> Reponse:
         """Lance un outil IA à propositions. choose = "user" : l'utilisateur choisit (on attend) ; sinon la fenêtre
-        reste ouverte sans bloquer et l'assistant reçoit l'image des propositions (ou applique tout de suite la n°)."""
+        reste ouverte sans bloquer et l'assistant reçoit l'image des propositions (ou applique tout de suite la n°).
+        ensuite() -> texte : travail de plus après le choix (Upscale d'un calque : le remettre à la taille de l'image)."""
         f = self.f
         if self._choix_ouvert() is not None:
             raise Echec("A proposals window is already open: pick_proposal, more_proposals or cancel_proposals first.")
@@ -605,12 +606,13 @@ class OutilsCalques:
             choix = int(choix)
         pile = f.historique
         avant = pile.index()
+        self._ensuite_choix = ensuite
         if choix == "user":
             lancer()
             self._attendre()
             if pile is not f.historique or pile.index() == avant:
                 return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
-            return Reponse(f"{titre}: done, the user picked a result. " + self._taille_texte())
+            return Reponse(f"{titre}: done, the user picked a result. " + self._suite_choix())
         f._choix_pilote = True
         f.choix_ouvert = None
         try:
@@ -621,7 +623,8 @@ class OutilsCalques:
         c = self._choix_ouvert()
         if c is None:
             if pile is f.historique and pile.index() != avant:     # appliqué sans fenêtre de propositions
-                return Reponse(f"{titre}: done. " + self._taille_texte())
+                return Reponse(f"{titre}: done. " + self._suite_choix())
+            self._ensuite_choix = None
             return Reponse(f"{titre}: no proposal (cancelled by the user, failed, or nothing to do). See read_state.")
         if isinstance(choix, int):
             return self._pick_proposal({"n": choix})
@@ -632,6 +635,11 @@ class OutilsCalques:
     def _propositions_pretes(self) -> bool:
         c = self._choix_ouvert()
         return c is not None and bool(c.images) and not getattr(c, "_occupe", False)
+
+    def _suite_choix(self) -> str:
+        """Après le choix : le travail de plus (ensuite), sinon la taille de l'image."""
+        ensuite, self._ensuite_choix = getattr(self, "_ensuite_choix", None), None
+        return ensuite() if ensuite is not None else self._taille_texte()
 
     def _taille_texte(self) -> str:
         if not self.f.doc:
@@ -715,8 +723,9 @@ class OutilsCalques:
         f.choix_ouvert = None
         self._attendre()                 # travail de plus sur la proposition choisie (pleine définition)
         if pile is not f.historique or pile.index() == avant:
+            self._ensuite_choix = None
             return Reponse(f"Proposal {n} was picked but nothing changed (see read_state).", True)
-        return Reponse(f"Proposal {n} applied. " + self._taille_texte() + " Check it with view_image.")
+        return Reponse(f"Proposal {n} applied. " + self._suite_choix() + " Check it with view_image.")
 
     def _more_proposals(self, a: dict) -> Reponse:
         c = self._choix_ouvert()
@@ -749,6 +758,7 @@ class OutilsCalques:
             return Reponse("No proposals window is open.")
         c.reject()
         self.f.choix_ouvert = None
+        self._ensuite_choix = None
         return Reponse("Proposals window closed, nothing changed.")
 
     @staticmethod

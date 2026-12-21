@@ -1066,7 +1066,7 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   **réglages** et les **filtres**, ajouter et régler des calques, ajouter un **texte**, utiliser les outils IA sans
   fenêtre (sélectionner le sujet, supprimer l'arrière-plan, Upscale, réduire le bruit), annuler et exporter une
   copie. Pour **Effacer**, **Récupérer le fond**, **Remplir**, **Agrandir l'image**, **Modifier avec une consigne**,
-  **Coloriser** et **Netteté**, la fenêtre des propositions s'ouvre et **l'assistant choisit lui-même** : il regarde
+  **Coloriser**, **Netteté** et l'**Upscale d'un calque**, la fenêtre des propositions s'ouvre et **l'assistant choisit lui-même** : il regarde
   toutes les propositions, vérifie les détails à 100 %, garde la plus propre, ou en demande d'autres (ou des variantes
   d'une proposition). Si vous lui dites « c'est moi qui choisis », il vous laisse choisir dans la fenêtre.
 - **Sa façon de travailler** : il utilise **d'abord les outils de Pixane Photo** et regarde le résultat. Si ce n'est
