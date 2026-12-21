@@ -1065,8 +1065,14 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   sélectionner (tout, rectangle, ellipse, inverser), recadrer, changer la taille, tourner, retourner, appliquer les
   **réglages** et les **filtres**, ajouter et régler des calques, ajouter un **texte**, utiliser les outils IA sans
   fenêtre (sélectionner le sujet, supprimer l'arrière-plan, Upscale, réduire le bruit), annuler et exporter une
-  copie. Pour **Effacer**, **Récupérer le fond**, **Remplir** et **Agrandir l'image**, la fenêtre des propositions
-  s'ouvre : c'est vous qui choisissez.
+  copie. Pour **Effacer**, **Récupérer le fond**, **Remplir**, **Agrandir l'image**, **Modifier avec une consigne**,
+  **Coloriser** et **Netteté**, la fenêtre des propositions s'ouvre et **l'assistant choisit lui-même** : il regarde
+  toutes les propositions, vérifie les détails à 100 %, garde la plus propre, ou en demande d'autres (ou des variantes
+  d'une proposition). Si vous lui dites « c'est moi qui choisis », il vous laisse choisir dans la fenêtre.
+- **Sa façon de travailler** : il utilise **d'abord les outils de Pixane Photo** et regarde le résultat. Si ce n'est
+  toujours pas assez propre, il peut faire mieux par ses propres moyens sur votre PC (Claude Code, par exemple, avec un
+  petit programme), puis il remet le résultat dans l'image **comme un calque** : il reste annulable (Ctrl+Z) et il vous
+  dit ce qu'il a fait. Il ne touche jamais à vos fichiers d'origine.
 - Il travaille aussi **calque par calque** : transformer un calque (taille, place, rotation, miroir, comme Ctrl+T ;
   « tout visible » ou « remplir l'image »), faire un **Upscale d'un seul calque** puis le remettre aux proportions de
   l'image, changer la **taille de la zone de travail** sans étirer, **modifier un texte** existant (police, taille,

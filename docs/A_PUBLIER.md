@@ -15,7 +15,12 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
   des lettres, interligne, alignement), supprimer / monter / descendre / renommer un calque, importer une image comme
   calque, copier un calque vers une autre image, formes, polices installées, voir une zone à 100 % ou un calque seul. Et
   les outils IA du menu : Agrandir l'image (outpainting), Remplir, Modifier avec une consigne, Coloriser, Netteté,
-  Sélectionner le ciel, Supprimer les personnes (fenêtre des propositions : c'est l'utilisateur qui choisit).
+  Sélectionner le ciel, Supprimer les personnes.
+- **Assistant IA : il choisit lui-même parmi les propositions** des outils IA (Effacer, Récupérer le fond, Remplir,
+  Agrandir, Modifier avec une consigne, Coloriser, Netteté) : il les voit toutes, vérifie à 100 %, garde la plus
+  propre ou en demande d'autres / des variantes (outils view_proposal, pick_proposal, more_proposals,
+  cancel_proposals ; « choose: user » pour laisser choisir l'utilisateur). Nouvelle règle de travail : les outils de
+  Pixane Photo d'abord ; s'ils ne suffisent pas, ses propres moyens, résultat remis comme calque (annulable).
 
 ## Corrections
 

@@ -17,7 +17,8 @@ os.environ["PIXANE_REGLAGES"] = "Pixane-essais-assistant"   # ne touche pas aux 
 os.environ["LOCALAPPDATA"] = str(sortie / "localappdata")    # fichier de connexion et journaux à part
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QBuffer, QIODevice, QSettings
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
 from pixane import assistant
@@ -392,6 +393,65 @@ config = fichier.with_name("claude-code-photo.json")
 ok(bon and note.exists() and "--mcp-config" in note.read_text(errors="replace")
    and "pixane-photo" in json.loads(config.read_text(encoding="utf-8"))["mcpServers"], "ouvrir Claude Code : branché")
 subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)      # la console de l'essai
+
+# ---- propositions choisies par l'assistant (21/12/2026) : faux moteur qui rend des images unies
+from PySide6.QtGui import QColor as _QColor
+couleurs_essai = [_QColor(200, 30, 30), _QColor(30, 30, 200), _QColor(30, 160, 30), _QColor(220, 200, 20),
+                  _QColor(120, 40, 160), _QColor(20, 180, 180)]
+compte = {"n": 0}
+envoyer_image, executer_moteur, ia_nettete = f.moteur.envoyer_image, f.moteur.executer, f.ia_nettete
+
+
+def faux_executer(prompt, sorties, annuler, progres, morceaux=1):
+    for _i in range(2):
+        img = QImage(f.doc.image.size(), QImage.Format_ARGB32)
+        img.fill(couleurs_essai[compte["n"] % len(couleurs_essai)])
+        compte["n"] += 1
+        b = QBuffer()
+        b.open(QIODevice.WriteOnly)
+        img.save(b, "PNG")
+        yield f"Essai {compte['n']}", bytes(b.data())
+
+
+etat_moteur = getattr(f.moteur, "etat", "")
+f.moteur.etat = "prêt"
+f.moteur.envoyer_image = lambda donnees: "essai.png"
+f.moteur.executer = faux_executer
+f.ia_nettete = lambda: f._lancer("Essai", False, lambda nom: ({}, ["x"]))
+c, err, _ = outil("new_image", width=320, height=200, color="#808080")
+app.processEvents()
+c, err, _ = outil("ai_sharpen")
+images = [x for x in (c or []) if x.get("type") == "image"]
+ok(not err and "2 proposal(s) ready" in c[0]["text"] and images and f.choix_ouvert is not None
+   and f.choix_ouvert.isVisible(), f"propositions montrées à l'assistant : {c[0]['text'][:80] if c else c}")
+c, err, _ = outil("ai_erase")
+ok(err and "already open" in c[0]["text"], "autre outil IA pendant la fenêtre ouverte : refusé")
+c, err, _ = outil("view_proposal", n=2, x=0, y=0, width=50, height=40)
+ok(not err and any(x.get("type") == "image" for x in c), "view_proposal : une région à 100 %")
+c, err, _ = outil("more_proposals")
+ok(not err and "numbers 3 to 4" in c[0]["text"], f"more_proposals : {c[0]['text'][:60] if c else c}")
+avant_pick = f.historique.index()
+c, err, _ = outil("pick_proposal", n=3)
+app.processEvents()
+px = f.doc.image.pixelColor(5, 5)
+ok(not err and f.historique.index() != avant_pick and f.choix_ouvert is None
+   and (px.red(), px.green(), px.blue()) == (30, 160, 30), f"pick_proposal 3 appliquée : {px.name()}")
+avant_auto = f.historique.index()
+c, err, _ = outil("ai_sharpen", choose=2)
+app.processEvents()
+px = f.doc.image.pixelColor(5, 5)
+ok(not err and f.historique.index() != avant_auto and (px.red(), px.green(), px.blue()) == (20, 180, 180),
+   f"choose=2 : appliquée tout de suite ({px.name()})")
+avant_annule = f.historique.index()
+c, err, _ = outil("ai_sharpen")
+c, err, _ = outil("cancel_proposals")
+app.processEvents()
+ok(not err and f.historique.index() == avant_annule and (f.choix_ouvert is None or not f.choix_ouvert.isVisible()),
+   "cancel_proposals : rien de changé, fenêtre fermée")
+c, err, _ = outil("pick_proposal", n=1)
+ok(err and "No proposals window" in c[0]["text"], "pick_proposal sans fenêtre : message clair")
+f.moteur.envoyer_image, f.moteur.executer, f.ia_nettete = envoyer_image, executer_moteur, ia_nettete
+f.moteur.etat = etat_moteur
 
 # ---- case décochée : serveur arrêté, le relais le dit
 QSettings("Pixane", "Pixane-essais-assistant").setValue(assistant.CLE, False)

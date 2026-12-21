@@ -9,12 +9,19 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QFontDatabase
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from .assistant import Outil, Reponse
 from .langue import tr
+
+
+# choix de la proposition dans les outils IA à fenêtre (Effacer, Remplir, Agrandir, Modifier…)
+CHOIX = {"choose": {"description": "Who picks the result: \"assistant\" (default: the tool returns a picture of all the "
+                               "proposals; look at them, then call pick_proposal, more_proposals or cancel_proposals), "
+                               "a number (apply that proposal at once, 1 = first) or \"user\" (the user picks in the "
+                               "window; the tool waits)."}}
 
 
 class Echec(Exception):
@@ -106,7 +113,7 @@ def outils_calques() -> list[Outil]:
                        "opacity": _n("0 to 100 (default 100)"), "name": _s("Layer name")}, ["type", "x", "y"]), True),
         Outil("ai_outpaint", "AI (outpainting): make the canvas bigger and let the AI continue the picture beyond its "
               "edges (e.g. 1920 x 1080 from a square image). Give the new width / height, or the pixels to add on "
-              "each side. A window opens: the user picks one of the proposals (or cancels).",
+              "each side. Proposals are made: see the choose parameter.",
               _schema({"width": _i("New canvas width"), "height": _i("New canvas height"),
                        "anchor": _s("Where the original stays when width / height are given: center (default), "
                                     "left, right, top, bottom, top_left…"),
@@ -116,23 +123,38 @@ def outils_calques() -> list[Outil]:
                                    "layer)"),
                        "prompt": _s("Optional description of what to paint (any language)"),
                        "repair_edges": _b("Also redraw a damaged or blurred border of the photo if one is found "
-                                          "(default true)")}), True),
+                                          "(default true)"), **CHOIX}), True),
         Outil("ai_fill", "AI: fill the selection (select first) with what the prompt describes, or, without a prompt, "
-              "with what suits the surroundings. A window opens: the user picks one of the proposals.",
+              "with what suits the surroundings. Proposals are made: see the choose parameter.",
               _schema({"prompt": _s("What to paint in the selection (any language; empty = match the "
-                                    "surroundings)")}), True),
+                                    "surroundings)"), **CHOIX}), True),
         Outil("ai_edit", "AI (Flux Kontext): change the picture by an instruction (\"make it night\", \"remove the "
-              "glasses\", \"turn the car red\"…), inside the selection if there is one. A window opens: the user "
-              "picks one of the proposals.",
+              "glasses\", \"turn the car red\"…), inside the selection if there is one. Proposals are made: see the "
+              "choose parameter.",
               _schema({"instruction": _s("What to change (any language; English works best)"),
-                       "proposals": _i("Number of proposals, 1 to 4 (default 2)")}, ["instruction"]), True),
-        Outil("ai_colorize", "AI: colorize a black and white photo. A window opens: the user picks the result.", {},
-              True),
-        Outil("ai_sharpen", "AI: make the chosen layer sharper (inside the selection if any). A window opens: the "
-              "user picks the result.", {}, True),
+                       "proposals": _i("Number of proposals, 1 to 4 (default 2)"), **CHOIX}, ["instruction"]), True),
+        Outil("ai_colorize", "AI: colorize a black and white photo. Proposals are made: see the choose parameter.",
+              _schema(dict(CHOIX)), True),
+        Outil("ai_sharpen", "AI: make the chosen layer sharper (inside the selection if any). Proposals are made: see "
+              "the choose parameter.", _schema(dict(CHOIX)), True),
         Outil("ai_select_sky", "AI: select the sky of the image (the selection replaces the current one).", {}, True),
         Outil("ai_remove_people", "AI: find the people in the image; a window opens where the user ticks the ones to "
-              "remove, then the background behind them is rebuilt (the user picks the result).", {}, True),
+              "remove, then the background behind them is rebuilt.", _schema(dict(CHOIX)), True),
+        # fenêtre des propositions laissée ouverte pour l'assistant (choose = assistant)
+        Outil("view_proposal", "Look at one proposal of the open proposals window, whole or a region at 100 % (to "
+              "check details: edges, leftovers, texture).",
+              _schema({"n": _i("Proposal number (1 = first; 0 = the image before)"), "x": _i("Region left"),
+                       "y": _i("Region top"), "width": _i("Region width"), "height": _i("Region height")}, ["n"])),
+        Outil("pick_proposal", "Apply one proposal of the open proposals window (closes it). The user can still undo "
+              "it or refuse it in the panel \"Changements de l'assistant\".",
+              _schema({"n": _i("Proposal number (1 = first)")}, ["n"]), True),
+        Outil("more_proposals", "Compute more proposals in the open window: new ones from the original image, or, with "
+              "from, variants of one proposal (same overall shape, different details). Returns the picture of all "
+              "proposals.",
+              _schema({"from": _i("Make variants of this proposal (only for tools that allow it: erase, fill, "
+                                  "outpaint)"),
+                       "closeness": _i("With from: 0 = very close to it, 100 = freer (default 50)")})),
+        Outil("cancel_proposals", "Close the open proposals window without changing anything.", {}),
     ]
 
 
@@ -492,34 +514,184 @@ class OutilsCalques:
         if not barre.b_lancer.isEnabled():
             f._fin_agrandir()
             raise Echec("Nothing to add.")
-        pile = f.historique
-        avant = pile.index()
-        f._lancer_agrandir()
-        self._attendre()
-        if pile is not f.historique or pile.index() == avant:
-            return Reponse("Outpainting: the user cancelled, or nothing was changed.")
-        W, H = doc.taille()
-        return Reponse(f"Outpainting: done, the user picked a result. The image is now {W} x {H} px.")
+        return self._propositions(f._lancer_agrandir, "Outpainting", a)
 
     def _ai_fill(self, a: dict) -> Reponse:
         self._doc()
         self.f.texte_remplir.setText(str(a.get("prompt") or ""))
-        return self._fenetre_ia(self.f.ia_remplir, tr("Remplir"))
+        return self._fenetre_ia(self.f.ia_remplir, tr("Remplir"), a)
 
     # ------------------------------------------------------------------ IA : autres outils du menu IA
-    def _fenetre(self, lancer, titre: str, cadenas: bool = True) -> Reponse:
-        """Outil IA qui ouvre sa fenêtre (propositions, choix des personnes) : attend que l'utilisateur ait fini."""
+    def _fenetre(self, lancer, titre: str, a: dict | None = None, cadenas: bool = True) -> Reponse:
+        """Outil IA qui fait des propositions (voir _propositions)."""
         self._doc()
         if cadenas:
             self._sans_cadenas()
         self._moteur_pret()
-        pile = self.f.historique
+        return self._propositions(lancer, titre, a or {})
+
+    # ------------------------------------------------------------------ propositions choisies par l'assistant
+    def _choix_ouvert(self):
+        c = self.f.choix_ouvert
+        return c if c is not None and c.isVisible() else None
+
+    def _propositions(self, lancer, titre: str, a: dict) -> Reponse:
+        """Lance un outil IA à propositions. choose = "user" : l'utilisateur choisit (on attend) ; sinon la fenêtre
+        reste ouverte sans bloquer et l'assistant reçoit l'image des propositions (ou applique tout de suite la n°)."""
+        f = self.f
+        if self._choix_ouvert() is not None:
+            raise Echec("A proposals window is already open: pick_proposal, more_proposals or cancel_proposals first.")
+        choix = a.get("choose", "assistant")
+        choix = str(choix).strip().lower() if not isinstance(choix, (int, float)) or isinstance(choix, bool) else int(choix)
+        if isinstance(choix, str) and choix.isdigit():
+            choix = int(choix)
+        pile = f.historique
         avant = pile.index()
-        lancer()
-        self._attendre()
-        if pile is not self.f.historique or pile.index() == avant:
-            return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
-        return Reponse(f"{titre}: done, the user picked a result.")
+        if choix == "user":
+            lancer()
+            self._attendre()
+            if pile is not f.historique or pile.index() == avant:
+                return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
+            return Reponse(f"{titre}: done, the user picked a result. " + self._taille_texte())
+        f._choix_pilote = True
+        f.choix_ouvert = None
+        try:
+            lancer()
+            self._attendre(fini=self._propositions_pretes)
+        finally:
+            f._choix_pilote = False
+        c = self._choix_ouvert()
+        if c is None:
+            if pile is f.historique and pile.index() != avant:     # appliqué sans fenêtre de propositions
+                return Reponse(f"{titre}: done. " + self._taille_texte())
+            return Reponse(f"{titre}: no proposal (cancelled by the user, failed, or nothing to do). See read_state.")
+        if isinstance(choix, int):
+            return self._pick_proposal({"n": choix})
+        return self._planche(c, f"{titre}: {len(c.images)} proposal(s) ready, the window stays open in Pixane Photo. "
+                                "Look at them (view_proposal to check a region at 100 %), then pick_proposal with the "
+                                "best one, more_proposals if none is clean, or cancel_proposals.")
+
+    def _propositions_pretes(self) -> bool:
+        c = self._choix_ouvert()
+        return c is not None and bool(c.images) and not getattr(c, "_occupe", False)
+
+    def _taille_texte(self) -> str:
+        if not self.f.doc:
+            return ""
+        w, h = self.f.doc.taille()
+        return f"The image is {w} x {h} px."
+
+    def _vue_proposition(self, c, n: int) -> QImage:
+        if n == 0:
+            return c.original
+        if not 1 <= n <= len(c.images):
+            raise Echec(f"There are {len(c.images)} proposal(s): give n from 1 to {len(c.images)} (0 = before).")
+        img = c.images[n - 1]
+        return c.vue(img) if c.vue is not None else img
+
+    def _planche(self, c, texte: str) -> Reponse:
+        """Une image de toutes les propositions, numérotées (0 = avant), pour que l'assistant les compare."""
+        from .assistant_outils import _png
+        imgs = [self._vue_proposition(c, n) for n in range(len(c.images) + 1)]
+        cols = 3 if len(imgs) > 4 else 2
+        lignes = (len(imgs) + cols - 1) // cols
+        ref = imgs[0]
+        lc = 520
+        hc = max(1, round(lc * ref.height() / max(1, ref.width())))
+        if hc > 520:
+            hc = 520
+            lc = max(1, round(hc * ref.width() / max(1, ref.height())))
+        marge = 6
+        planche = QImage(cols * (lc + marge) + marge, lignes * (hc + marge) + marge, QImage.Format_RGB32)
+        planche.fill(QColor(40, 40, 40))
+        p = QPainter(planche)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        police = QFont()
+        police.setPixelSize(22)
+        police.setBold(True)
+        p.setFont(police)
+        for n, img in enumerate(imgs):
+            x = marge + (n % cols) * (lc + marge)
+            y = marge + (n // cols) * (hc + marge)
+            r = img.scaled(lc, hc, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            p.drawImage(x + (lc - r.width()) // 2, y + (hc - r.height()) // 2, r)
+            etiquette = "0 before" if n == 0 else str(n)
+            rect = QRect(x + 4, y + 4, 22 + 14 * len(etiquette), 30)
+            p.fillRect(rect, QColor(0, 0, 0, 190))
+            p.setPen(QColor(255, 255, 255))
+            p.drawText(rect, Qt.AlignCenter, etiquette)
+        p.end()
+        noms = "; ".join(f"{i + 1} = {c.vignettes.item(i).text()}" for i in range(c.vignettes.count()))
+        return Reponse(f"{texte} Proposals: {noms}. In the picture, 0 is the image before.",
+                       png=_png(planche))
+
+    def _view_proposal(self, a: dict) -> Reponse:
+        from .assistant_outils import _png
+        c = self._choix_ouvert()
+        if c is None:
+            raise Echec("No proposals window is open.")
+        img = self._vue_proposition(c, int(a["n"]))
+        if a.get("width") and a.get("height"):
+            r = QRect(int(a.get("x") or 0), int(a.get("y") or 0), int(a["width"]), int(a["height"])).intersected(img.rect())
+            if r.isEmpty():
+                raise Echec(f"The region is outside the image ({img.width()} x {img.height()} px).")
+            img = img.copy(r)
+            if max(img.width(), img.height()) > 1600:
+                img = img.scaled(1600, 1600, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        elif max(img.width(), img.height()) > 1600:
+            img = img.scaled(1600, 1600, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        return Reponse(f"Proposal {a['n']} ({img.width()} x {img.height()} px shown).", png=_png(img))
+
+    def _pick_proposal(self, a: dict) -> Reponse:
+        f = self.f
+        c = self._choix_ouvert()
+        if c is None:
+            raise Echec("No proposals window is open.")
+        n = int(a["n"])
+        if not 1 <= n <= len(c.images):
+            raise Echec(f"There are {len(c.images)} proposal(s): give n from 1 to {len(c.images)}.")
+        pile = f.historique
+        avant = pile.index()
+        c.vignettes.setCurrentRow(n - 1)
+        c.accept()
+        f.choix_ouvert = None
+        self._attendre()                 # travail de plus sur la proposition choisie (pleine définition)
+        if pile is not f.historique or pile.index() == avant:
+            return Reponse(f"Proposal {n} was picked but nothing changed (see read_state).", True)
+        return Reponse(f"Proposal {n} applied. " + self._taille_texte() + " Check it with view_image.")
+
+    def _more_proposals(self, a: dict) -> Reponse:
+        c = self._choix_ouvert()
+        if c is None:
+            raise Echec("No proposals window is open.")
+        if getattr(c, "_occupe", False):
+            raise Echec("Proposals are still being computed: wait, then call more_proposals again.")
+        avant = len(c.images)
+        if a.get("from") is not None:
+            n = int(a["from"])
+            if not c.zone_variante.isVisibleTo(c):
+                raise Echec("This tool cannot make variants: call more_proposals without from.")
+            if not 1 <= n <= len(c.images):
+                raise Echec(f"There are {len(c.images)} proposal(s): give from 1 to {len(c.images)}.")
+            c.vignettes.setCurrentRow(n - 1)
+            c.proche_libre.setValue(max(0, min(100, int(a.get("closeness", 50)))))
+            c._variante()
+        else:
+            c._autres()
+        self._attendre(fini=lambda: self._choix_ouvert() is None or not getattr(c, "_occupe", False))
+        if self._choix_ouvert() is None:
+            return Reponse("The proposals window was closed (by the user?).", True)
+        if len(c.images) == avant:
+            return Reponse("No new proposal: " + (c.etat.text() or "cancelled or failed."), True)
+        return self._planche(c, f"{len(c.images) - avant} new proposal(s) (numbers {avant + 1} to {len(c.images)}).")
+
+    def _cancel_proposals(self, a: dict) -> Reponse:
+        c = self._choix_ouvert()
+        if c is None:
+            return Reponse("No proposals window is open.")
+        c.reject()
+        self.f.choix_ouvert = None
+        return Reponse("Proposals window closed, nothing changed.")
 
     @staticmethod
     def _kontext_la():
@@ -559,18 +731,18 @@ class OutilsCalques:
                       placer=lambda image: modifier_ia.etat(doc, prep, image, tr("Modifié")),
                       vue=lambda img: modifier_ia.vue(prep, img, visible), nom_calque=tr("Modifié"),
                       suffixe=tr("_modifie"), duree="kontext")
-        return self._fenetre(lancer, titre)
+        return self._fenetre(lancer, titre, a)
 
     def _ai_colorize(self, a: dict) -> Reponse:
         self._kontext_la()
-        return self._fenetre(self.f.ia_coloriser, tr("Coloriser"))
+        return self._fenetre(self.f.ia_coloriser, tr("Coloriser"), a)
 
     def _ai_sharpen(self, a: dict) -> Reponse:
-        return self._fenetre(self.f.ia_nettete, tr("Netteté (IA)"))
+        return self._fenetre(self.f.ia_nettete, tr("Netteté (IA)"), a)
 
     def _ai_remove_people(self, a: dict) -> Reponse:
         self._sam_la()
-        return self._fenetre(self.f.ia_supprimer_personnes, tr("Supprimer les personnes"))
+        return self._fenetre(self.f.ia_supprimer_personnes, tr("Supprimer les personnes"), a)
 
     def _ai_select_sky(self, a: dict) -> Reponse:
         doc = self._doc()

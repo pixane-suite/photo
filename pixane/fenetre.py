@@ -302,6 +302,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._init_onglets()
         self.moteur = Moteur()
         self._taches = set()
+        self._choix_pilote = False      # l'assistant IA choisit lui-même la proposition (voir _lancer)
+        self.choix_ouvert = None        # fenêtre des propositions laissée ouverte pour l'assistant
         self._icones = []            # (objet, nom d'icône) à redessiner quand le thème change
         self.mode_theme = self.reglages.value("theme", theme.AUTO)
         self.couleurs = theme.appliquer(QApplication.instance(), self.mode_theme)
@@ -4994,7 +4996,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             if suite_auto > 0 and res:
                 restant["n"] = suite_auto
                 QTimer.singleShot(0, lambda: (choix.occupe(True, tr("Calcul de la proposition suivante…")), autres()))
-            if choix.exec() and choix.choix() is not None:
+            def choisi(ok):
+                if not (ok and choix.choix() is not None):
+                    annuler.set()
+                    return
                 def fin(image):
                     self._appliquer_resultat(doc, image, titre, placer, nom_calque, zone, trous)
                     if etape is not None:                # enregistrable dans une action (panneau Actions)
@@ -5009,7 +5014,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     affiner(choix.choix(), fin)
                 else:
                     fin(choix.choix())
-            annuler.set()
+                annuler.set()
+            # piloté par l'assistant IA : la fenêtre reste ouverte sans bloquer (il regarde les propositions, puis en
+            # choisit une avec pick_proposal) ; sinon on attend le choix de l'utilisateur, comme avant
+            if self._choix_pilote:
+                self.choix_ouvert = choix
+                choix.finished.connect(choisi)
+                choix.open()
+            else:
+                choisi(choix.exec())
 
         def premier_echec(message):
             attente.hide()

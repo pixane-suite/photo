@@ -1017,8 +1017,14 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
 - The assistant can: read the image (size, layers, selection), **look** at it, open an image or create one, select
   (all, rectangle, ellipse, invert), crop, resize, rotate, flip, apply **adjustments** and **filters**, add and set
   layers, add a **text**, use the AI tools that need no window (select subject, remove background, Upscale, reduce
-  noise), undo and export a copy. For **Erase**, **Recover the background**, **Fill** and **Extend the image**, the
-  proposals window opens: you choose.
+  noise), undo and export a copy. For **Erase**, **Recover the background**, **Fill**, **Extend the image**, **Edit
+  with an instruction**, **Colorize** and **Sharpness**, the proposals window opens and **the assistant chooses by
+  itself**: it looks at all the proposals, checks the details at 100 %, keeps the cleanest, or asks for more (or for
+  variants of one proposal). If you tell it "I will choose", it lets you choose in the window.
+- **Its way of working**: it uses **Pixane Photo's own tools first** and looks at the result. If it is still not clean
+  enough, it can do better with its own means on your PC (Claude Code, for example, with a small program), then it
+  brings the result back into the image **as a layer**: it can still be undone (Ctrl+Z) and it tells you what it did.
+  It never changes your original files.
 - It also works **layer by layer**: transform a layer (size, place, rotation, flip, like Ctrl+T; "all visible" or
   "fill the image"), **Upscale a single layer** then bring it back to the image's proportions, change the **canvas
   size** without stretching, **edit an existing text** (font, size, colour, letter spacing, line spacing, alignment),

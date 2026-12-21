@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication, QDockWidget, QHBoxLayout, QLabel, Q
 
 from . import assistant
 from .assistant import Outil, Reponse
-from .assistant_calques import TEXTE, Echec as _Echec, OutilsCalques, outils_calques
+from .assistant_calques import CHOIX, TEXTE, Echec as _Echec, OutilsCalques, outils_calques
 from .composition import MODES as MODES_FUSION
 from .langue import tr
 
@@ -29,8 +29,15 @@ INSTRUCTIONS = (
     "image, from the top-left corner. Adjustments and filters apply to the chosen layer, inside the selection if there "
     "is one. Every change is in the editor's undo history (Ctrl+Z) and listed in the panel \"Changements de "
     "l'assistant\" where the user can keep or refuse them all. Files must be given as full Windows paths. Erasing an "
-    "object (ai_erase, ai_remove_object) needs a selection around it and opens a window where the user picks the "
-    "result; so do ai_fill, ai_outpaint, ai_edit and the other AI tools that say so. Most tools act on one layer (index from read_state, default the chosen "
+    "object (ai_erase, ai_remove_object) needs a selection around it, a little larger than the object. The AI tools "
+    "that make proposals (ai_erase, ai_remove_object, ai_fill, ai_outpaint, ai_edit, ai_colorize, ai_sharpen, "
+    "ai_remove_people) return a picture of all the proposals: compare them, check the best ones with view_proposal "
+    "(region at 100 %), then pick_proposal, more_proposals (new ones, or variants of one) or cancel_proposals. "
+    "WAY OF WORKING: always use Pixane Photo's own tools first and check the result with view_image (region at "
+    "100 %). Only if it is still not clean enough after more proposals or variants, you may do better with your own "
+    "means on this computer (for example a Python script), save the result as a PNG file and bring it back with "
+    "import_layer, so that it stays in the undo history; tell the user what you did and why. Never change the "
+    "user's original files. Most tools act on one layer (index from read_state, default the chosen "
     "layer): transform_layer resizes and places a layer without changing the image size, canvas_size changes the "
     "image size without stretching. Use view_image with region to check details at 100 %. Answer the user in their "
     "language.")
@@ -251,6 +258,10 @@ class PiloteAssistant(OutilsCalques):
         avant = (pile, pile.index()) if pile is not None else None
         self._avant_force = None
         try:
+            ouvert = f.choix_ouvert
+            if outil.modifie and nom != "pick_proposal" and ouvert is not None and ouvert.isVisible():
+                raise _Echec("A proposals window is already open in Pixane Photo: pick_proposal, more_proposals or "
+                             "cancel_proposals first.")
             r = getattr(self, "_" + nom)(args)
         except _Echec as e:
             r = Reponse(str(e), True)
@@ -298,8 +309,9 @@ class PiloteAssistant(OutilsCalques):
             raise _Echec(f"{titre}: nothing to do here (see read_state).")
         self.f.historique.push(CommandeEtat(doc, doc.etat(), apres, titre))
 
-    def _attendre(self, limite: float = 3500.0):
-        """Attend la fin d'un travail lancé (calcul de l'IA, fenêtre des propositions) sans bloquer l'interface."""
+    def _attendre(self, limite: float = 3500.0, fini=None):
+        """Attend la fin d'un travail lancé (calcul de l'IA, fenêtre des propositions) sans bloquer l'interface.
+        fini() : s'arrêter plus tôt (propositions prêtes pour l'assistant)."""
         from .dialogues import Attente
         boucle = QEventLoop()
         debut = time.monotonic()
@@ -307,7 +319,7 @@ class PiloteAssistant(OutilsCalques):
         def regarder():
             occupe = bool(self.f._taches) or QApplication.activeModalWidget() is not None or any(
                 isinstance(w, Attente) and w.isVisible() for w in QApplication.topLevelWidgets())
-            if not occupe or time.monotonic() - debut > limite:
+            if not occupe or (fini is not None and fini()) or time.monotonic() - debut > limite:
                 boucle.quit()
             else:
                 QTimer.singleShot(250, regarder)
@@ -403,11 +415,11 @@ class PiloteAssistant(OutilsCalques):
             Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
                   True),
             Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
-                  "rebuild what was behind. A window opens: the user picks one of the proposals (or cancels).", {},
+                  "rebuild what was behind. Proposals are made: see the choose parameter.", _schema(dict(CHOIX)),
                   True),
             Outil("ai_remove_object", "AI: remove the selected object or person with its shadow and recover the "
-                  "background hidden behind it (best for big objects). A window opens: the user picks the result.",
-                  {}, True),
+                  "background hidden behind it (best for big objects). Proposals are made: see the choose parameter.",
+                  _schema(dict(CHOIX)), True),
         ] + outils_calques()
 
     def _read_state(self, a: dict) -> Reponse:
@@ -831,30 +843,24 @@ class PiloteAssistant(OutilsCalques):
         self._moteur_pret()
         return Reponse(self._action({"genre": "ia", "quoi": "debruiter"}, tr("Réduire le bruit")))
 
-    def _fenetre_ia(self, lancer, titre: str) -> Reponse:
+    def _fenetre_ia(self, lancer, titre: str, a: dict | None = None) -> Reponse:
         doc = self._doc()
         self._sans_cadenas()
         self._moteur_pret()
         if doc.selection_vide():
             raise _Echec("Select the object first (select with a rectangle or an ellipse a little larger than it, "
                          "or ai_select_subject).")
-        pile = self.f.historique
-        avant = pile.index()
-        lancer()
-        self._attendre()
-        if pile is not self.f.historique or pile.index() == avant:
-            return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
-        return Reponse(f"{titre}: done, the user picked a result.")
+        return self._propositions(lancer, titre, a or {})
 
     def _ai_erase(self, a: dict) -> Reponse:
-        return self._fenetre_ia(self.f.ia_effacer, tr("Effacer"))
+        return self._fenetre_ia(self.f.ia_effacer, tr("Effacer"), a)
 
     def _ai_remove_object(self, a: dict) -> Reponse:
         from . import recettes
         if not recettes.fond_disponible():
             raise _Echec("\"Recover the background\" (Qwen-Image-Edit) is not installed: use ai_erase, or the user "
                          "can install it (AI > Install or complete the AI engine).")
-        return self._fenetre_ia(self.f.ia_recuperer_fond, tr("Récupérer le fond"))
+        return self._fenetre_ia(self.f.ia_recuperer_fond, tr("Récupérer le fond"), a)
 
 
 def _etat_selection(doc, quoi: str):
