@@ -55,10 +55,22 @@ ALIGNEMENTS = {"left": "gauche", "center": "centre", "centre": "centre", "right"
 PLACES = {"center", "centre", "middle", "top", "bottom", "left", "right"}
 FITS = ("contain", "cover", "width", "height")
 
+GRAISSES = {"thin": 100, "hairline": 100, "extralight": 200, "ultralight": 200, "light": 300, "regular": 400,
+            "normal": 400, "book": 400, "medium": 500, "semibold": 600, "demibold": 600, "bold": 700,
+            "extrabold": 800, "ultrabold": 800, "black": 900, "heavy": 900}
+
 # paramètres communs à add_text et edit_text
 TEXTE = {"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the text block, pixels"),
-         "y": _n("Centre, pixels"), "size": _n("Letter height in pixels"), "color": _s("#RRGGBB"),
-         "font": _s("Font family (see list_fonts; default Segoe UI)"), "bold": _b("Bold"), "italic": _b("Italic"),
+         "y": _n("Centre, pixels"),
+         "size": _n("Font size in pixels (the body size: capital letters are about 65 to 75 % of it)"),
+         "cap_height": _n("Instead of size: wanted height of the capital letters, in pixels (size is computed for "
+                          "this font)"),
+         "color": _s("#RRGGBB"),
+         "font": _s("Font family (see list_fonts; default Segoe UI)"),
+         "bold": _b("Bold (default false)"),
+         "weight": _s("Exact weight: 100 to 900, or thin, extralight, light, regular, medium, semibold, bold, extrabold, "
+                      "black (see list_fonts with family for the weights this font has)"),
+         "italic": _b("Italic"),
          "angle": _n("Rotation in degrees"),
          "letter_spacing": _n("Extra space between letters, in pixels (0 = normal, negative = tighter)"),
          "line_spacing": _n("Distance from one line to the next, x the letter height (default 1.2)"),
@@ -91,8 +103,10 @@ def outils_calques() -> list[Outil]:
               True),
         Outil("edit_text", "Change an existing text layer. Only the parameters given change.",
               _schema(dict({"index": _i("Index of the text layer (default: the chosen layer)")}, **TEXTE)), True),
-        Outil("list_fonts", "List the font families installed on this computer.",
-              _schema({"filter": _s("Only families whose name contains this (e.g. condensed, serif)")})),
+        Outil("list_fonts", "List the font families installed on this computer, or, with family, the styles and "
+              "weights of one family.",
+              _schema({"filter": _s("Only families whose name contains this (e.g. condensed, serif)"),
+                       "family": _s("Give the styles of this family (name, weight 100 to 900, italic)")})),
         Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer).",
               _schema({"file": _s("Full path of the image"), "x": _n("Centre, pixels (default: centre of the image)"),
                        "y": _n("Centre, pixels"), "fit": _s("Optional size: contain, cover, width or height of the "
@@ -113,7 +127,9 @@ def outils_calques() -> list[Outil]:
                        "opacity": _n("0 to 100 (default 100)"), "name": _s("Layer name")}, ["type", "x", "y"]), True),
         Outil("ai_outpaint", "AI (outpainting): make the canvas bigger and let the AI continue the picture beyond its "
               "edges (e.g. 1920 x 1080 from a square image). Give the new width / height, or the pixels to add on "
-              "each side. Proposals are made: see the choose parameter.",
+              "each side. A layer that does not cover the whole image (a square cover placed in a 16:9 image) is also "
+              "continued into the empty part around it: give its index and fill_canvas true to do only that, without "
+              "changing the image size. Proposals are made: see the choose parameter.",
               _schema({"width": _i("New canvas width"), "height": _i("New canvas height"),
                        "anchor": _s("Where the original stays when width / height are given: center (default), "
                                     "left, right, top, bottom, top_left…"),
@@ -121,6 +137,8 @@ def outils_calques() -> list[Outil]:
                        "left": _i("Pixels added on the left"), "right": _i("Pixels added on the right"),
                        "index": _i("Layer to continue (default: the chosen layer, or the whole image if it has one "
                                    "layer)"),
+                       "fill_canvas": _b("Fill the empty (transparent) part around the layer up to the image edges, "
+                                         "without changing the image size"),
                        "prompt": _s("Optional description of what to paint (any language)"),
                        "repair_edges": _b("Also redraw a damaged or blurred border of the photo if one is found "
                                           "(default true)"), **CHOIX}), True),
@@ -347,6 +365,29 @@ class OutilsCalques:
             ch["police"] = familles[police.lower()]
         if a.get("bold") is not None:
             ch["gras"] = bool(a["bold"])
+            ch["graisse"] = 0
+        if a.get("weight") not in (None, ""):
+            g = GRAISSES.get(str(a["weight"]).strip().lower().replace("-", "").replace(" ", ""))
+            if g is None:
+                try:
+                    g = int(round(float(a["weight"]) / 100)) * 100
+                except ValueError:
+                    g = 0
+            if not 100 <= g <= 900:
+                raise Echec("weight must be 100 to 900, or thin, extralight, light, regular, medium, semibold, bold, "
+                            "extrabold, black.")
+            ch["graisse"], ch["gras"] = g, g >= 600
+        if a.get("cap_height"):
+            from .texte import police as police_texte
+            from PySide6.QtGui import QFontMetricsF
+            essai = replace(t, **{**ch, "taille": 1000.0})
+            cap = QFontMetricsF(police_texte(essai)).capHeight()
+            if cap <= 0:
+                raise Echec("This font does not give its capital height: use size.")
+            taille_cap = float(a["cap_height"]) * 1000 / cap
+            if not 1 <= taille_cap <= 5000:
+                raise Echec("cap_height is too small or too big.")
+            ch["taille"] = round(taille_cap, 2)
         if a.get("italic") is not None:
             ch["italique"] = bool(a["italic"])
         if a.get("line_spacing") is not None:
@@ -376,6 +417,15 @@ class OutilsCalques:
         return Reponse(f"Text layer {i} changed. " + self._place(i))
 
     def _list_fonts(self, a: dict) -> Reponse:
+        if a.get("family"):
+            familles = {f.lower(): f for f in QFontDatabase.families()}
+            fam = familles.get(str(a["family"]).lower())
+            if fam is None:
+                raise Echec(f"Font not installed: {a['family']} (see list_fonts).")
+            styles = [{"style": s, "weight": int(QFontDatabase.weight(fam, s)), "italic": QFontDatabase.italic(fam, s)}
+                      for s in QFontDatabase.styles(fam)]
+            return Reponse(json.dumps({"family": fam, "styles": styles}, ensure_ascii=False)
+                           + " Use weight (and italic) in add_text / edit_text to get one of these styles.")
         filtre = str(a.get("filter") or "").lower()
         familles = sorted({f for f in QFontDatabase.families() if not f.startswith("@") and filtre in f.lower()},
                           key=str.lower)
@@ -496,9 +546,14 @@ class OutilsCalques:
         if a.get("height"):
             dh = int(a["height"]) - h
             ajout[0], ajout[1] = (0, dh) if "top" in mots else (dh, 0) if "bottom" in mots else (dh // 2, dh - dh // 2)
-        if min(ajout) < 0 or not any(ajout):
+        vide = doc.contenu()          # calque qui ne couvre pas l'image (pochette carrée dans du 16:9) : vide rempli
+        if a.get("fill_canvas") and min(ajout) <= 0 and vide is None:
+            raise Echec("fill_canvas: the chosen layer already covers the whole image (choose the layer with index; "
+                        "a layer under it does not count).")
+        if min(ajout) < 0 or (not any(ajout) and vide is None):
             raise Echec("Give a new width / height larger than the image, or pixels to add (top, bottom, left, right). "
-                        f"The image is {w} x {h} px; to make it smaller use crop or canvas_size.")
+                        f"The image is {w} x {h} px; to make it smaller use crop or canvas_size. To fill the empty "
+                        "part around a layer without changing the image size, give its index and fill_canvas true.")
         if max(w + ajout[2] + ajout[3], h + ajout[0] + ajout[1]) > 30000:
             raise Echec("The new size must be at most 30000 pixels.")
         f = self.f
@@ -508,6 +563,9 @@ class OutilsCalques:
         if not barre.isVisible() or f.canevas.cadre is None:
             raise Echec("Outpainting could not start (another tool is in progress in Pixane Photo?).")
         abime = barre.valeurs_px()[1] if a.get("repair_edges", True) is not False else (0, 0, 0, 0)
+        if barre.vide is not None:        # vide autour du calque : le cadre part du calque, jusqu'aux bords et au-delà
+            (x0, y0, x1, y1), (W0, H0) = barre.vide
+            ajout = [y0 + ajout[0], H0 - y1 + ajout[1], x0 + ajout[2], W0 - x1 + ajout[3]]
         barre.definir_px(tuple(ajout), tuple(abime))
         f.canevas.definir_cadre(ajout, abime)
         barre.texte.setText(str(a.get("prompt") or ""))

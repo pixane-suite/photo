@@ -1073,6 +1073,9 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   toujours pas assez propre, il peut faire mieux par ses propres moyens sur votre PC (Claude Code, par exemple, avec un
   petit programme), puis il remet le résultat dans l'image **comme un calque** : il reste annulable (Ctrl+Z) et il vous
   dit ce qu'il a fait. Il ne touche jamais à vos fichiers d'origine.
+- Pour les textes, il connaît les **graisses** de chaque police (Light, Regular, Medium, Bold…) et peut viser une
+  **hauteur des capitales** précise. Pour une pochette carrée posée dans une image 16:9, il peut **prolonger le calque
+  jusqu'aux bords** sans changer la taille de l'image.
 - Il travaille aussi **calque par calque** : transformer un calque (taille, place, rotation, miroir, comme Ctrl+T ;
   « tout visible » ou « remplir l'image »), faire un **Upscale d'un seul calque** puis le remettre aux proportions de
   l'image, changer la **taille de la zone de travail** sans étirer, **modifier un texte** existant (police, taille,

@@ -4225,6 +4225,19 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 if coupees is not None:
                     plus["base"] = coupees
                 plus["controler"] = self._sans_invention(plus.get("elargir"))
+            # photo noir et blanc : le résultat reste gris (pas de teinte ni de contour coloré inventés)
+            from .document import garder_gris, noir_blanc, qimage_rgba, tableau
+            orig = tableau(self.doc.base_ia(masque(self.doc.selection)).convertToFormat(FORMAT_IMAGE))
+            if noir_blanc(orig) and plus.get("base") is None:
+                avant_gris = plus.get("apres")
+
+                def gris(img, orig=orig, avant_gris=avant_gris):
+                    if avant_gris is not None:
+                        img = avant_gris(img)
+                    if (img.width(), img.height()) != (orig.shape[1], orig.shape[0]):
+                        return img
+                    return qimage_rgba(garder_gris(orig, tableau(img.convertToFormat(FORMAT_IMAGE))))
+                plus["apres"] = gris
             self._lancer(tr("Effacer"), True, lambda nom: recettes.effacer(nom), remplir_trous=True,
                          variante=lambda nom, force: recettes.variante(nom, force, nb=recettes.NB_EFFACER), **plus)
 

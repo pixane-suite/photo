@@ -75,6 +75,7 @@ class Texte:
     chiffres_anciens: bool = False   # chiffres elzéviriens (si la police en a)
     lissage: bool = True             # bords lissés ; False : pixels nets (crénelés)
     renfort: float = 0.0             # bords renforcés, 0 à 100 : lettres plus nettes et un peu plus fortes
+    graisse: int = 0                 # 100 à 900 (300 Light, 500 Medium…) ; 0 : selon « gras » (normal ou gras)
     # ---- paragraphe
     vertical: bool = False           # lettres les unes sous les autres, colonnes de droite à gauche
     cadre_l: float = 0.0             # texte en cadre : largeur du cadre en px (0 : texte libre)
@@ -260,7 +261,11 @@ def police_lettre(t: Texte, st: dict, cren: float = 0.0) -> QFont:
     f = QFont(st["police"])
     px = st["taille"] * (TAILLE_EXPOSANT if st["position"] != "normale" else 1.0)
     f.setPixelSize(max(1, round(px)))
-    f.setBold(bool(st["gras"]))
+    g = int(t.graisse or 0)
+    if 100 <= g <= 900 and bool(st["gras"]) == (g >= 600):    # graisse précise (gras changé à la main : il l'emporte)
+        f.setWeight(QFont.Weight(g))
+    else:
+        f.setBold(bool(st["gras"]))
     f.setItalic(bool(st["italique"]))
     f.setLetterSpacing(QFont.AbsoluteSpacing, st["taille"] * st["lettres"] / 100 + cren)
     f.setCapitalization(_CAPITALES.get(st["casse"], QFont.MixedCase))

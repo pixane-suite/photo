@@ -1025,6 +1025,9 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   enough, it can do better with its own means on your PC (Claude Code, for example, with a small program), then it
   brings the result back into the image **as a layer**: it can still be undone (Ctrl+Z) and it tells you what it did.
   It never changes your original files.
+- For texts, it knows the **weights** of each font (Light, Regular, Medium, Bold…) and can aim at an exact **capital
+  height**. For a square cover placed in a 16:9 image, it can **continue the layer up to the edges** without changing
+  the image size.
 - It also works **layer by layer**: transform a layer (size, place, rotation, flip, like Ctrl+T; "all visible" or
   "fill the image"), **Upscale a single layer** then bring it back to the image's proportions, change the **canvas
   size** without stretching, **edit an existing text** (font, size, colour, letter spacing, line spacing, alignment),

@@ -780,7 +780,8 @@ class PiloteAssistant(OutilsCalques):
         w, h = doc.taille()
         if not str(a.get("text") or "").strip():
             raise _Echec("The text is empty.")
-        base = replace(self.f.panneau_texte.defaut, x=w / 2, y=h / 2, angle=0.0,
+        # pas gras par défaut (avant : repris du panneau Texte, une police Light + Bold sortait en gras)
+        base = replace(self.f.panneau_texte.defaut, x=w / 2, y=h / 2, angle=0.0, gras=False, graisse=0,
                        taille=float(max(12, round(min(w, h) / 12))))
         t = self._texte_change(base, a)
         self._pousser(doc.etat_nouveau_texte(t), tr("Nouveau texte"))

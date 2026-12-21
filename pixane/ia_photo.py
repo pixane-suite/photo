@@ -707,6 +707,8 @@ class ActionsPhotoIA:
         base = doc.base_ia(sel)
         rgba = tableau(base.convertToFormat(FORMAT_IMAGE))
         rgb = np.ascontiguousarray(doc.rgb_pour_ia(base))
+        from .document import garder_gris, noir_blanc
+        gris = noir_blanc(rgba)
         c = fond.cadre(zone)
         net = fond.net_utile(c)
 
@@ -939,6 +941,8 @@ class ActionsPhotoIA:
                                     proches=ombres_de is None, meme_couleur=True)
             if proteger is not None and proteger.shape == zone.shape:
                 out[proteger] = rgb[proteger]               # ni ombre ni fondu sur les personnes gardées
+            if gris:                                        # photo noir et blanc : pas de teinte inventée
+                out = garder_gris(rgb, out)
             change = np.any(out != rgb, axis=2)
             a = np.where(change, 255, rgba[:, :, 3]).astype(np.uint8)    # zone transparente remplie, opaque
             return qimage_rgba(np.dstack([out, a]))

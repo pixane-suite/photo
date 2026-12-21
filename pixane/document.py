@@ -467,6 +467,27 @@ def _avec_masque_transforme(c: "Calque", fonction) -> "Calque":
 MARGE_IA = 3.0      # px : le résultat de l'IA déborde à peine de la sélection (fondu doux, pas de « halo »)
 
 
+def noir_blanc(rgba: np.ndarray) -> bool:
+    """L'image est en noir et blanc (gris) : presque tous ses pixels visibles ont R = V = B (à 3 près)."""
+    rgb = rgba[..., :3].astype(np.int16)
+    vus = rgba[..., 3] > 0 if rgba.shape[-1] == 4 else np.ones(rgb.shape[:2], bool)
+    if vus.sum() < 100:
+        return False
+    ecart = np.maximum(np.abs(rgb[..., 0] - rgb[..., 1]), np.abs(rgb[..., 1] - rgb[..., 2]))[vus]
+    return float((ecart <= 3).mean()) >= 0.995
+
+
+def garder_gris(orig: np.ndarray, out: np.ndarray) -> np.ndarray:
+    """Photo noir et blanc : ce que l'IA a refait reste gris (elle ajoutait parfois une teinte, un contour bleu-vert
+    au bord de la zone, 21/12/2026). Seuls les pixels changés sont touchés."""
+    o = out.copy()
+    change = np.any(o[..., :3] != orig[..., :3], axis=2)
+    if change.any():
+        g = o[..., :3][change].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
+        o[..., :3][change] = np.clip(g + 0.5, 0, 255).astype(np.uint8)[:, None]
+    return o
+
+
 def poids_zone(zone: np.ndarray | None, w: int, h: int) -> np.ndarray:
     """(h, w) float32 0..1 : où le résultat de l'IA est gardé. zone : sélection 0..255 au lancement (None : partout).
     La sélection est gardée telle quelle, plus un fondu de quelques pixels autour pour un raccord invisible."""

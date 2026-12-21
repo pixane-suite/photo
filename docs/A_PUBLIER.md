@@ -24,6 +24,14 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Effacer / Récupérer le fond sur une photo noir et blanc** : ce que l'IA refait reste gris (un contour bleu-vert
+  pouvait rester au bord de la zone, vu en 16 bits avec plusieurs rectangles).
+- **Assistant IA** : Agrandir prolonge un calque qui ne couvre pas l'image (pochette carrée dans du 16:9) jusqu'aux
+  bords, sans agrandir l'image (fill_canvas) ; avec du vide autour du calque, les marges demandées sont justes.
+- **Assistant IA, textes** : plus jamais gras par défaut (une police Light + Bold sortait en gras) ; graisse précise
+  (weight : light, medium… ou 100 à 900), graisses d'une police (list_fonts family), hauteur des capitales (cap_height),
+  « size » expliquée (taille du corps).
+
 - **Assistant IA** : une action IA longue (calcul puis choix de l'utilisateur) n'est plus abandonnée après 15 minutes ni
   relancée une deuxième fois ; l'assistant attend jusqu'à 1 heure.
 

@@ -2,6 +2,7 @@
 Sans moteur IA. Réglages et fichier de connexion à part (PIXANE_REGLAGES, LOCALAPPDATA dans le dossier de sortie).
 Usage : essai_assistant.py image dossier_sortie"""
 import json
+from dataclasses import replace
 import os
 import subprocess
 import sys
@@ -261,13 +262,20 @@ f._lancer_agrandir = lambda: vu.update(agrandir=f.barre_agrandir.valeurs_px()[0]
                                        texte=f.barre_agrandir.texte.text()) or f._fin_agrandir()
 f._upscale_calque = lambda i, bornes, v, nouveau=None: vu.update(upscale=(i, v["facteur"], v["cible"], nouveau))
 c, err, _ = outil("ai_outpaint", left=100, right=50, top=0, prompt="mer", repair_edges=False)
-ok(vu.get("agrandir") == (0, 0, 100, 50) and vu.get("cadre") == [0, 0, 100, 50] and vu.get("texte") == "mer"
+def attendu(h, b, g, d):
+    """Marges vues par Agrandir : depuis le calque choisi quand du vide l'entoure (le cadre part du calque)."""
+    v = f.doc.contenu()
+    W0, H0 = f.doc.taille()
+    return (h, b, g, d) if v is None else (v[1] + h, H0 - v[3] + b, v[0] + g, W0 - v[2] + d)
+
+
+ok(vu.get("agrandir") == attendu(0, 0, 100, 50) and vu.get("cadre") == list(attendu(0, 0, 100, 50)) and vu.get("texte") == "mer"
    and "cancelled" in c[0]["text"], f"ai_outpaint : marges transmises {vu.get('agrandir')}")
 c, err, _ = outil("ai_outpaint", width=f.doc.taille()[0] + 200, repair_edges=False)
-ok(vu.get("agrandir") == (0, 0, 100, 100), f"ai_outpaint largeur finale : {vu.get('agrandir')}")
+ok(vu.get("agrandir") == attendu(0, 0, 100, 100), f"ai_outpaint largeur finale : {vu.get('agrandir')}")
 c, err, _ = outil("ai_outpaint", width=f.doc.taille()[0] + 200, height=f.doc.taille()[1] + 40, anchor="top_left",
                   index=0, repair_edges=False)
-ok(vu.get("agrandir") == (0, 40, 0, 200) and f.doc.actif == 0, f"ai_outpaint ancre en haut à gauche : {vu.get('agrandir')}")
+ok(vu.get("agrandir") == attendu(0, 40, 0, 200) and f.doc.actif == 0, f"ai_outpaint ancre en haut à gauche : {vu.get('agrandir')}")
 c, err, _ = outil("ai_outpaint", width=10)
 ok(err and "larger" in c[0]["text"], "ai_outpaint plus petit : refusé")
 c, err, _ = outil("ai_edit", instruction="")
@@ -450,6 +458,37 @@ ok(not err and f.historique.index() == avant_annule and (f.choix_ouvert is None 
    "cancel_proposals : rien de changé, fenêtre fermée")
 c, err, _ = outil("pick_proposal", n=1)
 ok(err and "No proposals window" in c[0]["text"], "pick_proposal sans fenêtre : message clair")
+# ---- 21/12/2026 : Agrandir autour d'un calque, graisses, hauteur des capitales, noir et blanc gardé
+c, err, _ = outil("import_layer", file=sys.argv[1], fit="contain")
+k_img = f.doc.actif
+vu_vide = {}
+lancer_agrandir2 = f._lancer_agrandir
+f._lancer_agrandir = lambda: vu_vide.update(pret=f.barre_agrandir.b_lancer.isEnabled()) or f._fin_agrandir()
+c, err, _ = outil("ai_outpaint", index=k_img, fill_canvas=True, repair_edges=False)
+ok(not err and vu_vide.get("pret") and f.doc.taille() == (320, 200), f"ai_outpaint fill_canvas : vide autour du calque ({c[0]['text'][:60] if c else c})")
+c, err, _ = outil("ai_outpaint", index=0, fill_canvas=True)
+ok(err and "already covers" in c[0]["text"], "ai_outpaint fill_canvas sur un calque plein : refusé")
+f._lancer_agrandir = lancer_agrandir2
+from PySide6.QtGui import QFontDatabase as _QFD, QFontInfo as _QFI
+from pixane.texte import police as _police
+c, err, _ = outil("list_fonts", family="Segoe UI")
+ok(not err and '"weight"' in c[0]["text"], "list_fonts family : styles et graisses")
+f.panneau_texte.defaut = replace(f.panneau_texte.defaut, gras=True)
+c, err, _ = outil("add_text", text="Light", font="Segoe UI", weight="light", cap_height=50)
+t_l = f.doc.calque_actif.texte
+ok(not err and t_l.graisse == 300 and not t_l.gras and _QFI(_police(t_l)).weight() <= 350
+   and 65 <= t_l.taille <= 80, f"add_text weight light, cap_height 50 : taille {t_l.taille}")
+c, err, _ = outil("add_text", text="Normal")
+ok(not err and not f.doc.calque_actif.texte.gras, "add_text : pas gras par défaut (même si le panneau l'est)")
+c, err, _ = outil("edit_text", bold=True)
+ok(not err and f.doc.calque_actif.texte.gras and f.doc.calque_actif.texte.graisse == 0, "edit_text bold : gras")
+from pixane.document import garder_gris, noir_blanc
+gris_a = np.full((40, 40, 4), 30, np.uint8)
+gris_o = gris_a.copy()
+gris_o[5:15, 5:15, :3] = (10, 34, 40)
+gris_r = garder_gris(gris_a, gris_o)
+ok(noir_blanc(gris_a) and int(np.ptp(gris_r[10, 10, :3])) == 0 and (gris_r[0, 0] == gris_a[0, 0]).all(),
+   "photo noir et blanc : le résultat de l'IA reste gris")
 f.moteur.envoyer_image, f.moteur.executer, f.ia_nettete = envoyer_image, executer_moteur, ia_nettete
 f.moteur.etat = etat_moteur
 
