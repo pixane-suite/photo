@@ -1,0 +1,585 @@
+"""Outils de l'assistant IA, suite de assistant_outils.py (demande de Christophe du 21/12/2026) : transformer un calque
+(comme Ctrl+T), taille de la zone de travail, modifier un texte, polices, importer une image comme calque, copier un
+calque vers une autre image, formes simples, Agrandir et Remplir (IA). Chaque changement passe par les mêmes
+fonctions que les menus : il est dans l'historique (Ctrl+Z) et dans le panneau « Changements de l'assistant »."""
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QFontDatabase
+from PySide6.QtWidgets import QApplication
+
+from .assistant import Outil, Reponse
+from .langue import tr
+
+
+class Echec(Exception):
+    """Outil non fait : le message est montré à l'assistant."""
+
+
+def _s(t: str) -> dict:
+    return {"type": "string", "description": t}
+
+
+def _n(t: str) -> dict:
+    return {"type": "number", "description": t}
+
+
+def _i(t: str) -> dict:
+    return {"type": "integer", "description": t}
+
+
+def _b(t: str) -> dict:
+    return {"type": "boolean", "description": t}
+
+
+def _schema(props: dict, requis: list | None = None) -> dict:
+    s = {"type": "object", "properties": props}
+    if requis:
+        s["required"] = requis
+    return s
+
+
+ALIGNEMENTS = {"left": "gauche", "center": "centre", "centre": "centre", "right": "droite", "justify": "justifie"}
+PLACES = {"center", "centre", "middle", "top", "bottom", "left", "right"}
+FITS = ("contain", "cover", "width", "height")
+
+# paramètres communs à add_text et edit_text
+TEXTE = {"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the text block, pixels"),
+         "y": _n("Centre, pixels"), "size": _n("Letter height in pixels"), "color": _s("#RRGGBB"),
+         "font": _s("Font family (see list_fonts; default Segoe UI)"), "bold": _b("Bold"), "italic": _b("Italic"),
+         "angle": _n("Rotation in degrees"),
+         "letter_spacing": _n("Extra space between letters, in pixels (0 = normal, negative = tighter)"),
+         "line_spacing": _n("Distance from one line to the next, x the letter height (default 1.2)"),
+         "align": _s("Alignment of the lines: left, center or right")}
+
+
+def outils_calques() -> list[Outil]:
+    return [
+        Outil("transform_layer", "Transform one layer, like Ctrl+T: size, position, rotation, flip. The image size does "
+              "not change (what goes past the edges is kept). A text layer stays editable unless it is flipped. "
+              "Returns the new size and place of the layer.",
+              _schema({"index": _i("Layer index (default: the chosen layer)"),
+                       "width": _n("New width in pixels"), "height": _n("New height in pixels"),
+                       "scale": _n("Scale in % (100 = unchanged)"),
+                       "keep_ratio": _b("Keep the proportions (default true; with width and height both given, the "
+                                        "layer fits inside them)"),
+                       "fit": _s("Size from the image: contain (all of the layer visible), cover (fills the image, "
+                                 "may go past the edges), width or height (same width / height as the image)"),
+                       "x": _n("New centre, pixels from the left"), "y": _n("New centre, pixels from the top"),
+                       "align": _s("Place against the image: center, top, bottom, left, right, or two of them "
+                                   "(top_left…). Default with fit: center"),
+                       "angle": _n("Rotate by this many degrees (clockwise, added to the current angle)"),
+                       "flip": _s("horizontal or vertical")}), True),
+        Outil("canvas_size", "Change the size of the canvas without stretching the content (layers keep their size; "
+              "the content is placed by anchor).",
+              _schema({"width": _i("New width in pixels"), "height": _i("New height in pixels"),
+                       "anchor": _s("Where the content stays: center (default), top_left, top, top_right, left, "
+                                    "right, bottom_left, bottom, bottom_right"),
+                       "color": _s("Colour of the added area, #RRGGBB, on the bottom layer (default \"transparent\")")}),
+              True),
+        Outil("edit_text", "Change an existing text layer. Only the parameters given change.",
+              _schema(dict({"index": _i("Index of the text layer (default: the chosen layer)")}, **TEXTE)), True),
+        Outil("list_fonts", "List the font families installed on this computer.",
+              _schema({"filter": _s("Only families whose name contains this (e.g. condensed, serif)")})),
+        Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer).",
+              _schema({"file": _s("Full path of the image"), "x": _n("Centre, pixels (default: centre of the image)"),
+                       "y": _n("Centre, pixels"), "fit": _s("Optional size: contain, cover, width or height of the "
+                                                            "image (the original is kept for a sharp resize later)"),
+                       "name": _s("Layer name (default: the file name)")}, ["file"]), True),
+        Outil("copy_layer_to", "Copy a layer into another open image (as a new layer; that image becomes the shown "
+              "one). Same place if both images have the same size, else centred.",
+              _schema({"index": _i("Layer index in the shown image (default: the chosen layer)"),
+                       "image": _s("Name of the other open image (read_state: open_images), or its number from 0"),
+                       "x": _n("Centre in the other image, pixels"), "y": _n("Centre, pixels")}, ["image"]), True),
+        Outil("draw_shape", "Draw a simple shape on a new shape layer (editable later in Pixane Photo).",
+              _schema({"type": _s("line, rectangle or ellipse"),
+                       "x": _n("Left (rectangle, ellipse) or start x (line)"), "y": _n("Top, or start y"),
+                       "width": _n("Width (rectangle, ellipse)"), "height": _n("Height (rectangle, ellipse)"),
+                       "x2": _n("End x (line)"), "y2": _n("End y (line)"), "color": _s("#RRGGBB (default black)"),
+                       "thickness": _n("Line or outline thickness in pixels (default 4)"),
+                       "fill": _b("Filled (rectangle, ellipse; default false = outline only)"),
+                       "opacity": _n("0 to 100 (default 100)"), "name": _s("Layer name")}, ["type", "x", "y"]), True),
+        Outil("ai_outpaint", "AI (outpainting): make the canvas bigger and let the AI continue the picture beyond its "
+              "edges (e.g. 1920 x 1080 from a square image). Give the new width / height, or the pixels to add on "
+              "each side. A window opens: the user picks one of the proposals (or cancels).",
+              _schema({"width": _i("New canvas width"), "height": _i("New canvas height"),
+                       "anchor": _s("Where the original stays when width / height are given: center (default), "
+                                    "left, right, top, bottom, top_left…"),
+                       "top": _i("Pixels added at the top"), "bottom": _i("Pixels added at the bottom"),
+                       "left": _i("Pixels added on the left"), "right": _i("Pixels added on the right"),
+                       "index": _i("Layer to continue (default: the chosen layer, or the whole image if it has one "
+                                   "layer)"),
+                       "prompt": _s("Optional description of what to paint (any language)"),
+                       "repair_edges": _b("Also redraw a damaged or blurred border of the photo if one is found "
+                                          "(default true)")}), True),
+        Outil("ai_fill", "AI: fill the selection (select first) with what the prompt describes, or, without a prompt, "
+              "with what suits the surroundings. A window opens: the user picks one of the proposals.",
+              _schema({"prompt": _s("What to paint in the selection (any language; empty = match the "
+                                    "surroundings)")}), True),
+        Outil("ai_edit", "AI (Flux Kontext): change the picture by an instruction (\"make it night\", \"remove the "
+              "glasses\", \"turn the car red\"…), inside the selection if there is one. A window opens: the user "
+              "picks one of the proposals.",
+              _schema({"instruction": _s("What to change (any language; English works best)"),
+                       "proposals": _i("Number of proposals, 1 to 4 (default 2)")}, ["instruction"]), True),
+        Outil("ai_colorize", "AI: colorize a black and white photo. A window opens: the user picks the result.", {},
+              True),
+        Outil("ai_sharpen", "AI: make the chosen layer sharper (inside the selection if any). A window opens: the "
+              "user picks the result.", {}, True),
+        Outil("ai_select_sky", "AI: select the sky of the image (the selection replaces the current one).", {}, True),
+        Outil("ai_remove_people", "AI: find the people in the image; a window opens where the user ticks the ones to "
+              "remove, then the background behind them is rebuilt (the user picks the result).", {}, True),
+    ]
+
+
+class OutilsCalques:
+    """Mélangé à PiloteAssistant (assistant_outils.py) : utilise self.f, _doc, _index, _pousser, _attendre…"""
+
+    _avant_force = None             # (pile, index) : changement fait dans une autre image (copy_layer_to)
+
+    # ------------------------------------------------------------------ aides
+    def _indice(self, a: dict) -> int:
+        doc = self._doc()
+        return self._index(a) if a.get("index") is not None else doc.actif
+
+    def _modifiable(self, i: int):
+        c = self._doc().calques[i]
+        if c.verrou:
+            raise Echec(f"Layer « {c.nom} » is locked: the user must unlock it (padlock in the Layers panel) first.")
+        if c.special:
+            raise Echec(f"Layer « {c.nom} » is a group or an adjustment layer: it has no pixels.")
+        return c
+
+    @staticmethod
+    def _couleur(v, transparent: bool = False) -> QColor | None:
+        s = str(v).strip()
+        if transparent and s.lower() in ("transparent", "none", ""):
+            return None
+        q = QColor(s)
+        if not q.isValid():
+            raise Echec(f"Colour not understood: {s} (use #RRGGBB).")
+        return q
+
+    @staticmethod
+    def _mots(v) -> set:
+        mots = set(str(v or "").lower().replace("-", "_").replace(" ", "_").split("_")) - {""}
+        inconnus = mots - PLACES
+        if inconnus:
+            raise Echec(f"Unknown place: {', '.join(sorted(inconnus))}. Use center, top, bottom, left, right.")
+        return mots
+
+    @staticmethod
+    def _taille_ajustee(fit: str, lw: float, lh: float, W: int, H: int) -> float:
+        k = {"contain": min(W / lw, H / lh), "cover": max(W / lw, H / lh), "width": W / lw, "height": H / lh}.get(fit)
+        if k is None:
+            raise Echec("fit must be contain, cover, width or height.")
+        return k
+
+    def _transformation(self, i: int):
+        """La Transformation (comme Ctrl+T) du calque entier i, depuis sa meilleure version s'il en a une."""
+        from .document import FORMAT_CALQUE, image_entiere, origine_valide, tableau, transformation_depuis, vectoriel
+        from .transformation import Transformation
+        doc = self._doc()
+        c = doc.calques[i]
+        if c.texte is not None and c.texte.texte.strip():
+            t = Transformation.de_texte(c.texte)
+        elif (o := origine_valide(c)) is not None:
+            t = transformation_depuis(o)
+        else:
+            img, ox, oy = image_entiere(c)
+            alpha = tableau(img.convertToFormat(FORMAT_CALQUE))[:, :, 3]
+            ys, xs = (alpha > 0).nonzero()
+            if not len(ys):
+                raise Echec(f"Layer « {c.nom} » is empty: nothing to transform.")
+            from PySide6.QtCore import QRect
+            rect = QRect(int(xs.min()), int(ys.min()), int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
+            t = Transformation(img, rect, None, QPoint(ox, oy))
+            if vectoriel(c):
+                t.depart_pinceau = QPointF(ox + rect.x(), oy + rect.y())
+        t.echelle_depart = abs(t.sx * t.sy) or 1.0
+        return t
+
+    def _place(self, i: int) -> str:
+        doc = self._doc()
+        r = doc.bornes([i])
+        if r is None:
+            return f"Layer {i} ({doc.calques[i].nom}) is empty."
+        W, H = doc.taille()
+        return (f"Layer {i} ({doc.calques[i].nom}): {r.width()} x {r.height()} px, top-left {r.x()},{r.y()}, centre "
+                f"{r.x() + r.width() / 2:.0f},{r.y() + r.height() / 2:.0f} (image {W} x {H} px).")
+
+    # ------------------------------------------------------------------ transformer un calque
+    def _transform_layer(self, a: dict) -> Reponse:
+        doc = self._doc()
+        i = self._indice(a)
+        self._modifiable(i)
+        W, H = doc.taille()
+        t = self._transformation(i)
+        lw, lh = abs(t.sx) * t.bw, abs(t.sy) * t.bh               # taille actuelle (sans la rotation)
+        kx = ky = 1.0
+        fit = str(a.get("fit") or "").lower()
+        if fit:
+            kx = ky = self._taille_ajustee(fit, lw, lh, W, H)
+        elif a.get("scale") is not None:
+            kx = ky = float(a["scale"]) / 100
+        elif a.get("width") or a.get("height"):
+            kw = float(a["width"]) / lw if a.get("width") else None
+            kh = float(a["height"]) / lh if a.get("height") else None
+            if a.get("keep_ratio", True) is not False:
+                kx = ky = min(k for k in (kw, kh) if k is not None)
+            else:
+                kx, ky = kw or 1.0, kh or 1.0
+        if kx <= 0 or ky <= 0 or max(lw * kx, lh * ky) > 30000 or min(lw * kx, lh * ky) < 1:
+            raise Echec("The new size must be between 1 and 30000 pixels.")
+        t.sx *= kx
+        t.sy *= ky
+        flip = str(a.get("flip") or "").lower()
+        if flip == "horizontal":
+            t.sx = -t.sx
+        elif flip == "vertical":
+            t.sy = -t.sy
+        elif flip:
+            raise Echec("flip must be horizontal or vertical.")
+        if a.get("angle"):
+            t.angle += float(a["angle"])
+        hw, hh = abs(t.sx) * t.bw / 2, abs(t.sy) * t.bh / 2      # demi-taille du cadre tourné
+        r = math.radians(t.angle)
+        ex = abs(hw * math.cos(r)) + abs(hh * math.sin(r))
+        ey = abs(hw * math.sin(r)) + abs(hh * math.cos(r))
+        cx, cy = t.centre.x(), t.centre.y()
+        mots = self._mots(a.get("align") or ("center" if fit else ""))
+        milieu = bool(mots & {"center", "centre", "middle"})
+        if "left" in mots:
+            cx = ex
+        elif "right" in mots:
+            cx = W - ex
+        elif milieu:
+            cx = W / 2
+        if "top" in mots:
+            cy = ey
+        elif "bottom" in mots:
+            cy = H - ey
+        elif milieu:
+            cy = H / 2
+        if a.get("x") is not None:
+            cx = float(a["x"])
+        if a.get("y") is not None:
+            cy = float(a["y"])
+        if (kx, ky) == (1.0, 1.0) and not flip and not a.get("angle") and (cx, cy) == (t.centre.x(), t.centre.y()):
+            raise Echec("Nothing to change: give a size (width, height, scale, fit), a place (x, y, align), angle or "
+                        "flip.")
+        t.centre = QPointF(cx, cy)
+        apres, titre = self.f.etat_transfo(t, i)
+        self._pousser(apres, titre)
+        return Reponse("Done. " + self._place(i))
+
+    # ------------------------------------------------------------------ zone de travail
+    def _canvas_size(self, a: dict) -> Reponse:
+        from .fenetre import CommandeZoneTravail
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        w, h = doc.taille()
+        W, H = int(a.get("width") or w), int(a.get("height") or h)
+        if not (1 <= W <= 30000 and 1 <= H <= 30000):
+            raise Echec("Width and height must be between 1 and 30000 pixels.")
+        if (W, H) == (w, h):
+            raise Echec(f"The canvas is already {w} x {h} px.")
+        mots = self._mots(a.get("anchor") or "center")
+        dx = 0 if "left" in mots else W - w if "right" in mots else (W - w) // 2
+        dy = 0 if "top" in mots else H - h if "bottom" in mots else (H - h) // 2
+        couleur = self._couleur(a.get("color", "transparent"), transparent=True)
+        avant = doc.etat()
+        apres = doc.etat_zone_travail(W, H, dx, dy, couleur)
+        decales = [(s, v + (dy if s == "h" else dx)) for s, v in doc.reperes]
+        self.f.historique.push(CommandeZoneTravail(doc, avant, apres, tr("Taille de la zone de travail"),
+                                                   doc.reperes, decales))
+        return Reponse(f"Canvas {w} x {h} -> {W} x {H} px; the content moved by {dx},{dy} px.")
+
+    # ------------------------------------------------------------------ texte
+    def _texte_change(self, t, a: dict):
+        """Le texte t avec les paramètres donnés (les autres gardés)."""
+        ch = {}
+        if a.get("text") is not None:
+            texte = str(a["text"]).replace("\\n", "\n")
+            if not texte.strip():
+                raise Echec("The text is empty.")
+            ch["texte"] = texte
+        for cle, champ in (("x", "x"), ("y", "y"), ("angle", "angle")):
+            if a.get(cle) is not None:
+                ch[champ] = float(a[cle])
+        if a.get("size"):
+            if not 1 <= float(a["size"]) <= 5000:
+                raise Echec("size must be between 1 and 5000 pixels.")
+            ch["taille"] = float(a["size"])
+        if a.get("color"):
+            ch["couleur"] = self._couleur(a["color"]).name(QColor.HexArgb)
+        if a.get("font"):
+            police = str(a["font"])
+            familles = {f.lower(): f for f in QFontDatabase.families()}
+            if police.lower() not in familles:
+                raise Echec(f"Font not installed: {police} (see list_fonts).")
+            ch["police"] = familles[police.lower()]
+        if a.get("bold") is not None:
+            ch["gras"] = bool(a["bold"])
+        if a.get("italic") is not None:
+            ch["italique"] = bool(a["italic"])
+        if a.get("line_spacing") is not None:
+            ch["interligne"] = max(0.1, min(10.0, float(a["line_spacing"])))
+        if a.get("align"):
+            al = ALIGNEMENTS.get(str(a["align"]).lower())
+            if al is None:
+                raise Echec("align must be left, center or right.")
+            ch["alignement"] = al
+        taille = ch.get("taille", t.taille)
+        if a.get("letter_spacing") is not None:                  # px -> % de la taille (comme le panneau Texte)
+            ch["lettres"] = float(a["letter_spacing"]) * 100 / taille
+        return replace(t, **ch)
+
+    def _edit_text(self, a: dict) -> Reponse:
+        doc = self._doc()
+        i = self._indice(a)
+        c = doc.calques[i]
+        if c.texte is None:
+            raise Echec(f"Layer {i} ({c.nom}) is not a text layer (read_state: kind).")
+        if c.verrou:
+            raise Echec(f"Layer « {c.nom} » is locked.")
+        t = self._texte_change(c.texte, a)
+        if t == c.texte:
+            raise Echec("Nothing to change: give at least one parameter.")
+        self._pousser(doc.etat_texte_modifie(i, t), tr("Modifier le texte"))
+        return Reponse(f"Text layer {i} changed. " + self._place(i))
+
+    def _list_fonts(self, a: dict) -> Reponse:
+        filtre = str(a.get("filter") or "").lower()
+        familles = sorted({f for f in QFontDatabase.families() if not f.startswith("@") and filtre in f.lower()},
+                          key=str.lower)
+        plus = "" if len(familles) <= 600 else f" (first 600 of {len(familles)}: give a filter)"
+        return Reponse(json.dumps({"count": len(familles), "fonts": familles[:600]}, ensure_ascii=False) + plus)
+
+    # ------------------------------------------------------------------ importer, copier
+    def _import_layer(self, a: dict) -> Reponse:
+        from .document import FORMAT_CALQUE, Document, Origine, attacher_origine
+        from .transformation import redimensionner
+        doc = self._doc()
+        chemin = Path(str(a["file"]))
+        if not chemin.is_file():
+            raise Echec(f"File not found: {chemin}")
+        try:
+            img = Document.ouvrir(chemin).image.convertToFormat(FORMAT_CALQUE)
+        except Exception as e:  # noqa: BLE001 (format illisible : dit à l'assistant)
+            raise Echec(f"Could not read {chemin.name}: {e}")
+        if img.isNull():
+            raise Echec(f"Could not read {chemin.name}.")
+        W, H = doc.taille()
+        cx = float(a["x"]) if a.get("x") is not None else W / 2
+        cy = float(a["y"]) if a.get("y") is not None else H / 2
+        fit = str(a.get("fit") or "").lower()
+        original, k = img, 1.0
+        if fit:
+            k = self._taille_ajustee(fit, img.width(), img.height(), W, H)
+            img = redimensionner(original, max(1, round(img.width() * k)),
+                                 max(1, round(img.height() * k))).convertToFormat(FORMAT_CALQUE)
+        place = QPoint(round(cx - img.width() / 2), round(cy - img.height() / 2))
+        nom = str(a.get("name") or chemin.stem)
+        libre = nom not in {c.nom for c in doc.calques}
+        apres = doc.etat_coller(img, place, nom)
+        calques = list(apres[0])
+        if libre:                                         # nom gardé tel quel s'il est libre
+            calques[apres[1]] = replace(calques[apres[1]], nom=nom)
+        if fit and abs(k - 1) > 1e-6:                    # meilleure version gardée (réagrandir sans perte)
+            calques[apres[1]] = attacher_origine(calques[apres[1]], Origine(original, k, k, 0.0, cx, cy))
+        apres = (tuple(calques),) + tuple(apres[1:])
+        self._pousser(apres, tr("Importer comme calque"))
+        return Reponse(f"Imported {chemin.name} ({original.width()} x {original.height()} px). " + self._place(doc.actif))
+
+    def _copy_layer_to(self, a: dict) -> Reponse:
+        from .document import image_entiere
+        doc = self._doc()
+        i = self._indice(a)
+        c = doc.calques[i]
+        if c.special:
+            raise Echec(f"Layer « {c.nom} » is a group or an adjustment layer: copy a pixel or text layer.")
+        docs = self.f.documents
+        v = str(a["image"]).strip()
+        cible = (docs[int(v)] if v.isdigit() and int(v) < len(docs)
+                 else next((d for d in docs if d.nom_affiche().lower() == v.lower()), None))
+        if cible is None:
+            raise Echec(f"No open image called {v}. Open images: {', '.join(d.nom_affiche() for d in docs)}.")
+        if cible is doc:
+            raise Echec("That is the shown image: use layer duplicate instead.")
+        W, H = cible.taille()
+        meme = doc.taille() == (W, H)
+        self.f._installer_document(cible)                  # l'autre image devient celle qui est montrée
+        QApplication.processEvents()
+        pile = self.f.historique
+        self._avant_force = (pile, pile.index())
+        if meme and a.get("x") is None and a.get("y") is None:
+            from .document import nouvel_ident
+            copie = replace(c, nom=cible.nom_libre(c.nom), verrou=False, dans=None,
+                            ident=nouvel_ident() if c.ident else None)
+            apres = cible.inserer(copie)
+        else:
+            img, _ox, _oy = image_entiere(c)
+            cx = float(a["x"]) if a.get("x") is not None else W / 2
+            cy = float(a["y"]) if a.get("y") is not None else H / 2
+            apres = cible.etat_coller(img, QPoint(round(cx - img.width() / 2), round(cy - img.height() / 2)), c.nom)
+        self._pousser(apres, tr("Copier le calque"))
+        return Reponse(f"Copied into {cible.nom_affiche()} (now the shown image). " + self._place(cible.actif))
+
+    # ------------------------------------------------------------------ formes
+    def _draw_shape(self, a: dict) -> Reponse:
+        from . import calque_forme
+        doc = self._doc()
+        genre = {"line": "ligne", "rectangle": "rectangle", "ellipse": "ellipse"}.get(str(a["type"]).lower())
+        if genre is None:
+            raise Echec("type must be line, rectangle or ellipse.")
+        x, y = float(a["x"]), float(a["y"])
+        if genre == "ligne":
+            if a.get("x2") is None or a.get("y2") is None:
+                raise Echec("A line needs x, y (start) and x2, y2 (end).")
+            b = QPointF(float(a["x2"]), float(a["y2"]))
+        else:
+            if not a.get("width") or not a.get("height"):
+                raise Echec("A rectangle or an ellipse needs x, y, width and height.")
+            b = QPointF(x + float(a["width"]), y + float(a["height"]))
+        couleur = self._couleur(a.get("color") or "#000000")
+        epaisseur = max(0.5, min(1000.0, float(a.get("thickness") or 4)))
+        forme = calque_forme.depuis_genre(genre, QPointF(x, y), b, couleur, bool(a.get("fill")), epaisseur)
+        nom = str(a.get("name") or calque_forme.noms_genres().get(genre, tr("Forme")))
+        apres = doc.etat_nouvelle_forme(forme, nom)
+        if a.get("opacity") is not None:
+            calques = list(apres[0])
+            calques[apres[1]] = replace(calques[apres[1]], opacite=max(0.0, min(1.0, float(a["opacity"]) / 100)))
+            apres = (tuple(calques),) + tuple(apres[1:])
+        self._pousser(apres, nom)
+        return Reponse("Shape drawn. " + self._place(doc.actif))
+
+    # ------------------------------------------------------------------ IA : Agrandir, Remplir
+    def _ai_outpaint(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._sans_cadenas(tous=True)
+        self._moteur_pret()
+        if a.get("index") is not None:
+            self._choose_layer({"index": a["index"]})
+        w, h = doc.taille()
+        ajout = [int(a.get(k) or 0) for k in ("top", "bottom", "left", "right")]
+        mots = self._mots(a.get("anchor") or "center")
+        if a.get("width"):
+            dw = int(a["width"]) - w
+            ajout[2], ajout[3] = (0, dw) if "left" in mots else (dw, 0) if "right" in mots else (dw // 2, dw - dw // 2)
+        if a.get("height"):
+            dh = int(a["height"]) - h
+            ajout[0], ajout[1] = (0, dh) if "top" in mots else (dh, 0) if "bottom" in mots else (dh // 2, dh - dh // 2)
+        if min(ajout) < 0 or not any(ajout):
+            raise Echec("Give a new width / height larger than the image, or pixels to add (top, bottom, left, right). "
+                        f"The image is {w} x {h} px; to make it smaller use crop or canvas_size.")
+        if max(w + ajout[2] + ajout[3], h + ajout[0] + ajout[1]) > 30000:
+            raise Echec("The new size must be at most 30000 pixels.")
+        f = self.f
+        f.ia_agrandir()
+        QApplication.processEvents()
+        barre = f.barre_agrandir
+        if not barre.isVisible() or f.canevas.cadre is None:
+            raise Echec("Outpainting could not start (another tool is in progress in Pixane Photo?).")
+        abime = barre.valeurs_px()[1] if a.get("repair_edges", True) is not False else (0, 0, 0, 0)
+        barre.definir_px(tuple(ajout), tuple(abime))
+        f.canevas.definir_cadre(ajout, abime)
+        barre.texte.setText(str(a.get("prompt") or ""))
+        if not barre.b_lancer.isEnabled():
+            f._fin_agrandir()
+            raise Echec("Nothing to add.")
+        pile = f.historique
+        avant = pile.index()
+        f._lancer_agrandir()
+        self._attendre()
+        if pile is not f.historique or pile.index() == avant:
+            return Reponse("Outpainting: the user cancelled, or nothing was changed.")
+        W, H = doc.taille()
+        return Reponse(f"Outpainting: done, the user picked a result. The image is now {W} x {H} px.")
+
+    def _ai_fill(self, a: dict) -> Reponse:
+        self._doc()
+        self.f.texte_remplir.setText(str(a.get("prompt") or ""))
+        return self._fenetre_ia(self.f.ia_remplir, tr("Remplir"))
+
+    # ------------------------------------------------------------------ IA : autres outils du menu IA
+    def _fenetre(self, lancer, titre: str, cadenas: bool = True) -> Reponse:
+        """Outil IA qui ouvre sa fenêtre (propositions, choix des personnes) : attend que l'utilisateur ait fini."""
+        self._doc()
+        if cadenas:
+            self._sans_cadenas()
+        self._moteur_pret()
+        pile = self.f.historique
+        avant = pile.index()
+        lancer()
+        self._attendre()
+        if pile is not self.f.historique or pile.index() == avant:
+            return Reponse(f"{titre}: the user cancelled, or nothing was changed.")
+        return Reponse(f"{titre}: done, the user picked a result.")
+
+    @staticmethod
+    def _kontext_la():
+        from . import recettes
+        if not recettes.restauration_disponible():
+            raise Echec("This needs the Flux Kontext model (11.9 GB), which is not installed: the user can add it "
+                        "(AI > Install or complete the AI engine).")
+
+    @staticmethod
+    def _sam_la():
+        from . import recettes
+        if not recettes.sam_disponible():
+            raise Echec("This needs the SAM model, which is not installed: the user can add it (AI > Install or "
+                        "complete the AI engine).")
+
+    def _ai_edit(self, a: dict) -> Reponse:
+        from . import modifier_ia, recettes
+        from .document import FORMAT_IMAGE, masque, tableau
+        doc = self._doc()
+        self._sans_cadenas()
+        self._moteur_pret()
+        self._kontext_la()
+        consigne = str(a.get("instruction") or "").strip()
+        if not consigne:
+            raise Echec("Give the instruction.")
+        nb = max(1, min(4, int(a.get("proposals") or recettes.NB_RESTAURER)))
+        f = self.f
+        titre = tr("Modifier avec une consigne")
+
+        def lancer():                                     # comme IA > Modifier avec une consigne, sans sa fenêtre
+            f._lueur_entiere()
+            zone = None if doc.selection_vide() else masque(doc.selection).copy()
+            prep = modifier_ia.preparer(doc, zone, f.a_ia_nouveau_calque.isChecked())
+            visible = tableau(doc.image.convertToFormat(FORMAT_IMAGE))
+            f._lancer(titre, False, lambda nom: recettes.restaurer(nom, prep.taille, nb=nb, texte=consigne),
+                      png=prep.png, apres=lambda img: modifier_ia.image_complete(prep, img),
+                      placer=lambda image: modifier_ia.etat(doc, prep, image, tr("Modifié")),
+                      vue=lambda img: modifier_ia.vue(prep, img, visible), nom_calque=tr("Modifié"),
+                      suffixe=tr("_modifie"), duree="kontext")
+        return self._fenetre(lancer, titre)
+
+    def _ai_colorize(self, a: dict) -> Reponse:
+        self._kontext_la()
+        return self._fenetre(self.f.ia_coloriser, tr("Coloriser"))
+
+    def _ai_sharpen(self, a: dict) -> Reponse:
+        return self._fenetre(self.f.ia_nettete, tr("Netteté (IA)"))
+
+    def _ai_remove_people(self, a: dict) -> Reponse:
+        self._sam_la()
+        return self._fenetre(self.f.ia_supprimer_personnes, tr("Supprimer les personnes"))
+
+    def _ai_select_sky(self, a: dict) -> Reponse:
+        doc = self._doc()
+        self._moteur_pret()
+        self._sam_la()
+        avant = doc.selection.copy()
+        self.f.ia_selection_ciel()
+        self._attendre()
+        if doc.selection_vide() or doc.selection == avant:
+            return Reponse("No sky found (or the user cancelled): the selection did not change.")
+        r = doc.rect_selection()
+        return Reponse(f"Sky selected: box {r.x()},{r.y()} {r.width()} x {r.height()}.")

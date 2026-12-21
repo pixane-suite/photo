@@ -42,14 +42,20 @@ class Liaison:
             if self.conn is None or self.port != port:
                 if self.conn is not None:
                     self.conn.close()
-                # une action longue (image à calculer par l'IA, choix de l'utilisateur) : jusqu'à 15 minutes
-                self.conn, self.port = http.client.HTTPConnection("127.0.0.1", port, timeout=900), port
+                # une action longue (images calculées par l'IA, puis choix de l'utilisateur) : jusqu'à 1 heure
+                self.conn, self.port = http.client.HTTPConnection("127.0.0.1", port, timeout=3600), port
             try:
                 self.conn.request("POST", "/mcp", body=demande, headers={
                     "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
                     "Authorization": f"Bearer {jeton}"})
                 r = self.conn.getresponse()
                 corps = r.read()
+            except TimeoutError:
+                # jamais renvoyée : l'action tourne peut-être encore dans Pixane Photo (la refaire la lancerait 2 fois)
+                self.conn.close()
+                self.conn = None
+                return b"", ("Pixane Photo is still busy with this action (over 1 hour). Do not send it again: call "
+                             "read_state in a while to see the result. / Pixane Photo travaille encore sur cette action.")
             except (OSError, http.client.HTTPException):
                 self.conn.close()
                 self.conn = None

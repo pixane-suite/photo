@@ -170,6 +170,126 @@ ok(remis.shape == original.shape and not np.any(remis != original), "Tout refuse
 ok(f.historique.canRedo(), "Tout refuser : Ctrl+Y retrouve les changements")
 ok(f.assistant.liste.count() == 0 and not f.assistant.b_refuser.isEnabled(), "panneau vidé")
 
+# ---- outils du 21/12/2026 : calques, texte, zone de travail, formes, importer / copier, IA
+from PySide6.QtGui import QColor, QImage  # noqa: E402
+W0, H0 = f.doc.taille()
+pochette = QImage(500, 500, QImage.Format_ARGB32)
+pochette.fill(QColor("#c03030"))
+pochette.save(str(sortie / "pochette.png"))
+c, err, _ = outil("import_layer", file=str(sortie / "pochette.png"))
+r = f.doc.bornes([f.doc.actif])
+ok(not err and (r.width(), r.height()) == (500, 500) and f.doc.calque_actif.nom == "pochette",
+   f"import_layer : {c[0]['text'] if c else ''}")
+k = f.doc.actif
+c, err, _ = outil("transform_layer", height=H0, align="center")
+r = f.doc.bornes([k])
+ok(not err and abs(r.height() - H0) <= 1 and abs(r.width() - H0) <= 1 and abs(r.x() + r.width() / 2 - W0 / 2) <= 1,
+   f"transform_layer hauteur de l'image, centré : {c[0]['text'] if c else ''}")
+c, err, _ = outil("transform_layer", index=k, scale=40)
+c, err, _ = outil("transform_layer", index=k, fit="contain")
+r = f.doc.bornes([k])
+ok(not err and r.width() <= W0 + 1 and r.height() <= H0 + 1 and max(r.width() - W0, r.height() - H0) >= -1,
+   f"transform_layer fit contain : {r.width()} x {r.height()}")
+c, err, _ = outil("transform_layer", index=k, scale=50, angle=30, flip="horizontal", x=100, y=120)
+r = f.doc.bornes([k])
+ok(not err and abs(r.x() + r.width() / 2 - 100) <= 2 and abs(r.y() + r.height() / 2 - 120) <= 2,
+   "transform_layer échelle, angle, miroir, place")
+c, err, _ = outil("transform_layer", index=k)
+ok(err and "Nothing to change" in c[0]["text"], "transform_layer sans paramètre : refusé")
+c, err, _ = outil("add_text", text="Titre", size=50, letter_spacing=10, line_spacing=1.5, align="center",
+                  font="Segoe UI")
+t_ = f.doc.calque_actif.texte
+ok(not err and t_ is not None and abs(t_.lettres - 20) < 1e-6 and t_.interligne == 1.5 and t_.alignement == "centre",
+   "add_text espacement, interligne, alignement")
+kt = f.doc.actif
+c, err, _ = outil("edit_text", index=kt, text="Nouveau", color="#00ff00", size=100)
+t_ = f.doc.calques[kt].texte
+ok(not err and t_.texte == "Nouveau" and t_.taille == 100 and t_.lettres == 20 and t_.couleur.lower() == "#ff00ff00",
+   "edit_text : seuls les paramètres donnés changent")
+c, err, _ = outil("edit_text", index=0)
+ok(err, "edit_text sur un calque qui n'est pas du texte : refusé")
+c, err, _ = outil("add_text", text="x", font="Police qui n'existe pas")
+ok(err and "list_fonts" in c[0]["text"], "police inconnue : refusée")
+c, err, _ = outil("transform_layer", index=kt, scale=200)
+ok(not err and f.doc.calques[kt].texte is not None and f.doc.calques[kt].texte.taille == 200,
+   "transform_layer d'un texte : reste un texte")
+c, err, _ = outil("list_fonts", filter="segoe")
+fl = json.loads(c[0]["text"].split(" (first")[0]) if c else {}
+ok(not err and fl.get("count", 0) > 0 and all("segoe" in x.lower() for x in fl["fonts"]), f"list_fonts : {fl.get('count')}")
+n = len(f.doc.calques)
+nom_haut = f.doc.calques[kt].nom
+c, err, _ = outil("layer", action="move_to", index=kt, position=0)
+ok(not err and f.doc.calques[0].nom == nom_haut and len(f.doc.calques) == n, "layer move_to 0")
+c, err, _ = outil("layer", action="move_up", index=0)
+ok(not err and f.doc.calques[1].nom == nom_haut, "layer move_up")
+c, err, _ = outil("layer", action="move_down", index=1)
+ok(not err and f.doc.calques[0].nom == nom_haut, "layer move_down")
+c, err, _ = outil("layer", action="rename", index=0, name="Renommé")
+ok(not err and f.doc.calques[0].nom == "Renommé", "layer rename")
+c, err, _ = outil("layer", action="delete", index=0)
+ok(not err and len(f.doc.calques) == n - 1 and all(x.nom != "Renommé" for x in f.doc.calques), "layer delete")
+c, err, _ = outil("draw_shape", type="rectangle", x=10, y=20, width=200, height=100, color="#0000ff", fill=True,
+                  opacity=50)
+r = f.doc.bornes([f.doc.actif])
+ok(not err and f.doc.calque_actif.forme is not None and abs(f.doc.calque_actif.opacite - 0.5) < 1e-6
+   and abs(r.width() - 200) <= 2, f"draw_shape rectangle : {r.width()} x {r.height()}")
+c, err, _ = outil("draw_shape", type="line", x=0, y=0, x2=300, y2=300, thickness=8)
+ok(not err and f.doc.calque_actif.forme is not None, "draw_shape ligne")
+c, err, _ = outil("draw_shape", type="ellipse", x=5, y=5)
+ok(err, "draw_shape ellipse sans taille : refusé")
+c, err, _ = outil("view_image", x=0, y=0, width=300, height=200)
+ok(not err and any(x["type"] == "image" for x in c) and "100 %" in c[0]["text"], "view_image région à 100 %")
+c, err, _ = outil("view_image", layer=k)
+ok(not err and "alone" in c[0]["text"], "view_image un seul calque")
+c, err, _ = outil("canvas_size", width=W0 + 100, height=H0, anchor="left", color="#ffffff")
+ok(not err and f.doc.taille() == (W0 + 100, H0), f"canvas_size : {f.doc.taille()}")
+c, err, _ = outil("canvas_size", width=W0, height=H0 + 60, anchor="bottom")
+ok(not err and f.doc.taille() == (W0, H0 + 60), "canvas_size ancre en bas, transparent")
+c, err, _ = outil("ai_outpaint", left=100)
+ok(err and "not ready" in c[0]["text"], "ai_outpaint sans moteur : message clair")
+c, err, _ = outil("ai_fill", prompt="un ciel")
+ok(err and ("not ready" in c[0]["text"] or "Select" in c[0]["text"]), "ai_fill sans moteur : message clair")
+c, err, _ = outil("ai_upscale", index=k, fit_to_canvas="contain")
+ok(err and "not ready" in c[0]["text"], "ai_upscale d'un calque sans moteur : message clair")
+# moteur « prêt » simulé : les réglages arrivent bien jusqu'à Agrandir et à l'Upscale du calque
+vu = {}
+etat_moteur = getattr(f.moteur, "etat", "")
+f.moteur.etat = "prêt"
+lancer_agrandir, upscale_calque = f._lancer_agrandir, f._upscale_calque
+f._lancer_agrandir = lambda: vu.update(agrandir=f.barre_agrandir.valeurs_px()[0], cadre=list(f.canevas.cadre),
+                                       texte=f.barre_agrandir.texte.text()) or f._fin_agrandir()
+f._upscale_calque = lambda i, bornes, v, nouveau=None: vu.update(upscale=(i, v["facteur"], v["cible"], nouveau))
+c, err, _ = outil("ai_outpaint", left=100, right=50, top=0, prompt="mer", repair_edges=False)
+ok(vu.get("agrandir") == (0, 0, 100, 50) and vu.get("cadre") == [0, 0, 100, 50] and vu.get("texte") == "mer"
+   and "cancelled" in c[0]["text"], f"ai_outpaint : marges transmises {vu.get('agrandir')}")
+c, err, _ = outil("ai_outpaint", width=f.doc.taille()[0] + 200, repair_edges=False)
+ok(vu.get("agrandir") == (0, 0, 100, 100), f"ai_outpaint largeur finale : {vu.get('agrandir')}")
+c, err, _ = outil("ai_outpaint", width=f.doc.taille()[0] + 200, height=f.doc.taille()[1] + 40, anchor="top_left",
+                  index=0, repair_edges=False)
+ok(vu.get("agrandir") == (0, 40, 0, 200) and f.doc.actif == 0, f"ai_outpaint ancre en haut à gauche : {vu.get('agrandir')}")
+c, err, _ = outil("ai_outpaint", width=10)
+ok(err and "larger" in c[0]["text"], "ai_outpaint plus petit : refusé")
+c, err, _ = outil("ai_edit", instruction="")
+ok(err, "ai_edit sans consigne : refusé")
+c, err, _ = outil("ai_upscale", index=k, factor=4)
+ok(vu.get("upscale") == (k, 4, "agrandi", False) and err, f"ai_upscale d'un calque : {vu.get('upscale')}")
+f._lancer_agrandir, f._upscale_calque = lancer_agrandir, upscale_calque
+f.moteur.etat = etat_moteur
+app.processEvents()
+nb_changements = f.assistant.liste.count()
+ok(nb_changements >= 15, f"panneau : {nb_changements} changements")
+premier = f.doc
+c, err, _ = outil("new_image", width=400, height=300)
+autre = f.doc
+c, err, _ = outil("copy_layer_to", index=0, image=premier.nom_affiche())
+ok(not err and f.doc is premier and len(premier.calques) > 0, f"copy_layer_to : {c[0]['text'] if c else ''}")
+c, err, _ = outil("copy_layer_to", index=k, image=autre.nom_affiche())
+ok(not err and f.doc is autre and len(autre.calques) == 2, "copy_layer_to vers une image d'une autre taille")
+f.assistant.tout_refuser()
+app.processEvents()
+ok(len(autre.calques) == 1, "Tout refuser après copy_layer_to : seulement la copie enlevée")
+f.assistant._finir()
+
 # ---- sécurité : sans le jeton, ou depuis une page web
 port = f.assistant.serveur.port
 resultats = {}

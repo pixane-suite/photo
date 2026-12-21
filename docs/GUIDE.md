@@ -1065,7 +1065,14 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   sélectionner (tout, rectangle, ellipse, inverser), recadrer, changer la taille, tourner, retourner, appliquer les
   **réglages** et les **filtres**, ajouter et régler des calques, ajouter un **texte**, utiliser les outils IA sans
   fenêtre (sélectionner le sujet, supprimer l'arrière-plan, Upscale, réduire le bruit), annuler et exporter une
-  copie. Pour **Effacer** et **Récupérer le fond**, la fenêtre des propositions s'ouvre : c'est vous qui choisissez.
+  copie. Pour **Effacer**, **Récupérer le fond**, **Remplir** et **Agrandir l'image**, la fenêtre des propositions
+  s'ouvre : c'est vous qui choisissez.
+- Il travaille aussi **calque par calque** : transformer un calque (taille, place, rotation, miroir, comme Ctrl+T ;
+  « tout visible » ou « remplir l'image »), faire un **Upscale d'un seul calque** puis le remettre aux proportions de
+  l'image, changer la **taille de la zone de travail** sans étirer, **modifier un texte** existant (police, taille,
+  couleur, espacement des lettres, interligne, alignement), supprimer, monter, descendre ou renommer un calque,
+  **importer une image** comme calque, **copier un calque** vers une autre image ouverte, dessiner une ligne, un
+  rectangle ou une ellipse, voir une **zone à 100 %** ou un calque seul. Il connaît la liste de vos polices.
 - **Tout reste sous votre contrôle** : chaque changement va dans l'historique (Ctrl+Z) et dans le panneau
   **Changements de l'assistant**. **Garder** les accepte tous ; **Tout refuser** remet l'image comme elle était
   avant le premier changement (Ctrl+Y les retrouve si vous changez d'avis).

@@ -3783,6 +3783,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._transfo_avant = None
         self.doc.appliquer_etat(avant)
         self.doc.modifie = _modifie
+        apres, titre_ = self.etat_transfo(t, index, img, x, y)
+        self.historique.push(CommandeEtat(self.doc, avant, apres, titre or titre_))
+
+    def etat_transfo(self, t: Transformation, index: int, img: QImage | None = None, x: int = 0, y: int = 0):
+        """État du document après la transformation t du calque `index` (Ctrl+T validé, ou l'assistant IA) et
+        titre d'Annuler. img, x, y : rendu entier de t (calculé ici s'il n'est pas donné)."""
+        if img is None:
+            img, x, y = t.rendu_entier(lisse=True)
+        w, h = self.doc.taille()
         c = self.doc.calques[index]
         nt = t.texte_resultat()
         if nt is not None and c.texte is not None:        # texte : taille, place et angle ; toujours modifiable
@@ -3792,8 +3801,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 calques = list(apres[0])
                 calques[index] = replace(calques[index], style=c.style.mis_a_l_echelle(k))
                 apres = (tuple(calques),) + tuple(apres[1:])
-            self.historique.push(CommandeEtat(self.doc, avant, apres, titre or tr("Transformer le texte")))
-            return
+            return apres, tr("Transformer le texte")
         p = calque_pinceau.valide(c) or calque_forme.valide(c)
         if p is not None and t.fond is None and getattr(t, "depart_pinceau", None) is not None and not t.libre():
             # calque de pinceau (de forme) : ses traits passent par la même transformation et sont redessinés
@@ -3801,8 +3809,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             tr_ = QTransform.fromTranslate(-d.x(), -d.y()) * t.transfo()
             apres = (self.doc.etat_forme(index, p.transforme(tr_)) if calque_forme.valide(c) is not None
                      else self.doc.etat_pinceau(index, p.transforme(tr_)))
-            self.historique.push(CommandeEtat(self.doc, avant, apres, titre or tr("Transformer le calque")))
-            return
+            return apres, tr("Transformer le calque")
         if t.libre():                                     # surface de la forme / surface de départ
             poly = t.contour(8)
             aire = abs(sum(poly[i].x() * poly[(i + 1) % len(poly)].y() - poly[(i + 1) % len(poly)].x() * poly[i].y()
@@ -3819,7 +3826,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             apres = (tuple(calques),) + tuple(apres[1:])
         if t.fond is not None:                            # élément sélectionné déplacé : l'ancienne sélection part
             apres = (apres[0], apres[1], nouvelle_selection(w, h))
-        self.historique.push(CommandeEtat(self.doc, avant, apres, titre or tr("Transformer le calque")))
+        return apres, tr("Transformer le calque")
 
     def _annuler_transfo(self):
         if self.canevas.transfo is None or self._transfo_avant is None:
@@ -4738,7 +4745,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]),
                              base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"]})
 
-    def _upscale_calque(self, index: int, bornes, v: dict):
+    def _upscale_calque(self, index: int, bornes, v: dict, nouveau: bool | None = None):
         """Upscale du seul calque choisi : son contenu est envoyé à l'IA (sur un fond qui contraste), puis remis
         dans le calque, plus net à sa taille (« net ») ou agrandi (« agrandi ») ; la feuille ne change pas."""
         doc = self.doc
@@ -4757,7 +4764,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             fabriquer = lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille)
         else:
             fabriquer = lambda nom: recettes.upscale_rapide(nom, v["facteur"])
-        nouveau = self.a_ia_nouveau_calque.isChecked()
+        if nouveau is None:
+            nouveau = self.a_ia_nouveau_calque.isChecked()
 
         def apres(r):
             if v["net"]:                                   # garde-fou : Flux n'invente rien dans les aplats

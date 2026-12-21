@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QDockWidget, QHBoxLayout, QLabel, Q
 
 from . import assistant
 from .assistant import Outil, Reponse
+from .assistant_calques import TEXTE, Echec as _Echec, OutilsCalques, outils_calques
 from .composition import MODES as MODES_FUSION
 from .langue import tr
 
@@ -29,7 +30,10 @@ INSTRUCTIONS = (
     "is one. Every change is in the editor's undo history (Ctrl+Z) and listed in the panel \"Changements de "
     "l'assistant\" where the user can keep or refuse them all. Files must be given as full Windows paths. Erasing an "
     "object (ai_erase, ai_remove_object) needs a selection around it and opens a window where the user picks the "
-    "result. Answer the user in their language.")
+    "result; so do ai_fill, ai_outpaint, ai_edit and the other AI tools that say so. Most tools act on one layer (index from read_state, default the chosen "
+    "layer): transform_layer resizes and places a layer without changing the image size, canvas_size changes the "
+    "image size without stretching. Use view_image with region to check details at 100 %. Answer the user in their "
+    "language.")
 
 
 def _s(t: str) -> dict:
@@ -62,7 +66,7 @@ def _png(img: QImage) -> bytes:
     return bytes(buf.data().data())
 
 
-class PiloteAssistant:
+class PiloteAssistant(OutilsCalques):
     """Rattaché à la fenêtre (fenetre.assistant). Le serveur ne tourne que si la case des Préférences est cochée."""
 
     def __init__(self, fenetre):
@@ -245,12 +249,15 @@ class PiloteAssistant:
         self.maj_pastille()
         pile = f.historique if f.doc else None
         avant = (pile, pile.index()) if pile is not None else None
+        self._avant_force = None
         try:
             r = getattr(self, "_" + nom)(args)
         except _Echec as e:
             r = Reponse(str(e), True)
         except (TypeError, ValueError, KeyError) as e:
             r = Reponse(f"Wrong arguments for {nom}: {e}", True)
+        if self._avant_force is not None:         # changement fait dans une autre image (copy_layer_to)
+            avant, self._avant_force = self._avant_force, None
         pile_apres = f.historique if f.doc else None
         if outil.modifie and pile_apres is not None and (avant is None or avant[0] is not pile_apres
                                                           or pile_apres.index() != avant[1]):
@@ -291,7 +298,7 @@ class PiloteAssistant:
             raise _Echec(f"{titre}: nothing to do here (see read_state).")
         self.f.historique.push(CommandeEtat(doc, doc.etat(), apres, titre))
 
-    def _attendre(self, limite: float = 1800.0):
+    def _attendre(self, limite: float = 3500.0):
         """Attend la fin d'un travail lancé (calcul de l'IA, fenêtre des propositions) sans bloquer l'interface."""
         from .dialogues import Attente
         boucle = QEventLoop()
@@ -327,8 +334,12 @@ class PiloteAssistant:
             Outil("read_state", "Read the open image: file, size, colour mode and depth, layers (index from bottom, "
                   "name, kind, visible, opacity, locked, chosen), selection box, undo history, other open images, "
                   "and which AI tools are installed and ready."),
-            Outil("view_image", "Look at the image as it is shown (all layers), scaled down to max_size pixels.",
-                  _schema({"max_size": _i("Longest side in pixels (default 1024, at most 2048)")})),
+            Outil("view_image", "Look at the image as it is shown (all layers), scaled down to max_size pixels; or a "
+                  "region at 100 % (to check sharpness or an erased area); or one layer alone.",
+                  _schema({"max_size": _i("Longest side in pixels (default 1024, at most 2048)"),
+                           "x": _i("Region: left"), "y": _i("Region: top"), "width": _i("Region: width"),
+                           "height": _i("Region: height"),
+                           "layer": _i("Show only this layer (index), on transparency")})),
             Outil("list_adjustments", "List adjustment types and filter types, with their parameters and default "
                   "values (for adjust and apply_filter)."),
             Outil("open_image", "Open an image file in a new tab (or switch to it if it is already open).",
@@ -365,25 +376,30 @@ class PiloteAssistant:
                   f"{noms_filtres}. Parameters: see list_adjustments.",
                   _schema({"type": _s("Filter type"), "params": {"type": "object", "description": "Parameters"}},
                           ["type"]), True),
-            Outil("layer", "Layer command: new (empty layer above the chosen one), duplicate, merge_down, flatten.",
-                  _schema({"action": _s("new, duplicate, merge_down or flatten"),
-                           "name": _s("Name of the new layer (new)")}, ["action"]), True),
+            Outil("layer", "Layer command: new (empty layer above the chosen one), duplicate, merge_down, flatten, "
+                  "delete, move_up, move_down, move_to (position from the bottom, 0 = bottom), rename.",
+                  _schema({"action": _s("new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to or "
+                                        "rename"),
+                           "index": _i("Layer index (default: the chosen layer)"),
+                           "position": _i("move_to: new index (0 = bottom)"),
+                           "name": _s("Name of the new layer (new) or new name (rename)")}, ["action"]), True),
             Outil("choose_layer", "Choose the layer that the next changes apply to.",
                   _schema({"index": _i("Layer index from read_state (0 = bottom)")}, ["index"])),
             Outil("set_layer", "Change a layer: name, visible, opacity (0-100), blend mode.",
                   _schema({"index": _i("Layer index (0 = bottom)"), "name": _s("New name"), "visible": _b("Shown"),
                            "opacity": _n("0 to 100"), "blend_mode": _s("Blend mode: " + ", ".join(MODES_FUSION))},
                           ["index"]), True),
-            Outil("add_text", "Add a text layer.",
-                  _schema({"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the text block, pixels"),
-                           "y": _n("Centre, pixels"), "size": _n("Letter height in pixels"),
-                           "color": _s("#RRGGBB"), "font": _s("Font name (default Segoe UI)"), "bold": _b("Bold"),
-                           "italic": _b("Italic"), "angle": _n("Rotation in degrees")}, ["text"]), True),
+            Outil("add_text", "Add a text layer (editable later with edit_text).", _schema(dict(TEXTE), ["text"]), True),
             Outil("ai_select_subject", "AI: select the main subject (person, animal, object) of the image.", {}, True),
             Outil("ai_remove_background", "AI: make the background of the chosen layer transparent (keeps the "
                   "subject).", {}, True),
-            Outil("ai_upscale", "AI: enlarge the whole image 2 or 4 times with more detail.",
-                  _schema({"factor": _i("2 or 4 (default 2)")}), True),
+            Outil("ai_upscale", "AI: enlarge the whole image 2 or 4 times with more detail; or, with index, only one "
+                  "layer (the image size does not change; the layer becomes bigger, centred on its place). A window "
+                  "may open for the user to confirm the result.",
+                  _schema({"factor": _i("2 or 4 (default 2)"),
+                           "index": _i("Enlarge only this layer (index from read_state)"),
+                           "fit_to_canvas": _s("With index: then size the layer to the image: contain (all of it "
+                                               "visible) or cover (fills the image)")}), True),
             Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
                   True),
             Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
@@ -392,7 +408,7 @@ class PiloteAssistant:
             Outil("ai_remove_object", "AI: remove the selected object or person with its shadow and recover the "
                   "background hidden behind it (best for big objects). A window opens: the user picks the result.",
                   {}, True),
-        ]
+        ] + outils_calques()
 
     def _read_state(self, a: dict) -> Reponse:
         f = self.f
@@ -435,9 +451,26 @@ class PiloteAssistant:
         cote = max(64, min(2048, int(a.get("max_size") or 1024)))
         img = doc.image
         w, h = img.width(), img.height()
+        quoi = ""
+        if a.get("layer") is not None:
+            from .document import fusionner
+            i = self._index({"index": a["layer"]})
+            c = doc.calques[i]
+            img = fusionner([replace(c, visible=True, dans=None)], w, h)
+            quoi = f", layer {i} ({c.nom}) alone"
+        if any(a.get(k) is not None for k in ("x", "y", "width", "height")):
+            r = self._rect({"x": a.get("x") or 0, "y": a.get("y") or 0, "width": a.get("width") or w,
+                            "height": a.get("height") or h})
+            img = img.copy(r)
+            if max(r.width(), r.height()) > 2048:
+                img = img.scaled(2048, 2048, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            return Reponse(f"{doc.nom_affiche()} ({w} x {h} px){quoi}: region {r.x()},{r.y()} {r.width()} x "
+                           f"{r.height()} shown at {img.width()} x {img.height()}"
+                           f"{' (100 %)' if img.width() == r.width() else ''}.", png=_png(img))
         if max(w, h) > cote:
             img = img.scaled(cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        return Reponse(f"{doc.nom_affiche()} ({w} x {h} px), shown at {img.width()} x {img.height()}.", png=_png(img))
+        return Reponse(f"{doc.nom_affiche()} ({w} x {h} px){quoi}, shown at {img.width()} x {img.height()}.",
+                       png=_png(img))
 
     def _list_adjustments(self, a: dict) -> Reponse:
         from . import ajustements, filtres
@@ -622,6 +655,11 @@ class PiloteAssistant:
     def _layer(self, a: dict) -> Reponse:
         doc = self._doc()
         q = str(a["action"]).lower()
+        if a.get("index") is not None and q != "new":
+            self._choose_layer({"index": a["index"]})
+        i = doc.actif
+        if q in ("delete", "move_up", "move_down", "move_to", "rename"):
+            return self._layer_plus(q, i, a)
         if q == "new":
             from .document import Calque, image_vide
             nom = str(a.get("name") or "").strip()
@@ -635,8 +673,55 @@ class PiloteAssistant:
         elif q == "flatten":
             self._pousser(doc.etat_aplatir(), tr("Aplatir l'image"))
         else:
-            raise _Echec("action must be new, duplicate, merge_down or flatten.")
+            raise _Echec("action must be new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to or "
+                         "rename.")
         return Reponse(f"Layer: {q}. Chosen layer: {doc.actif} ({doc.calque_actif.nom}).")
+
+    def _layer_plus(self, q: str, i: int, a: dict) -> Reponse:
+        doc = self._doc()
+        c = doc.calques[i]
+        if q == "rename":
+            nom = str(a.get("name") or "").strip()
+            if not nom:
+                raise _Echec("Give the new name (name).")
+            self._pousser(doc.etat_calque_modifie(i, nom=nom), tr("Renommer le calque"))
+            return Reponse(f"Layer {i} renamed « {nom} ».")
+        if q == "delete":
+            if c.verrou:
+                raise _Echec(f"Layer « {c.nom} » is locked.")
+            if len(doc.calques) < 2:
+                raise _Echec("The last layer cannot be deleted.")
+            self._pousser(doc.etat_supprimer(), tr("Supprimer le calque"))
+            return Reponse(f"Layer « {c.nom} » deleted. Chosen layer: {doc.actif} ({doc.calque_actif.nom}).")
+        n = len(doc.calques)
+        if q == "move_to":
+            if a.get("position") is None:
+                raise _Echec("Give position (new index, 0 = bottom).")
+            but = max(0, min(n - 1, int(a["position"])))
+        else:
+            but = i + (1 if q == "move_up" else -1)
+        if not 0 <= but < n or but == i:
+            raise _Echec(f"Layer « {c.nom} » is already at index {i} (0 to {n - 1}).")
+        avant = doc.etat()                         # une place à la fois (groupes compris), une seule étape d'Annuler
+        k = i
+        try:
+            for _ in range(n):
+                if k == but:
+                    break
+                e = doc.etat_deplacer(k, k + (1 if but > k else -1))
+                if e is None:
+                    break
+                doc.appliquer_etat(e)
+                k = doc.actif
+            apres = doc.etat()
+        finally:
+            doc.appliquer_etat(avant)
+        if k == i:
+            raise _Echec(f"Layer « {c.nom} » cannot move there.")
+        titre = tr("Monter le calque") if k > i else tr("Descendre le calque")
+        self._pousser(apres, titre)
+        return Reponse(f"Layer « {c.nom} » moved from index {i} to {k}" + ("" if k == but else
+                                                                         f" (could not reach {but})") + ".")
 
     def _index(self, a: dict) -> int:
         doc = self._doc()
@@ -679,27 +764,15 @@ class PiloteAssistant:
         return Reponse(f"Layer {i} changed: {', '.join(ch)}.")
 
     def _add_text(self, a: dict) -> Reponse:
-        from PySide6.QtGui import QColor
         doc = self._doc()
         w, h = doc.taille()
-        texte = str(a["text"]).replace("\\n", "\n")
-        if not texte.strip():
+        if not str(a.get("text") or "").strip():
             raise _Echec("The text is empty.")
-        t = replace(self.f.panneau_texte.defaut, texte=texte, x=float(a.get("x", w / 2)), y=float(a.get("y", h / 2)),
-                    angle=float(a.get("angle", 0.0)), taille=float(a.get("size") or max(12, round(min(w, h) / 12))))
-        if a.get("color"):
-            q = QColor(str(a["color"]))
-            if not q.isValid():
-                raise _Echec("color must look like #RRGGBB.")
-            t = replace(t, couleur=q.name(QColor.HexArgb))
-        if a.get("font"):
-            t = replace(t, police=str(a["font"]))
-        if "bold" in a:
-            t = replace(t, gras=bool(a["bold"]))
-        if "italic" in a:
-            t = replace(t, italique=bool(a["italic"]))
+        base = replace(self.f.panneau_texte.defaut, x=w / 2, y=h / 2, angle=0.0,
+                       taille=float(max(12, round(min(w, h) / 12))))
+        t = self._texte_change(base, a)
         self._pousser(doc.etat_nouveau_texte(t), tr("Nouveau texte"))
-        return Reponse(f"Text layer added (index {doc.actif}).")
+        return Reponse(f"Text layer added. " + self._place(doc.actif))
 
     # ------------------------------------------------------------------ outils : IA
     def _moteur_pret(self):
@@ -724,7 +797,33 @@ class PiloteAssistant:
         facteur = int(a.get("factor") or 2)
         if facteur not in (2, 4):
             raise _Echec("factor must be 2 or 4.")
-        return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur}, "Upscale"))
+        if a.get("index") is None:
+            if a.get("fit_to_canvas"):
+                raise _Echec("fit_to_canvas needs index (one layer).")
+            return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur}, "Upscale"))
+        doc = self._doc()
+        i = self._index(a)
+        c = self._modifiable(i)
+        if c.texte is not None:
+            raise _Echec("A text layer is redrawn sharp at any size: use transform_layer instead.")
+        bornes = doc.bornes([i])
+        if bornes is None:
+            raise _Echec(f"Layer « {c.nom} » is empty.")
+        ajuster = a.get("fit_to_canvas")
+        ajuster = "contain" if ajuster is True else str(ajuster or "").lower()
+        if ajuster and ajuster not in ("contain", "cover", "false"):
+            raise _Echec("fit_to_canvas must be contain or cover.")
+        pile = self.f.historique
+        avant = pile.index()
+        self.f._upscale_calque(i, bornes, {"facteur": facteur, "net": False, "force": 0.0, "cible": "agrandi"},
+                               nouveau=False)
+        self._attendre()
+        if pile is not self.f.historique or pile.index() == avant:
+            raise _Echec("Upscale: not done (cancelled, or the AI engine is not ready — see read_state).")
+        texte = f"Upscale x{facteur} of layer {i}: done. " + self._place(i)
+        if ajuster in ("contain", "cover"):
+            texte += " Then fitted to the image: " + self._transform_layer({"index": i, "fit": ajuster}).texte
+        return Reponse(texte)
 
     def _ai_denoise(self, a: dict) -> Reponse:
         self._doc()
@@ -756,10 +855,6 @@ class PiloteAssistant:
             raise _Echec("\"Recover the background\" (Qwen-Image-Edit) is not installed: use ai_erase, or the user "
                          "can install it (AI > Install or complete the AI engine).")
         return self._fenetre_ia(self.f.ia_recuperer_fond, tr("Récupérer le fond"))
-
-
-class _Echec(Exception):
-    """Outil non fait : le message est montré à l'assistant."""
 
 
 def _etat_selection(doc, quoi: str):

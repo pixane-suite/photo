@@ -150,14 +150,17 @@ def ouvrir_claude_code(dossier: Path) -> tuple[bool, str, int]:
         dossier = Path.home()
     titre = "Claude Code - Pixane Photo"
     terminal = None if os.environ.get("PIXANE_ESSAI_CLAUDE") else shutil.which("wt")
+    # une action IA (calcul, puis choix de l'utilisateur) peut durer longtemps : Claude Code l'attend jusqu'à 1 heure
+    env = dict(os.environ, MCP_TOOL_TIMEOUT="3600000")
     try:
         if terminal and claude.lower().endswith(".exe"):
             p = subprocess.Popen([terminal, "--title", titre, "-d", str(dossier), claude, "--mcp-config", str(config)],
-                                 cwd=str(dossier), close_fds=True)
+                                 cwd=str(dossier), close_fds=True, env=env)
         else:                                     # la console reste ouverte quand Claude Code se ferme (/k)
             terminal = None
             p = subprocess.Popen(f'cmd.exe /d /s /k "title {titre} & "{claude}" --mcp-config "{config}""',
-                                 cwd=str(dossier), creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True)
+                                 cwd=str(dossier), creationflags=subprocess.CREATE_NEW_CONSOLE, close_fds=True,
+                                 env=env)
     except OSError as e:
         journal_bord.erreur(f"assistant : Claude Code pas lancé ({e})", "Assistant")
         return False, tr("Claude Code n'a pas pu être lancé."), 0
@@ -264,7 +267,7 @@ def dossier_lm_studio() -> Path | None:
 def bloc_codex() -> str:
     """À mettre dans config.toml ; 10 minutes par action (60 secondes d'origine : trop court pour un calcul)."""
     exe, script = (json.dumps(x, ensure_ascii=False) for x in relais())
-    return f"[mcp_servers.{NOM_SERVEUR}]\ncommand = {exe}\nargs = [{script}]\ntool_timeout_sec = 600\n"
+    return f"[mcp_servers.{NOM_SERVEUR}]\ncommand = {exe}\nargs = [{script}]\ntool_timeout_sec = 3600\n"
 
 
 def inscrire_toml(texte: str) -> str | None:

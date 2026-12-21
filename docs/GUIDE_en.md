@@ -1017,8 +1017,14 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
 - The assistant can: read the image (size, layers, selection), **look** at it, open an image or create one, select
   (all, rectangle, ellipse, invert), crop, resize, rotate, flip, apply **adjustments** and **filters**, add and set
   layers, add a **text**, use the AI tools that need no window (select subject, remove background, Upscale, reduce
-  noise), undo and export a copy. For **Erase** and **Recover the background**, the proposals window opens: you
-  choose.
+  noise), undo and export a copy. For **Erase**, **Recover the background**, **Fill** and **Extend the image**, the
+  proposals window opens: you choose.
+- It also works **layer by layer**: transform a layer (size, place, rotation, flip, like Ctrl+T; "all visible" or
+  "fill the image"), **Upscale a single layer** then bring it back to the image's proportions, change the **canvas
+  size** without stretching, **edit an existing text** (font, size, colour, letter spacing, line spacing, alignment),
+  delete, move up, move down or rename a layer, **import an image** as a layer, **copy a layer** to another open
+  image, draw a line, a rectangle or an ellipse, look at an **area at 100 %** or at one layer alone. It knows the list
+  of your fonts.
 - **Everything stays under your control**: each change goes into the history (Ctrl+Z) and into the **Assistant
   changes** panel. **Keep** accepts them all; **Refuse all** puts the image back as it was before the first change
   (Ctrl+Y brings them back if you change your mind).
