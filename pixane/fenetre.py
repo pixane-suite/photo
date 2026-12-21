@@ -47,10 +47,11 @@ from .outils_plus import (CRAYON, DEPLACER_IA, ELLIPSE_SEL, LASSO_MAG, LOUPE, ME
                           ROTATION_VUE)
 from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Document, image_entiere,
                        Origine, a_plat, attacher_origine, masque, nouvelle_selection, origine_valide, qimage_rgb,
-                       tableau, transformation_depuis, trous_a_remplir, vue_ia)
+                       qimage_rgba, tableau, transformation_depuis, trous_a_remplir, vue_ia)
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
-from .garde_fou import garder_aplats, part_aplats
+from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain,
+                        part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
 from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
@@ -2785,13 +2786,16 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             chemin += ".jpg"
         return self._ecrire(Path(chemin))
 
-    def _ecrire(self, chemin: Path) -> bool:
+    def _ecrire(self, chemin: Path, muet: bool = False) -> bool:
+        """muet : l'erreur est rendue (exception) au lieu d'être montrée (assistant IA, save_project)."""
         if self.canevas.transfo is not None:
             self._valider_transfo()
         try:
             QApplication.setOverrideCursor(Qt.WaitCursor)
             self.doc.enregistrer(chemin)
         except Exception as e:
+            if muet:
+                raise
             QMessageBox.critical(self, tr("Enregistrer"), tr("Impossible d'enregistrer :\n{erreur}", erreur=e))
             return False
         finally:
@@ -4362,9 +4366,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             # cadre du mot : la sélection est un peu élargie pour la comparaison)
             r = max(6, int(0.01 * max(H, W)))
             proche = cv2.dilate(zone.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
-            liste = [b for b in fond_auto.mots(rgb) if (b & proche).sum() > 0.5 * b.sum()]
+            tous = fond_auto.mots(rgb)
+            liste = [b for b in tous if (b & proche).sum() > 0.5 * b.sum()]
+            # lettres des mots NON choisis tout près (ligne du dessus) : jamais prises par l'élargissement
+            voisins = [b for b in tous if not any(b is c for c in liste) and (b & proche).any()]
+            protege = np.zeros((H, W), bool)
+            if voisins:
+                protege = fond_auto.lettres(rgb, voisins)
+                protege = cv2.dilate(protege.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
         except Exception:
             liste = []
+            protege = np.zeros((H, W), bool)
         finally:
             QApplication.restoreOverrideCursor()
         dans_mots = np.zeros((H, W), bool)
@@ -4378,6 +4390,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         # lettres. Qwen repeint tout autour : la zone gardée est élargie de quelques pixels.
         r = max(4, round(0.003 * max(H, W)))
         large = cv2.dilate(zone.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0
+        large &= zone | ~protege             # la ligne voisine, à 1 ou 2 px, n'est pas mordue (21/12/2026)
 
         def controler(img: QImage, annuler, progres, libelle: str = ""):
             if not libelle.startswith("Flux"):           # « LaMa seul » reste tel quel (autre choix)
@@ -4600,7 +4613,18 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         net = np.ascontiguousarray(tableau(q.convertToFormat(FORMAT_IMAGE))[:, :, :3])
                 except (ErreurMoteur, OSError):
                     pass
-            return qimage_rgb(finaliser(orig, np.ascontiguousarray(flux), geo, net))
+            fini = finaliser(orig, np.ascontiguousarray(flux), geo, net)
+            try:                       # grain de la photo remis dans l'ajout, s'il est trop lisse (texture_voisine)
+                from . import texture_voisine
+                H2, W2 = fini.shape[:2]
+                mh, mb, mg, md = geo.marges
+                ajout_z = np.ones((H2, W2), bool)
+                ajout_z[mh:H2 - mb, mg:W2 - md] = False
+                if ajout_z.any() and not ajout_z.all():
+                    fini = texture_voisine.regrainer(fini, fini, ajout_z)
+            except Exception:
+                pass
+            return qimage_rgb(fini)
         doc = self.doc
 
         # rectangle du résultat dans l'image (cadre), et nouvelle image = image d'avant ∪ cadre
@@ -4755,9 +4779,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 origine = self.doc.rgb_pour_ia(self.doc.image)    # garde-fou : Flux n'invente rien dans les aplats
                 self._lancer(tr("Upscale"), False,
                              lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille),
-                             apres=lambda r: garder_aplats(origine, r), base=self.doc.image)
+                             apres=lambda r: garder_petit_texte(origine, garder_aplats(origine, r)), base=self.doc.image)
             else:
+                origine = self.doc.rgb_pour_ia(self.doc.image)
                 self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]),
+                             apres=lambda r: garder_petit_texte(origine, r),
                              base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"]})
 
     def _upscale_calque(self, index: int, bornes, v: dict, nouveau: bool | None = None):
@@ -4772,8 +4798,11 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         img, ox, oy = image_entiere(c)
         source = img.copy(bornes.translated(-ox, -oy)).convertToFormat(FORMAT_IMAGE)
         rgb = a_plat(tableau(source))
+        # image granuleuse : débruitée avant l'IA (qui grossissait le grain en taches), grain remis après (21/12/2026)
+        grain = mesurer_grain(rgb)
+        envoi = debruiter_avant(rgb, grain) if grain >= GRAIN_FORT else rgb
         tampon = io.BytesIO()
-        Image.fromarray(np.ascontiguousarray(rgb), "RGB").save(tampon, "PNG")
+        Image.fromarray(np.ascontiguousarray(envoi), "RGB").save(tampon, "PNG")
         taille = (source.width(), source.height())
         if v["net"]:
             fabriquer = lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille)
@@ -4785,6 +4814,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def apres(r):
             if v["net"]:                                   # garde-fou : Flux n'invente rien dans les aplats
                 r = garder_aplats(rgb, r)
+            r = garder_petit_texte(rgb, r)                 # petit texte : agrandi net, pas redessiné
+            if grain >= GRAIN_FORT:
+                r = remettre_grain(r, grain, r.width() / max(1, source.width()))
             return vue_ia(r, source)
         self._lancer(tr("Upscale"), False, fabriquer, apres=apres, png=tampon.getvalue(),
                      placer=lambda r: doc.etat_upscale_calque(index, r, v["cible"], nouveau, tr("Upscale")))
@@ -4946,6 +4978,21 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         nom_image = {}
         bruts: list[QImage] = []          # résultats tels que sortis du moteur (avant apres), dans l'ordre des vignettes
 
+        def regrain(img: QImage) -> QImage:
+            """Effacer, Remplir : le grain du pourtour remis là où la proposition est trop lisse (texture_voisine)."""
+            if not remplir_trous or placer is not None or zone is None:
+                return img
+            try:
+                from . import texture_voisine
+                r = tableau(img.convertToFormat(FORMAT_IMAGE))
+                o = tableau(original.convertToFormat(FORMAT_IMAGE))
+                if r.shape != o.shape:
+                    return img
+                n = texture_voisine.regrainer(r, o, zone > 127)
+                return img if n is r else qimage_rgba(n).convertToFormat(img.format())
+            except Exception:
+                return img
+
         def calcul_avec(fab, cle, donnees):
             def calcul(progres):
                 if cle not in nom_image:
@@ -4966,7 +5013,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         if not bon:
                             refuses.append((libelle, img))
                             continue
-                    res.append((libelle, apres(img) if apres else img, img))
+                    res.append((libelle, regrain(apres(img) if apres else img), img))
                 if not res and refuses:           # aucune proposition sans personnage : la moins mauvaise
                     libelle, img = refuses[0]
                     libelle = tr("{nom} (imparfaite, à vérifier)", nom=libelle)
@@ -4976,6 +5023,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 return res
             return calcul
         calcul_ia = calcul_avec(fabriquer, "original", png)
+        if remplir_trous and placer is None and zone is not None and sans_ia is None:
+            # Effacer, Remplir : une proposition « Texture d'à côté » (sans IA) pour les grandes zones de fond granuleux
+            def sans_ia():
+                from . import texture_voisine
+                try:
+                    o = tableau(original.convertToFormat(FORMAT_IMAGE))
+                    r = texture_voisine.texture_voisine(o, zone > 127)
+                except Exception:                      # ne doit jamais empêcher le reste
+                    r = None
+                return [] if r is None else [(tr("Texture d'à côté (sans IA)"),
+                                              qimage_rgba(r).convertToFormat(original.format()))]
 
         def calcul(progres):
             res = calcul_ia(progres)
@@ -5008,7 +5066,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 choix.permettre_variantes(int(self.reglages.value("variante_curseur", 50)))
             if suite_auto > 0 and res:
                 restant["n"] = suite_auto
-                QTimer.singleShot(0, lambda: (choix.occupe(True, tr("Calcul de la proposition suivante…")), autres()))
+                choix.occupe(True, tr("Calcul de la proposition suivante…"))   # tout de suite : l'assistant attend
+                QTimer.singleShot(0, autres)
             def choisi(ok):
                 if not (ok and choix.choix() is not None):
                     annuler.set()
@@ -5030,10 +5089,14 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 annuler.set()
             # piloté par l'assistant IA : la fenêtre reste ouverte sans bloquer (il regarde les propositions, puis en
             # choisit une avec pick_proposal) ; sinon on attend le choix de l'utilisateur, comme avant
+            # (la fenêtre n'est montrée qu'une fois toutes les propositions calculées : ouverte plus tôt, l'utilisateur
+            # croyait qu'elle attendait quelque chose de lui)
             if self._choix_pilote:
                 self.choix_ouvert = choix
+                choix._ferme = False
+                choix.setWindowTitle(choix.windowTitle() + "  —  " + tr("l'assistant IA choisit"))
+                choix.finished.connect(lambda _r: setattr(choix, "_ferme", True))
                 choix.finished.connect(choisi)
-                choix.open()
             else:
                 choisi(choix.exec())
 

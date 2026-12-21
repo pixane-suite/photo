@@ -2820,5 +2820,7 @@
  "Pixane Photo est branché à Gemini CLI. Fermez Gemini CLI et relancez « gemini » pour qu'il le voie.": "Pixane Photo is connected to Gemini CLI. Close Gemini CLI and start “gemini” again so it sees it.",
  "Pixane Photo est branché à LM Studio. Fermez LM Studio et relancez-le, puis activez « pixane-photo » dans les outils de la conversation. Choisissez un modèle qui sait utiliser des outils.": "Pixane Photo is connected to LM Studio. Close LM Studio and start it again, then turn on “pixane-photo” in the tools of the conversation. Choose a model that can use tools.",
  "Un assistant IA installé sur ce PC (Claude, Codex, Gemini CLI, LM Studio…) peut lire l'image et faire des retouches à votre demande. Seulement depuis cet ordinateur, avec une clé tirée au hasard ; chaque changement peut être annulé ou refusé.": "An AI assistant installed on this PC (Claude, Codex, Gemini CLI, LM Studio…) can read the image and edit it at your request. Only from this computer, with a random key; every change can be undone or refused.",
- "Laisser un assistant IA piloter Pixane Photo": "Let an AI assistant control Pixane Photo"
+ "Laisser un assistant IA piloter Pixane Photo": "Let an AI assistant control Pixane Photo",
+ "l'assistant IA choisit": "the AI assistant is choosing",
+ "Texture d'à côté (sans IA)": "Texture from nearby (no AI)"
 }

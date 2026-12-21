@@ -74,3 +74,81 @@ def garder_aplats(origine: np.ndarray, resultat: QImage) -> QImage:
     sortie[..., :3] = np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
     sortie[..., 3] = r[..., 3].astype(np.uint8)
     return qimage_rgba(sortie)
+
+
+def garder_petit_texte(origine: np.ndarray, resultat: QImage, hauteur_max: int = 28) -> QImage:
+    """Upscale : les petites lignes de texte de l'origine (moins de hauteur_max px de haut, ex. « FEAT VICTORIA MONET »
+    en 13 px) sont reprises de l'origine agrandie (Lanczos, nette) au lieu du dessin de l'IA, qui les rendait
+    illisibles (21/12/2026). Repérage par le modèle de texte (PP-OCRv4) ; sans lui, rien ne change."""
+    import cv2
+    from . import fond_auto
+    try:
+        if not fond_auto.modele_texte_present():
+            return resultat
+        o = np.ascontiguousarray(origine[..., :3]).astype(np.uint8)
+        h, w = o.shape[:2]
+        petits = np.zeros((h, w), np.uint8)
+        for m in fond_auto.mots(o):
+            ys, xs = np.nonzero(m)
+            if ys.size and np.ptp(ys) + 1 <= hauteur_max:
+                petits[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = 255
+        if not petits.any():
+            return resultat
+        W, H = resultat.width(), resultat.height()
+        f = W / max(1, w)
+        petits = cv2.dilate(petits, np.ones((7, 7), np.uint8))           # le bord adouci des lettres compris
+        p = cv2.resize(petits, (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+        p = cv2.GaussianBlur(p, (0, 0), max(1.0, 1.5 * f))[..., None] / 255
+        r = tableau(resultat.convertToFormat(FORMAT_IMAGE)).astype(np.float32)
+        agrandie = cv2.resize(o, (W, H), interpolation=cv2.INTER_LANCZOS4).astype(np.float32)
+        r[..., :3] = r[..., :3] * (1 - p) + agrandie * p
+        out = np.clip(r + 0.5, 0, 255).astype(np.uint8)
+        return QImage(np.ascontiguousarray(out).data, W, H, W * 4, FORMAT_IMAGE).copy().convertToFormat(
+            resultat.format())
+    except Exception:                       # le repérage ne doit jamais empêcher l'Upscale
+        return resultat
+
+
+# ------------------------------------------------------------------ grain : débruité avant l'IA, remis après
+GRAIN_FORT = 5.0          # écart type du grain (niveaux sur 255) à partir duquel on débruite avant d'agrandir
+
+
+def mesurer_grain(rgb: np.ndarray) -> float:
+    """Écart type du grain (bruit fin) mesuré dans les endroits sans contour (0 : image propre)."""
+    import cv2
+    g = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    if max(g.shape) > 1600:
+        k = 1600 / max(g.shape)
+        g = cv2.resize(g, (max(8, int(g.shape[1] * k)), max(8, int(g.shape[0] * k))), interpolation=cv2.INTER_AREA)
+    fin = g - cv2.GaussianBlur(g, (0, 0), 1.0)
+    pente = cv2.GaussianBlur(np.abs(cv2.Sobel(cv2.GaussianBlur(g, (0, 0), 2.0), cv2.CV_32F, 1, 1)), (0, 0), 3)
+    calme = pente < np.percentile(pente, 40)
+    if calme.sum() < 500:
+        return 0.0
+    return float(1.4826 * np.median(np.abs(fin[calme])) * 2.07)  # (le flou de 1 px ne garde qu'une part du grain)
+
+
+def debruiter_avant(rgb: np.ndarray, sigma: float) -> np.ndarray:
+    """Débruitage léger, sans IA (moyennes non locales), avant l'agrandissement : l'IA ne grossit plus le grain en
+    taches ni n'invente de formes dedans."""
+    import cv2
+    o = np.ascontiguousarray(rgb[..., :3]).astype(np.uint8)
+    h = float(np.clip(sigma * 0.9, 3, 20))
+    return cv2.fastNlMeansDenoisingColored(o, None, h, h, 5, 15)
+
+
+def remettre_grain(resultat: QImage, sigma: float, facteur: float, graine: int = 7) -> QImage:
+    """Grain de même force remis sur le résultat agrandi (grains agrandis comme l'image : même aspect)."""
+    import cv2
+    W, H = resultat.width(), resultat.height()
+    r = tableau(resultat.convertToFormat(FORMAT_IMAGE)).astype(np.float32)
+    rng = np.random.default_rng(graine)
+    b = rng.normal(0, 1, (H, W)).astype(np.float32)
+    if facteur > 1.2:
+        b = cv2.GaussianBlur(b, (0, 0), 0.45 * facteur)
+    b *= sigma / max(1e-3, float(b.std()))
+    lum = r[..., :3].mean(2, keepdims=True) / 255
+    tons = 0.4 + 0.6 * np.clip(4 * lum * (1 - lum), 0, 1)       # moins dans les clairs et les sombres
+    r[..., :3] += b[..., None] * tons
+    out = np.clip(r + 0.5, 0, 255).astype(np.uint8)
+    return QImage(np.ascontiguousarray(out).data, W, H, W * 4, FORMAT_IMAGE).copy().convertToFormat(resultat.format())

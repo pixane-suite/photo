@@ -680,6 +680,10 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   (montrée en violet : sinon une tache sombre resterait) ou un **bord de l'objet oublié** (en orange : l'IA le
   redessinerait), il les propose, cochés ; décochez ce que vous ne voulez pas, puis **Effacer**. La zone agrandie
   est une étape d'Annuler. « Ne plus analyser » : réglable dans Édition > Préférences > Intelligence artificielle.
+- **Fond granuleux** (papier aquarelle, pellicule, photo bruitée) : le grain d'à côté est remis dans chaque proposition
+  trop lisse, et une proposition **Texture d'à côté (sans IA)** est ajoutée (Effacer et Remplir) : les couleurs du
+  pourtour prolongées en douceur, et la texture prise juste à côté. Elle n'invente aucun objet. Sur une ligne de texte,
+  les lettres d'une ligne voisine très proche ne sont plus mordues.
 
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
@@ -852,6 +856,11 @@ La fenêtre indique la taille finale avant de lancer ; pendant le calcul, la pro
 
 Pour le calque choisi : seul son contenu est envoyé à l'IA, et autour, le calque reste transparent. Avec l'option
 *nouveau calque*, le résultat arrive dans un calque au-dessus et l'original reste. Un calque verrouillé est refusé.
+
+**Petits textes et grain** : les petites lignes de texte (moins de 28 px de haut) sont agrandies nettement, sans être
+redessinées par l'IA, qui pouvait les rendre illisibles. Une image très granuleuse est d'abord débruitée, puis un grain de
+même force est remis sur le résultat : l'IA ne grossit plus le grain en taches. Agrandir l'image remet aussi le grain
+de la photo dans la partie ajoutée.
 
 ### Sujet et arrière-plan
 Modèle **BiRefNet** (MIT, 444 Mo, installé avec le moteur IA ; s'il manque, menu **IA > Installer le moteur IA…**
@@ -1073,6 +1082,14 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   toujours pas assez propre, il peut faire mieux par ses propres moyens sur votre PC (Claude Code, par exemple, avec un
   petit programme), puis il remet le résultat dans l'image **comme un calque** : il reste annulable (Ctrl+Z) et il vous
   dit ce qu'il a fait. Il ne touche jamais à vos fichiers d'origine.
+- **Pour une série d'images** (un dossier de pochettes, par exemple), il peut **enregistrer chaque résultat en projet**
+  Pixane Photo (.piximg : calques et textes gardés modifiables) puis **fermer l'image** avant de passer à la suivante.
+  Il ne remplace jamais un fichier qui existe déjà sans que vous le lui demandiez.
+- Pendant qu'un calcul de l'IA tourne, il peut toujours **regarder** l'image et son état. La fenêtre des propositions
+  n'apparaît qu'une fois toutes les propositions prêtes, avec « l'assistant IA choisit » dans son titre : vous n'avez
+  rien à y faire.
+- Si la police demandée n'a pas la graisse voulue sur votre PC (par exemple Montserrat installée sans fichier
+  « Bold »), il en est prévenu et choisit une graisse qui existe.
 - Pour les textes, il connaît les **graisses** de chaque police (Light, Regular, Medium, Bold…) et peut viser une
   **hauteur des capitales** précise. Pour une pochette carrée posée dans une image 16:9, il peut **prolonger le calque
   jusqu'aux bords** sans changer la taille de l'image.

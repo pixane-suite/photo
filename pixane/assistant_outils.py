@@ -73,6 +73,13 @@ def _png(img: QImage) -> bytes:
     return bytes(buf.data().data())
 
 
+# noms anglais des paramètres (les clés des réglages et filtres sont en français)
+ANGLAIS = {"amount": "quantite", "size": "taille", "radius": "rayon", "strength": "force", "color": "couleur",
+           "colour": "couleur", "tones": "tons", "threshold": "seuil", "width": "largeur", "softness": "douceur",
+           "round": "rond", "details": "details", "highlights": "reflets", "method": "zoom", "distance": "distance",
+           "angle": "angle", "distortion": "deformation", "vignetting": "vignetage", "fringes": "franges"}
+
+
 class PiloteAssistant(OutilsCalques):
     """Rattaché à la fenêtre (fenetre.assistant). Le serveur ne tourne que si la case des Préférences est cochée."""
 
@@ -112,6 +119,7 @@ class PiloteAssistant(OutilsCalques):
             self.serveur.connecte.connect(self._connecte)
             self.serveur.presence.connect(self._presence)
             self.serveur.refuse.connect(self._refuse)
+            self.serveur.avancement = self.avancement
         self.probleme = ""
         if not self.serveur.demarrer():
             self.probleme = tr("L'assistant IA ne peut pas être branché : aucun port libre sur cet ordinateur.")
@@ -259,7 +267,7 @@ class PiloteAssistant(OutilsCalques):
         self._avant_force = None
         try:
             ouvert = f.choix_ouvert
-            if outil.modifie and nom != "pick_proposal" and ouvert is not None and ouvert.isVisible():
+            if outil.modifie and nom != "pick_proposal" and ouvert is not None and not getattr(ouvert, "_ferme", True):
                 raise _Echec("A proposals window is already open in Pixane Photo: pick_proposal, more_proposals or "
                              "cancel_proposals first.")
             r = getattr(self, "_" + nom)(args)
@@ -342,6 +350,8 @@ class PiloteAssistant(OutilsCalques):
         from . import ajustements, filtres
         reglages = ", ".join(ajustements.TYPES)
         noms_filtres = ", ".join(filtres.FONCTIONS)
+        params_filtres = "; ".join(f"{t} (" + ", ".join(f"{r[0]} {r[2]}-{r[3]} ={r[4]}" for r in filtres.FILTRES[t]) + ")"
+                                   if t in filtres.FILTRES else t for t in filtres.FONCTIONS)
         return [
             Outil("read_state", "Read the open image: file, size, colour mode and depth, layers (index from bottom, "
                   "name, kind, visible, opacity, locked, chosen), selection box, undo history, other open images, "
@@ -363,6 +373,16 @@ class PiloteAssistant(OutilsCalques):
             Outil("export_image", "Save a flattened copy of the image (JPEG, PNG, TIFF, WebP…) to a file. The open image "
                   "does not change.", _schema({"file": _s("Full path with extension"),
                                                "quality": _i("JPEG / WebP quality 1-100 (default 95)")}, ["file"])),
+            Outil("save_project", "Save the open image as a Pixane Photo project (.piximg): all layers kept, text "
+                  "layers still editable, blend modes, opacity, layer styles. Without file: saved again where its "
+                  "project already is (like Ctrl+S). Never replaces another existing file unless overwrite is true.",
+                  _schema({"file": _s("Full path ending in .piximg (the extension is added if missing)"),
+                           "overwrite": _b("Replace the file if it exists (default false)")})),
+            Outil("close_image", "Close an open image (its tab). Refused if it has unsaved changes, unless discard "
+                  "is true. Default: the image shown.",
+                  _schema({"index": _i("Position in open_images of read_state (0 = first)"),
+                           "name": _s("Or its name, as in open_images"),
+                           "discard": _b("Close even with unsaved changes (they are lost)")})),
             Outil("undo", "Undo the last change (like Ctrl+Z).", _schema({"steps": _i("How many (default 1)")}), True),
             Outil("redo", "Redo the last undone change (like Ctrl+Y).", _schema({"steps": _i("How many (default 1)")}),
                   True),
@@ -384,14 +404,16 @@ class PiloteAssistant(OutilsCalques):
                   "Parameters: see list_adjustments (missing ones keep their default).",
                   _schema({"type": _s("Adjustment type"), "params": {"type": "object", "description": "Parameters"}},
                           ["type"]), True),
-            Outil("apply_filter", f"Apply a filter to the chosen layer (inside the selection if any). Types: "
-                  f"{noms_filtres}. Parameters: see list_adjustments.",
+            Outil("apply_filter", f"Apply a filter to the chosen layer (inside the selection if any). Types and "
+                  f"parameters (name min-max =default; English names such as amount, size, radius, strength, color "
+                  f"are accepted too): {params_filtres}.",
                   _schema({"type": _s("Filter type"), "params": {"type": "object", "description": "Parameters"}},
                           ["type"]), True),
             Outil("layer", "Layer command: new (empty layer above the chosen one), duplicate, merge_down, flatten, "
-                  "delete, move_up, move_down, move_to (position from the bottom, 0 = bottom), rename.",
-                  _schema({"action": _s("new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to or "
-                                        "rename"),
+                  "delete, move_up, move_down, move_to (position from the bottom, 0 = bottom), rename, clear (make "
+                  "the selected area of the chosen layer transparent, like the Delete key; select first).",
+                  _schema({"action": _s("new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to, "
+                                        "rename or clear"),
                            "index": _i("Layer index (default: the chosen layer)"),
                            "position": _i("move_to: new index (0 = bottom)"),
                            "name": _s("Name of the new layer (new) or new name (rename)")}, ["action"]), True),
@@ -431,6 +453,9 @@ class PiloteAssistant(OutilsCalques):
             "subject_and_background": bool(recettes.detourage_disponible()),
             "denoise": bool(recettes.debruitage_disponible())}}
         etat["open_images"] = [d.nom_affiche() for d in f.documents]
+        etat["open_images_files"] = [{"name": d.nom_affiche(), "file": str(d.chemin) if d.chemin else None,
+                                      "project": bool(d.chemin) and Path(str(d.chemin)).suffix.lower() == ".piximg",
+                                      "modified": bool(d.modifie)} for d in f.documents]
         if not f.doc:
             etat["image"] = None
             return Reponse(json.dumps(etat, ensure_ascii=False, indent=1))
@@ -525,6 +550,61 @@ class PiloteAssistant(OutilsCalques):
             raise _Echec(f"Folder not found: {chemin.parent}")
         doc.exporter(chemin, int(a.get("quality") or 95))
         return Reponse(f"Exported to {chemin}.")
+
+    def _save_project(self, a: dict) -> Reponse:
+        doc = self._doc()
+        ancien = Path(str(doc.chemin)) if doc.chemin else None
+        if a.get("file"):
+            chemin = Path(str(a["file"]))
+            if chemin.suffix.lower() != ".piximg":
+                if chemin.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".psd", ".ora"):
+                    raise _Echec("save_project writes a .piximg project; for a flat copy use export_image.")
+                chemin = chemin.with_name(chemin.name + ".piximg")
+        elif ancien is not None and ancien.suffix.lower() == ".piximg":
+            chemin = ancien
+        else:
+            raise _Echec("This image has no project file yet: give file (full path ending in .piximg).")
+        if not chemin.parent.is_dir():
+            raise _Echec(f"Folder not found: {chemin.parent}")
+        if chemin.exists() and chemin != ancien and not a.get("overwrite"):
+            raise _Echec(f"{chemin} already exists: give another name, or overwrite: true to replace it.")
+        try:
+            self.f._ecrire(chemin, muet=True)
+        except Exception as e:
+            raise _Echec(f"Could not save {chemin}: {e}")
+        return Reponse(f"Saved as a Pixane Photo project: {chemin} ({len(doc.calques)} layer(s)). modified is now "
+                       f"false.")
+
+    def _close_image(self, a: dict) -> Reponse:
+        f = self.f
+        docs = list(f.documents)
+        if not docs:
+            raise _Echec("No image is open.")
+        if a.get("index") is not None:
+            k = int(a["index"])
+            if not 0 <= k < len(docs):
+                raise _Echec(f"index must be 0 to {len(docs) - 1} (see open_images in read_state).")
+        elif a.get("name"):
+            noms = [d.nom_affiche() for d in docs]
+            if str(a["name"]) not in noms:
+                raise _Echec(f"No open image named {a['name']}. Open images: {', '.join(noms)}.")
+            k = noms.index(str(a["name"]))
+        else:
+            k = docs.index(f.doc) if f.doc in docs else 0
+        doc = docs[k]
+        nom = doc.nom_affiche()
+        if doc.modifie and not a.get("discard"):
+            raise _Echec(f"{nom} has unsaved changes: save_project (or export_image) first, or discard: true.")
+        if f.choix_ouvert is not None and not getattr(f.choix_ouvert, "_ferme", True) and doc is f.doc:
+            raise _Echec("A proposals window is open for this image: pick_proposal or cancel_proposals first.")
+        doc.modifie = False                       # (discard) : pas de question à l'utilisateur
+        if not f.fermer_onglet(k):
+            raise _Echec(f"{nom} was not closed.")
+        if self.point is not None and self.point[0] not in [f._piles.get(id(d)) for d in f.documents]:
+            self.session, self.point = False, None    # point de restauration de l'image fermée
+            self.liste.clear()
+        reste = [d.nom_affiche() for d in f.documents]
+        return Reponse(f"Closed {nom}. Open images: {', '.join(reste) if reste else 'none'}.")
 
     def _undo(self, a: dict) -> Reponse:
         pile = self.f.historique if self.f.doc else None
@@ -633,6 +713,8 @@ class PiloteAssistant(OutilsCalques):
         if donnes:
             if not isinstance(donnes, dict):
                 raise _Echec("params must be an object (see list_adjustments).")
+            donnes = {(ANGLAIS.get(k.lower(), k) if k not in defauts and ANGLAIS.get(k.lower()) in defauts else k): v
+                      for k, v in donnes.items()}
             inconnus = [k for k in donnes if k not in defauts]
             if inconnus:
                 raise _Echec(f"Unknown parameter(s): {', '.join(inconnus)}. Known: {', '.join(defauts)}.")
@@ -684,9 +766,17 @@ class PiloteAssistant(OutilsCalques):
             self._pousser(doc.etat_fusionner_bas(), tr("Fusionner les calques"))
         elif q == "flatten":
             self._pousser(doc.etat_aplatir(), tr("Aplatir l'image"))
+        elif q == "clear":
+            self._sans_cadenas()
+            if doc.selection_vide():
+                raise _Echec("clear: select the area first (select).")
+            if doc.calque_actif.groupe or doc.calque_actif.reglage is not None:
+                raise _Echec("clear: choose a pixel layer (not a group or an adjustment layer).")
+            self._pousser(doc.etat_effacer_selection(), tr("Supprimer la sélection"))
+            return Reponse(f"The selected area of layer {doc.actif} ({doc.calque_actif.nom}) is now transparent.")
         else:
-            raise _Echec("action must be new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to or "
-                         "rename.")
+            raise _Echec("action must be new, duplicate, merge_down, flatten, delete, move_up, move_down, move_to, "
+                         "rename or clear.")
         return Reponse(f"Layer: {q}. Chosen layer: {doc.actif} ({doc.calque_actif.nom}).")
 
     def _layer_plus(self, q: str, i: int, a: dict) -> Reponse:
@@ -785,7 +875,7 @@ class PiloteAssistant(OutilsCalques):
                        taille=float(max(12, round(min(w, h) / 12))))
         t = self._texte_change(base, a)
         self._pousser(doc.etat_nouveau_texte(t), tr("Nouveau texte"))
-        return Reponse(f"Text layer added. " + self._place(doc.actif))
+        return Reponse(f"Text layer added. " + self._place(doc.actif) + getattr(self, "_avis_police", ""))
 
     # ------------------------------------------------------------------ outils : IA
     def _moteur_pret(self):

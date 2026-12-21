@@ -167,6 +167,8 @@ def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
                                        texte=None)
     img = img.convertToFormat(FORMAT_IMAGE)
     if q == "upscale":
+        from .garde_fou import garder_petit_texte          # petit texte : agrandi net, pas redessiné par l'IA
+        img = garder_petit_texte(doc.rgb_pour_ia(doc.image), img).convertToFormat(FORMAT_IMAGE)
         return doc.etat_redimensionne(nom_etape(e), img, False)
     return doc.etat_resultat_ia(nom_etape(e), img, prep.get("zone"), False, None)
 

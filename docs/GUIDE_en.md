@@ -655,6 +655,10 @@ Removes what is painted in red and rebuilds the background.
   in purple: otherwise a dark patch would remain) or a **missed edge of the object** (in orange: the AI would redraw
   it), it offers them, ticked; untick what you don't want, then **Erase**. The enlarged area is one Undo step.
   "Don't analyse any more": can be changed in Edit > Preferences > Artificial intelligence.
+- **Grainy background** (watercolour paper, film, noisy photo): the nearby grain is put back into each proposal that is
+  too smooth, and a **Texture from nearby (no AI)** proposal is added (Erase and Fill): the colours around carried on
+  smoothly, and the texture taken just next to it. It never invents an object. On a line of text, the letters of a
+  very close neighbouring line are no longer bitten.
 
 ### Fill (Shift+R)
 Redraws the area painted in red.
@@ -818,6 +822,11 @@ The window shows the final size before starting; while computing, the progress c
 
 For the chosen layer: only its content is sent to the AI, and around it the layer stays transparent. With the *new
 layer* option, the result arrives in a layer on top and the original stays. A locked layer is refused.
+
+**Small texts and grain**: small lines of text (less than 28 px high) are enlarged sharply, without being redrawn by the
+AI, which could make them unreadable. A very grainy image is first denoised, then a grain of the same strength is put
+back on the result: the AI no longer blows the grain up into blotches. Extend the image also puts the photo's grain back
+into the added part.
 
 ### Subject and background
 **BiRefNet** model (MIT, 444 MB, installed with the AI engine; if it is missing, **AI > Install the AI engine…**
@@ -1025,6 +1034,13 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   enough, it can do better with its own means on your PC (Claude Code, for example, with a small program), then it
   brings the result back into the image **as a layer**: it can still be undone (Ctrl+Z) and it tells you what it did.
   It never changes your original files.
+- **For a series of images** (a folder of covers, for example), it can **save each result as a Pixane Photo project**
+  (.piximg: layers and texts kept editable) then **close the image** before the next one. It never replaces an existing
+  file unless you ask it to.
+- While an AI computation runs, it can still **look** at the image and its state. The proposals window only appears
+  once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
+- If the font asked for does not have the wanted weight on your PC (for example Montserrat installed without a "Bold"
+  file), it is told so and picks a weight that exists.
 - For texts, it knows the **weights** of each font (Light, Regular, Medium, Bold…) and can aim at an exact **capital
   height**. For a square cover placed in a 16:9 image, it can **continue the layer up to the edges** without changing
   the image size.

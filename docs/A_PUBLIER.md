@@ -22,7 +22,19 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
   cancel_proposals ; « choose: user » pour laisser choisir l'utilisateur). Nouvelle règle de travail : les outils de
   Pixane Photo d'abord ; s'ils ne suffisent pas, ses propres moyens, résultat remis comme calque (annulable).
 
+- **Assistant IA : enregistrer en projet et fermer une image** (save_project, close_image) pour traiter une série
+  d'images ; vider une sélection (layer clear) ; il peut regarder l'image pendant un calcul de l'IA ; la fenêtre des
+  propositions n'apparaît qu'une fois toutes prêtes (« l'assistant IA choisit ») ; ai_fill texture (continuer le fond
+  sans poser d'objet) ; paramètres des filtres décrits (noms anglais acceptés) ; prévenu quand une police n'a pas la
+  graisse demandée (Montserrat sans Bold).
+- **Fond granuleux** (Effacer, Remplir) : grain d'à côté remis dans les propositions trop lisses, et proposition
+  « Texture d'à côté (sans IA) ». Agrandir l'image : grain remis dans l'ajout.
+- **Upscale** : petits textes agrandis nettement (plus redessinés par l'IA) ; image granuleuse débruitée avant, grain
+  remis après.
+
 ## Corrections
+
+- **Effacer une ligne de texte** : les lettres d'une ligne voisine à 1 ou 2 px ne sont plus mordues.
 
 - **Assistant IA** : une demande envoyée pendant qu'une autre travaille (calcul de l'IA, fenêtre ouverte) reçoit tout
   de suite « Pixane Photo est occupé par… » au lieu de rester bloquée derrière (relais à plusieurs connexions).

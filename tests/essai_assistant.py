@@ -490,7 +490,11 @@ def verifier_occupe():
             occupe["r"] = r
             occupe["t"] = time.time()
             lignes.remove(l)
-    if "r" not in occupe and time.time() < limite_occupe:
+        elif r.get("id") == occupe.get("id_lire"):
+            occupe["lu"] = r
+            occupe["t_lu"] = time.time()
+            lignes.remove(l)
+    if ("r" not in occupe or "lu" not in occupe) and time.time() < limite_occupe:
         _QTimer.singleShot(200, verifier_occupe)
         return
     w = QApplication.activeModalWidget()
@@ -499,7 +503,8 @@ def verifier_occupe():
 
 
 def envoyer_occupe():
-    occupe["id"] = envoyer("tools/call", {"name": "read_state", "arguments": {}})
+    occupe["id"] = envoyer("tools/call", {"name": "flip", "arguments": {"direction": "vertical"}})
+    occupe["id_lire"] = envoyer("tools/call", {"name": "read_state", "arguments": {}})
     occupe["envoi"] = time.time()
     _QTimer.singleShot(200, verifier_occupe)
 
@@ -510,6 +515,9 @@ texte_occ = ((occupe.get("r") or {}).get("result") or {}).get("content", [{}])[0
 ok("busy with ai_sharpen" in texte_occ and occupe["t"] - occupe["envoi"] < 5,
    f"demande pendant une fenêtre ouverte : « occupé » tout de suite ({texte_occ[:70]})")
 ok(c and "cancelled" in c[0]["text"], "choose=user : l'utilisateur ferme la fenêtre, rien de changé")
+texte_lu = ((occupe.get("lu") or {}).get("result") or {}).get("content", [{}])[0].get("text", "")
+ok('"layers"' in texte_lu and occupe.get("t_lu", 1e9) - occupe["envoi"] < 5,
+   f"read_state pendant un calcul : répond vraiment ({texte_lu[:50]})")
 # ---- 21/12/2026 : Agrandir autour d'un calque, graisses, hauteur des capitales, noir et blanc gardé
 c, err, _ = outil("import_layer", file=sys.argv[1], fit="contain")
 k_img = f.doc.actif
@@ -543,6 +551,48 @@ ok(noir_blanc(gris_a) and int(np.ptp(gris_r[10, 10, :3])) == 0 and (gris_r[0, 0]
    "photo noir et blanc : le résultat de l'IA reste gris")
 f.moteur.envoyer_image, f.moteur.executer, f.ia_nettete = envoyer_image, executer_moteur, ia_nettete
 f.moteur.etat = etat_moteur
+
+# ---- 21/12/2026 (soir) : enregistrer en projet, fermer, vider la sélection, noms anglais des filtres, graisse absente
+projet = sortie / "projet_essai.piximg"
+projet.unlink(missing_ok=True)
+c, err, _ = outil("add_text", text="Projet", size=30)
+c, err, _ = outil("save_project", file=str(sortie / "projet_essai"))
+ok(not err and projet.is_file() and not f.doc.modifie, f"save_project : .piximg ajouté, modified false ({c[0]['text'][:60]})")
+c, err, _ = outil("save_project")
+ok(not err, "save_project sans file : même endroit (Ctrl+S)")
+(sortie / "autre.piximg").write_bytes(b"x")
+c, err, _ = outil("save_project", file=str(sortie / "autre.piximg"))
+ok(err and "already exists" in c[0]["text"], "save_project : fichier existant pas écrasé sans overwrite")
+c, err, _ = outil("save_project", file=str(sortie / "x.jpg"))
+ok(err and "export_image" in c[0]["text"], "save_project en .jpg : renvoie vers export_image")
+c, err, _ = outil("read_state")
+etat_p = json.loads(c[0]["text"])
+ok(any(d["project"] and d["file"] == str(projet) for d in etat_p["open_images_files"]), "read_state : fichier du projet")
+c, err, _ = outil("choose_layer", index=0)
+c, err, _ = outil("layer", action="duplicate")
+c, err, _ = outil("select", kind="rectangle", x=10, y=10, width=40, height=30)
+calque_v = f.doc.actif
+c, err, _ = outil("layer", action="clear")
+ok(not err and "transparent" in c[0]["text"], f"layer clear ({c[0]['text'][:60]})")
+c, err, _ = outil("select", kind="none")
+c, err, _ = outil("layer", action="clear")
+ok(err and "select" in c[0]["text"], "layer clear sans sélection : refusé")
+c, err, _ = outil("choose_layer", index=0)
+c, err, _ = outil("apply_filter", type="grain", params={"amount": 10, "size": 1})
+ok(not err, f"apply_filter grain avec amount / size ({c[0]['text'][:60] if c else ''})")
+c, err, _ = outil("list_adjustments")
+ok("grain" in json.dumps([o for o in f.assistant.outils if o.nom == "apply_filter"][0].description), "apply_filter : paramètres décrits")
+ok("quantite 1-100" in [o for o in f.assistant.outils if o.nom == "apply_filter"][0].description, "description : quantite 1-100")
+if "Montserrat" in _QFD.families() and not any(_QFD.weight("Montserrat", s) >= 650 for s in _QFD.styles("Montserrat")):
+    c, err, _ = outil("add_text", text="Gras", font="Montserrat", weight="bold")
+    ok(not err and "Warning" in c[0]["text"] and "Medium" in c[0]["text"], "Montserrat sans fichier gras : prévenu")
+n_avant = len(f.documents)
+c, err, _ = outil("new_image", width=64, height=64)
+c, err, _ = outil("add_text", text="x", size=10)
+c, err, _ = outil("close_image")
+ok(err and "unsaved" in c[0]["text"] and len(f.documents) == n_avant + 1, "close_image : refusé si pas enregistré")
+c, err, _ = outil("close_image", discard=True)
+ok(not err and len(f.documents) == n_avant, f"close_image discard ({c[0]['text'][:60]})")
 
 # ---- case décochée : serveur arrêté, le relais le dit
 QSettings("Pixane", "Pixane-essais-assistant").setValue(assistant.CLE, False)

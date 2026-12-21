@@ -145,7 +145,10 @@ def outils_calques() -> list[Outil]:
         Outil("ai_fill", "AI: fill the selection (select first) with what the prompt describes, or, without a prompt, "
               "with what suits the surroundings. Proposals are made: see the choose parameter.",
               _schema({"prompt": _s("What to paint in the selection (any language; empty = match the "
-                                    "surroundings)"), **CHOIX}), True),
+                                    "surroundings)"),
+                       "texture": _b("Just continue the surrounding background or texture (paper, wall, grain, "
+                                     "sky): the prompt is ignored, nothing is painted as an object; a \"Texture from "
+                                     "nearby\" proposal made without AI is added"), **CHOIX}), True),
         Outil("ai_edit", "AI (Flux Kontext): change the picture by an instruction (\"make it night\", \"remove the "
               "glasses\", \"turn the car red\"…), inside the selection if there is one. Proposals are made: see the "
               "choose parameter.",
@@ -400,7 +403,26 @@ class OutilsCalques:
         taille = ch.get("taille", t.taille)
         if a.get("letter_spacing") is not None:                  # px -> % de la taille (comme le panneau Texte)
             ch["lettres"] = float(a["letter_spacing"]) * 100 / taille
-        return replace(t, **ch)
+        nouveau = replace(t, **ch)
+        self._avis_police = self._graisse_absente(nouveau)
+        return nouveau
+
+    @staticmethod
+    def _graisse_absente(t) -> str:
+        """Graisse demandée sans fichier dans la famille installée (Montserrat sans Bold : Windows fabrique un faux
+        gras, à peine plus épais) : l'assistant est prévenu, avec les graisses qui existent."""
+        voulu = int(t.graisse) if 100 <= int(t.graisse or 0) <= 900 else (700 if t.gras else 0)
+        if not voulu:
+            return ""
+        styles = [(s, int(QFontDatabase.weight(t.police, s))) for s in QFontDatabase.styles(t.police)
+                  if bool(QFontDatabase.italic(t.police, s)) == bool(t.italique)]
+        if not styles or any(abs(g - voulu) <= 50 for _s, g in styles):
+            return ""
+        autres = sorted({f for f in QFontDatabase.families() if f.lower().startswith(t.police.lower() + " ")})
+        return (f" Warning: the installed font {t.police} has no file for weight {voulu}; Windows draws a fake one "
+                f"(hardly bolder). Its real weights: {', '.join(f'{s} {g}' for s, g in styles)}"
+                + (f"; related families: {', '.join(autres[:8])}" if autres else "")
+                + ". Pick one of these, or another font (list_fonts).")
 
     def _edit_text(self, a: dict) -> Reponse:
         doc = self._doc()
@@ -414,7 +436,7 @@ class OutilsCalques:
         if t == c.texte:
             raise Echec("Nothing to change: give at least one parameter.")
         self._pousser(doc.etat_texte_modifie(i, t), tr("Modifier le texte"))
-        return Reponse(f"Text layer {i} changed. " + self._place(i))
+        return Reponse(f"Text layer {i} changed. " + self._place(i) + getattr(self, "_avis_police", ""))
 
     def _list_fonts(self, a: dict) -> Reponse:
         if a.get("family"):
@@ -576,7 +598,8 @@ class OutilsCalques:
 
     def _ai_fill(self, a: dict) -> Reponse:
         self._doc()
-        self.f.texte_remplir.setText(str(a.get("prompt") or ""))
+        # texture : sans consigne (sinon « papier aquarelle » devenait un rectangle de papier posé, avec son ombre)
+        self.f.texte_remplir.setText("" if a.get("texture") else str(a.get("prompt") or ""))
         return self._fenetre_ia(self.f.ia_remplir, tr("Remplir"), a)
 
     # ------------------------------------------------------------------ IA : autres outils du menu IA
@@ -590,8 +613,22 @@ class OutilsCalques:
 
     # ------------------------------------------------------------------ propositions choisies par l'assistant
     def _choix_ouvert(self):
-        c = self.f.choix_ouvert
-        return c if c is not None and c.isVisible() else None
+        c = self.f.choix_ouvert             # (encore cachée pendant le calcul des propositions)
+        return c if c is not None and not getattr(c, "_ferme", True) else None
+
+    def _montrer_choix(self, c):
+        """Toutes les propositions sont prêtes : la fenêtre est montrée (l'utilisateur voit ce que l'assistant choisit)."""
+        if c is not None and not c.isVisible():
+            c.open()
+
+    def avancement(self) -> str:
+        """Pour la réponse « occupé » : où en sont les propositions."""
+        c = self._choix_ouvert()
+        if c is None:
+            return ""
+        n = len(c.images)
+        etat = c.etat.text().strip()
+        return f"{n} proposal(s) ready so far" + (f", {etat}" if etat else "")
 
     def _propositions(self, lancer, titre: str, a: dict, ensuite=None) -> Reponse:
         """Lance un outil IA à propositions. choose = "user" : l'utilisateur choisit (on attend) ; sinon la fenêtre
@@ -626,6 +663,7 @@ class OutilsCalques:
                 return Reponse(f"{titre}: done. " + self._suite_choix())
             self._ensuite_choix = None
             return Reponse(f"{titre}: no proposal (cancelled by the user, failed, or nothing to do). See read_state.")
+        self._montrer_choix(c)
         if isinstance(choix, int):
             return self._pick_proposal({"n": choix})
         return self._planche(c, f"{titre}: {len(c.images)} proposal(s) ready, the window stays open in Pixane Photo. "
@@ -745,9 +783,11 @@ class OutilsCalques:
             c._variante()
         else:
             c._autres()
+        c.hide()                         # cachée pendant le calcul, montrée de nouveau quand c'est prêt
         self._attendre(fini=lambda: self._choix_ouvert() is None or not getattr(c, "_occupe", False))
         if self._choix_ouvert() is None:
             return Reponse("The proposals window was closed (by the user?).", True)
+        self._montrer_choix(c)
         if len(c.images) == avant:
             return Reponse("No new proposal: " + (c.etat.text() or "cancelled or failed."), True)
         return self._planche(c, f"{len(c.images) - avant} new proposal(s) (numbers {avant + 1} to {len(c.images)}).")

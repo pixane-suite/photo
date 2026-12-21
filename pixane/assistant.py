@@ -395,6 +395,11 @@ def _rpc_erreur(id_, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message}}
 
 
+# outils qui ne font que lire : permis pendant le calcul d'un autre outil (Christophe, 21/12/2026 : tout répondait
+# « occupé » pendant 2 à 8 minutes, même regarder l'image)
+LIBRES_PENDANT_CALCUL = {"read_state", "view_image", "list_fonts", "list_adjustments", "view_proposal"}
+
+
 class Serveur(QObject):
     """Serveur MCP sur 127.0.0.1. executer(nom, arguments) -> Reponse, appelé dans le fil de l'interface."""
     connecte = Signal(str)
@@ -408,6 +413,7 @@ class Serveur(QObject):
         self._tampons: dict[QTcpSocket, bytes] = {}
         self._occupe = False                     # une demande est en cours (une image attendue…)
         self._en_cours = None                    # (outil, début) de l'outil en train de travailler
+        self.avancement = None                   # () -> texte : où en est le calcul (propositions prêtes…)
         self._attente: set[QTcpSocket] = set()   # connexions dont une demande attend la fin de celle-ci
         self._presents: set[QTcpSocket] = set()  # connexions qui ont donné la bonne clé
         self.port = 0
@@ -490,6 +496,13 @@ class Serveur(QObject):
             r += b"Content-Type: application/json\r\n"
         r += f"Content-Length: {len(corps)}\r\nConnection: keep-alive\r\n\r\n".encode() + corps
         s.write(r)
+
+    def _avancement(self) -> str:
+        try:
+            x = self.avancement() if self.avancement is not None else ""
+        except Exception:
+            x = ""
+        return f" Progress: {x}." if x else ""
 
     def _lire(self, s: QTcpSocket):
         if s not in self._tampons:
@@ -608,16 +621,29 @@ class Serveur(QObject):
             args = p.get("arguments") or {}
             if not any(o.nom == nom for o in self.outils) or self.executer is None:
                 return _rpc_erreur(id_, -32602, f"Unknown tool: {nom}")
-            if self._en_cours is not None:         # un autre outil n'a pas fini (calcul de l'IA, fenêtre ouverte…)
+            if self._en_cours is not None and nom not in LIBRES_PENDANT_CALCUL:  # un autre outil n'a pas fini
                 autre, debut = self._en_cours
                 from PySide6.QtWidgets import QApplication
                 fen = QApplication.activeModalWidget()
                 fen = f' A window is open in Pixane Photo: "{fen.windowTitle()}".' if fen is not None else ""
                 return resultat({"content": [{"type": "text", "text":
                                   f"Pixane Photo is still busy with {autre} (started {int(time.monotonic() - debut)} s "
-                                  f"ago).{fen} Nothing was done: wait a little and call {nom} again."}],
+                                  f"ago).{fen}{self._avancement()} Nothing was done: wait a little and call {nom} "
+                                  f"again (read_state, view_image, list_fonts, list_adjustments and view_proposal "
+                                  f"work meanwhile)."}],
                                  "isError": True})
             journal_bord.info(f"assistant : outil {nom} {json.dumps(args, ensure_ascii=False)[:600]}", "Assistant")
+            if self._en_cours is not None:         # simple lecture pendant un calcul : l'outil en cours reste noté
+                try:
+                    r = self.executer(nom, args if isinstance(args, dict) else {})
+                except Exception as e:
+                    r = Reponse(f"Internal error in Pixane Photo: {e}", True)
+                contenu = [{"type": "text", "text": r.texte}]
+                if r.png:
+                    import base64
+                    contenu.append({"type": "image", "data": base64.b64encode(r.png).decode("ascii"),
+                                    "mimeType": "image/png"})
+                return resultat({"content": contenu, "isError": r.erreur})
             self._en_cours = (nom, time.monotonic())
             try:
                 r = self.executer(nom, args if isinstance(args, dict) else {})
