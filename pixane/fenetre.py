@@ -53,7 +53,7 @@ from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain,
                         part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
-from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
+from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
@@ -4661,8 +4661,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                     nouveau_calque=self.a_ia_nouveau_calque.isChecked(),
                                     contenu=sain if contenu is not None else None,
                                     place=(rx0 - ux0, ry0 - uy0), toile=toile)
-        def prolonge():   # « Fond prolongé », sans IA : seulement si les bords à prolonger sont unis
-            r = fond_prolonge(orig, geo)
+        def prolonge():   # « Fond prolongé », sans IA : si les bords à prolonger sont unis, ou sombres (pochette
+            r = fond_prolonge(orig, geo)          # de nuit : l'IA y invente des objets, 21/12/2026)
+            if r is None and bords_sombres(orig, geo.marges):
+                r = fond_prolonge(orig, geo, forcer=True)
             return [] if r is None else [(tr("Fond prolongé"), qimage_rgb(r))]
         affiner = None
         if self.barre_agrandir.pleine.isChecked() and affinage.utile(geo.taille, geo.travail):

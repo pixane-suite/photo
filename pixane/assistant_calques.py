@@ -72,9 +72,11 @@ TEXTE = {"text": _s("The text (\\n for a new line)"), "x": _n("Centre of the tex
                       "black (see list_fonts with family for the weights this font has)"),
          "italic": _b("Italic"),
          "angle": _n("Rotation in degrees"),
-         "letter_spacing": _n("Extra space between letters, in pixels (0 = normal, negative = tighter)"),
+         "letter_spacing": _n("Extra space between letters, in pixels (0 = normal, negative = tighter; keep 0 for "
+                              "script / handwriting fonts, whose letters are joined)"),
+         "width_scale": _n("Width of the letters in % (100 = normal, 80 = narrower, 120 = wider)"),
          "line_spacing": _n("Distance from one line to the next, x the letter height (default 1.2)"),
-         "align": _s("Alignment of the lines: left, center or right"),
+         "align": _s("Alignment of the lines: left, center or right (new text: center)"),
          "outline_color": _s("Outline of the letters: #RRGGBB (none = no outline)"),
          "outline_width": _n("Outline thickness in pixels (0 = no outline; default 6 % of size)"),
          "shadow": _b("Drop shadow on or off"),
@@ -124,8 +126,9 @@ def outils_calques() -> list[Outil]:
               "0 = light from the right): stroke {color, size, position outside|center|inside, opacity}; "
               "drop_shadow {color, opacity, angle (of the light, 120 = from top left), distance, size (blur), "
               "spread, blend_mode}; extrusion {color (near the letters), end_color (far end), depth, angle "
-              "(direction the depth goes, 315 = down right), from_outline (default true: extrude the outline "
-              "too), opacity}; outer_glow / inner_glow {color, size, spread, opacity}; inner_shadow {color, angle, "
+              "(direction the depth goes, like a compass seen on the screen: 0 = right, 90 = up, 180 = left, "
+              "270 = down, 225 = down left, 315 = down right, the usual 3D title), from_outline (default true: "
+              "extrude the outline too), opacity}; outer_glow / inner_glow {color, size, spread, opacity}; inner_shadow {color, angle, "
               "distance, size}; bevel {bevel_style inner|outer|emboss, size, depth (%), angle, altitude, soften}; "
               "color_overlay {color, opacity, blend_mode}; gradient_overlay {colors [#RRGGBB, …] from start to end, "
               "angle (90 = bottom to top), gradient_type linear|radial, scale, reverse}; ground_shadow {opacity, "
@@ -215,13 +218,17 @@ def outils_calques() -> list[Outil]:
                                    "layer)"),
                        "fill_canvas": _b("Fill the empty (transparent) part around the layer up to the image edges, "
                                          "without changing the image size"),
-                       "prompt": _s("Optional description of what to paint (any language)"),
+                       "prompt": _s("Optional description of what to paint (any language). Describe only what "
+                                    "should be there: the AI cannot read negations (\"no people\" asks for people), "
+                                    "so they are removed; invented people and fake text are checked automatically. "
+                                    "On a dark background a \"Fond prolongé\" proposal made without AI is added"),
                        "repair_edges": _b("Also redraw a damaged or blurred border of the photo if one is found "
                                           "(default true)"), **CHOIX}), True),
         Outil("ai_fill", "AI: fill the selection (select first) with what the prompt describes, or, without a prompt, "
               "with what suits the surroundings. Proposals are made: see the choose parameter.",
               _schema({"prompt": _s("What to paint in the selection (any language; empty = match the "
-                                    "surroundings)"),
+                                    "surroundings). Describe only what should be there: negations (\"no people\") "
+                                    "are removed, the AI would read them as a request"),
                        "texture": _b("Just continue the surrounding background or texture (paper, wall, grain, "
                                      "sky): the prompt is ignored, nothing is painted as an object; a \"Texture from "
                                      "nearby\" proposal made without AI is added"), **CHOIX}), True),
@@ -558,6 +565,8 @@ class OutilsCalques:
         taille = ch.get("taille", t.taille)
         if a.get("letter_spacing") is not None:                  # px -> % de la taille (comme le panneau Texte)
             ch["lettres"] = float(a["letter_spacing"]) * 100 / taille
+        if a.get("width_scale") is not None:
+            ch["echelle_h"] = max(10.0, min(400.0, float(a["width_scale"])))
         self._effets_texte(t, a, ch, taille)
         nouveau = replace(t, **ch)
         if a.get("path") is not None:

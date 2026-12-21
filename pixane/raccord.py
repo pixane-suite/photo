@@ -496,13 +496,28 @@ def _uni(O: np.ndarray, marges) -> bool:
     return bool(bandes) and all((b < UNI_ECART).mean() >= UNI_PART for b in bandes)
 
 
-def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0) -> np.ndarray | None:
+SOMBRE_BORD = 45              # luminosité moyenne (0-255) sous laquelle un bord est « sombre »
+
+
+def bords_sombres(orig: np.ndarray, marges) -> bool:
+    """Les bords à prolonger sont-ils sombres (pochette de nuit, fond noir granuleux) ? Flux y invente volontiers des
+    objets (épis de maïs, personnage, 21/12/2026) : le bord prolongé sans IA est alors proposé même s'il n'est pas
+    uni (de l'eau, un reflet qui touche le bord)."""
+    mh, mb, mg, md = marges
+    h, w = orig.shape[:2]
+    e = max(4, min(h, w) // 20)
+    lum = _lumi(orig[..., :3].astype(np.float32))
+    bandes = [b for m, b in ((mh, lum[:e]), (mb, lum[-e:]), (mg, lum[:, :e]), (md, lum[:, -e:])) if m > 0]
+    return bool(bandes) and all(float(b.mean()) < SOMBRE_BORD for b in bandes)
+
+
+def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: bool = False) -> np.ndarray | None:
     """Proposition « Fond prolongé », sans IA : le fond uni ou en dégradé de la photo est continué au-delà des
     bords (ligne par ligne, colonne par colonne), avec le même grain que la photo. Ni tourbillon ni raccord
     visible. None si les bords à prolonger ne sont pas unis (un objet y touche le bord : il serait étiré)."""
     vrai = orig
     O = _sans_texte(orig, geo.garder).astype(np.float32)   # un titre près du bord n'empêche plus le Fond prolongé
-    if not _uni(O, geo.marges):
+    if not forcer and not _uni(O, geo.marges):
         return None
     W, H = geo.taille
     mh, mb, mg, md = geo.marges

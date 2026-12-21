@@ -469,7 +469,13 @@ class PiloteAssistant(OutilsCalques):
             e = {"index": i, "name": c.nom, "kind": genre, "visible": c.visible,
                  "opacity": round(c.opacite * 100), "locked": c.verrou, "blend_mode": c.mode}
             if c.texte is not None:
-                e["text"] = c.texte.texte[:200]
+                t = c.texte
+                e["text"] = t.texte[:200]
+                e["font"], e["size"] = t.police, round(t.taille, 1)
+                if abs(t.lettres) > 0.01:
+                    e["letter_spacing"] = round(t.taille * t.lettres / 100, 1)
+                if abs(t.echelle_h - 100) > 0.05:
+                    e["width_scale"] = round(t.echelle_h, 1)
             if i == doc.actif:
                 e["chosen"] = True
             calques.append(e)
@@ -870,9 +876,10 @@ class PiloteAssistant(OutilsCalques):
         w, h = doc.taille()
         if not str(a.get("text") or "").strip():
             raise _Echec("The text is empty.")
-        # pas gras par défaut (avant : repris du panneau Texte, une police Light + Bold sortait en gras)
-        base = replace(self.f.panneau_texte.defaut, x=w / 2, y=h / 2, angle=0.0, gras=False, graisse=0,
-                       taille=float(max(12, round(min(w, h) / 12))))
+        # style neutre (Texte()) : le dernier style du panneau Texte de l'utilisateur n'est plus repris (espacement
+        # -14 %, largeur 112 % : une police cursive sortait « MachineGunKelly's », lettres chevauchées, 21/12/2026)
+        from .texte import CENTRE, Texte
+        base = Texte(x=w / 2, y=h / 2, taille=float(max(12, round(min(w, h) / 12))), alignement=CENTRE)
         t = self._texte_change(base, a)
         self._pousser(doc.etat_nouveau_texte(t), tr("Nouveau texte"))
         return Reponse(f"Text layer added. " + self._place(doc.actif) + getattr(self, "_avis_police", ""))

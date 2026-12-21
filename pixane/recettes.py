@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import math
 import random
+import re
 
 from .langue import tr
 
@@ -469,6 +470,33 @@ def _n(classe: str, **entrees) -> dict:
     return {"class_type": classe, "inputs": entrees}
 
 
+_NEGATION = re.compile(r"(?i)(?<![\w'])(?:no|not|without|never|avoid(?:ing)?|don['’]?t|do not|nothing like|"
+                       r"sans|pas d['’]|pas de|pas du|pas des|aucune?s?|ni|jamais|évite[rz]?)(?![\w'])")
+
+
+def sans_negations(texte: str) -> str:
+    """Flux ne lit pas de consigne négative (cfg 1) : « no people, no text » lui demande des gens et du texte (des
+    épis de maïs et une femme dans un fond noir, 21/12/2026). Chaque morceau de phrase est coupé à sa négation."""
+    if not texte or texte == DECOR_VIDE:
+        return texte
+    morceaux = re.split(r"([,.;:!?\n]+)", texte)
+    garde = []
+    for i in range(0, len(morceaux), 2):
+        m = morceaux[i]
+        sep = morceaux[i + 1] if i + 1 < len(morceaux) else ""
+        k = _NEGATION.search(m)
+        while k:
+            # « with no people and calm sea » : la suite après « and » est gardée si elle n'est pas niée elle aussi
+            suite = re.split(r"(?i)\s+(?:and|et)\s+", m[k.end():], maxsplit=1)
+            avant = re.sub(r"(?i)[\s(–-]*\b(?:and|with|but|et|avec|mais)?[\s(–-]*$", "", m[:k.start()])
+            reste = suite[1] if len(suite) > 1 else ""
+            m = (avant + (", " if avant.strip() and reste.strip() else "") + reste)
+            k = _NEGATION.search(m, len(avant) + 1) if reste else None
+        if m.strip():
+            garde.append(m + sep)
+    return "".join(garde).strip(" ,;:\n")
+
+
 def _flux_fill(p: dict, pixels, masque, assembleur, nb: int, texte: str = "", denoise: float = 1.0,
                steps: int = 24, graine: int | None = None, chargeur: dict | None = None, voir: bool = False,
                calcul: tuple[str, str] = ("euler", "simple")) -> None:
@@ -482,7 +510,7 @@ def _flux_fill(p: dict, pixels, masque, assembleur, nb: int, texte: str = "", de
                  type="flux", device="default")
     p["22"] = _n("VAELoader", vae_name="ae.safetensors")
     p["23"] = _n("DifferentialDiffusion", model=["20", 0], strength=1.0)
-    p["24"] = _n("CLIPTextEncode", text=texte, clip=["21", 0])
+    p["24"] = _n("CLIPTextEncode", text=sans_negations(texte), clip=["21", 0])
     p["25"] = _n("FluxGuidance", conditioning=["24", 0], guidance=30.0)
     p["26"] = _n("ConditioningZeroOut", conditioning=["24", 0])
     if voir:

@@ -796,7 +796,10 @@ Deux cadres apparaissent sur la photo :
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
-  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
+  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas. Exception : sur un **bord
+  sombre** (pochette de nuit, fond noir granuleux), elle est toujours proposée, car l'IA y invente volontiers des objets.
+- **Description** : décrivez seulement ce qui doit être là. Une négation (« sans personne », « no people ») est retirée
+  avant le calcul : l'IA ne sait pas la lire et y voyait une demande de personnages.
 - **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
   L'IA ne le prolonge plus en faux mots dans l'ajout ; si elle en écrit quand même dans l'ajout, ils sont repérés et
   refaits (comme pour Effacer). Une proposition où l'IA a posé la photo dans un cadre (bord noir ou blanc) au lieu de

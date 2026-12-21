@@ -765,7 +765,10 @@ Two frames appear on the photo:
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
-  edge (it would be stretched); a title near the edge does not prevent it.
+  edge (it would be stretched); a title near the edge does not prevent it. Exception: on a **dark edge** (night cover,
+  grainy black background), it is always offered, because the AI tends to invent objects there.
+- **Description**: describe only what should be there. A negation ("no people", "without text") is removed before the
+  calculation: the AI cannot read it and took it as a request for people.
 - **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as
   it was. The AI no longer extends it into fake words in the addition; if it still writes some in the addition, they
   are found and redone (as for Erase). An option where the AI put the photo inside a frame (black or white border)

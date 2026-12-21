@@ -41,6 +41,13 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Assistant IA, textes** : un nouveau texte part d'un style neutre, et plus du dernier style du panneau Texte (un
+  espacement serré y collait les mots d'une police cursive : « MachineGunKelly's ») ; largeur des lettres (width_scale) ;
+  read_state donne la police, la taille, l'espacement et la largeur des textes ; angle de l'extrusion mieux expliqué.
+- **Agrandir, Remplir** : les négations de la description (« no people », « sans texte ») sont retirées : l'IA les lisait
+  comme une demande (épis de maïs et personnage inventés dans un fond noir). « Fond prolongé » (sans IA) proposé aussi sur
+  un bord sombre qui n'est pas uni.
+
 - **Effacer une ligne de texte** : les lettres d'une ligne voisine à 1 ou 2 px ne sont plus mordues.
 
 - **Assistant IA** : une demande envoyée pendant qu'une autre travaille (calcul de l'IA, fenêtre ouverte) reçoit tout

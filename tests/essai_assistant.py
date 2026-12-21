@@ -542,6 +542,32 @@ c, err, _ = outil("add_text", text="Normal")
 ok(not err and not f.doc.calque_actif.texte.gras, "add_text : pas gras par défaut (même si le panneau l'est)")
 c, err, _ = outil("edit_text", bold=True)
 ok(not err and f.doc.calque_actif.texte.gras and f.doc.calque_actif.texte.graisse == 0, "edit_text bold : gras")
+# style du panneau Texte (espacement -14 %, largeur 112 %) : pas repris par add_text (cursives collées, 21/12/2026)
+f.panneau_texte.defaut = replace(f.panneau_texte.defaut, lettres=-14.0, echelle_h=112.0, ligne_base=1.0)
+c, err, _ = outil("add_text", text="Machine Gun Kelly's", size=60)
+t_n = f.doc.calque_actif.texte
+ok(not err and t_n.lettres == 0 and t_n.echelle_h == 100 and t_n.ligne_base == 0 and t_n.alignement == "centre",
+   "add_text : style neutre (pas celui du panneau Texte)")
+c, err, _ = outil("edit_text", width_scale=80, letter_spacing=-3)
+t_n = f.doc.calque_actif.texte
+ok(not err and t_n.echelle_h == 80 and abs(t_n.lettres * t_n.taille / 100 + 3) < 1e-6, "edit_text width_scale")
+c, err, _ = outil("read_state")
+etat_t = [l for l in json.loads(c[0]["text"])["layers"] if l.get("text") == "Machine Gun Kelly's"]
+ok(etat_t and etat_t[0].get("width_scale") == 80 and etat_t[0].get("letter_spacing") == -3
+   and etat_t[0].get("font"), "read_state : police, largeur et espacement du texte")
+from pixane.recettes import sans_negations
+ok(sans_negations("dark night, teal water, no people, no text") == "dark night, teal water"
+   and sans_negations("a beach with no people and calm sea") == "a beach, calm sea"
+   and sans_negations("fond noir, sans personne") == "fond noir", "consigne : négations retirées pour Flux")
+from pixane.raccord import Geometrie, bords_sombres, fond_prolonge
+_r = np.random.default_rng(3)
+_nuit = np.clip(np.full((300, 240, 3), 14.0) + _r.normal(0, 8, (300, 240, 3)), 0, 255).astype(np.uint8)
+_nuit[230:, :] = (20, 110, 120)
+_nuit[230:250:4, :] = (60, 160, 170)                 # vagues : le bord n'est pas uni
+_geo = Geometrie(coupe=(0, 0, 0, 0), marges=(0, 0, 150, 150), taille=(540, 300), travail=(540, 300), bande=(20, 20))
+_fp = fond_prolonge(_nuit, _geo, forcer=True)
+ok(bords_sombres(_nuit, _geo.marges) and _fp is not None and _fp.shape == (300, 540, 3)
+   and float(_fp[:200, :100].mean()) < 40, "Agrandir : Fond prolongé proposé sur un bord sombre")
 from pixane.document import garder_gris, noir_blanc
 gris_a = np.full((40, 40, 4), 30, np.uint8)
 gris_o = gris_a.copy()
