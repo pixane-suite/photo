@@ -237,12 +237,17 @@ def _champ_correction(ecart: np.ndarray, bande: tuple[int, int], marges, taille)
     # les pixels où Flux a dessiné autre chose (une feuille décalée…) ne comptent presque pas :
     # on ne cherche qu'un petit écart de teinte, pas les différences de dessin
     ecart = ecart.astype(np.float32)
+    m0 = m.copy()
     m = m / (1 + (np.abs(ecart).mean(axis=2) / 6) ** 2)
     e = petit(ecart * m[:, :, None])
     p = petit(m[:, :, None])
     s = LISSAGE / k
     e, p = _flou(e, s), _flou(p, s)
-    champ = np.clip(e / np.maximum(p, 1e-3), -ECART_MAX, ECART_MAX)
+    # plancher : là où toute la bande diffère (Flux a mis du papier blanc contre une photo sombre coupée par le
+    # bord), la division rendait tout son poids à cet écart, qui assombrissait l'ajout en une tache floue
+    # (« carré flou » d'Agrandir, 22/12/2026) ; il ne compte plus que pour la part de pixels qui s'accordent
+    p0 = _flou(petit(m0[:, :, None]), s)
+    champ = np.clip(e / np.maximum(p, np.maximum(0.25 * p0, 1e-3)), -ECART_MAX, ECART_MAX)
     # agrandi aux marges (en prolongeant les bords), puis remis à la taille réelle
     ph, pb, pg, pd = (round(v / k) + 2 for v in (mh, mb, mg, md))
     champ = np.pad(champ, ((ph, pb), (pg, pd), (0, 0)), mode="edge")
@@ -558,6 +563,29 @@ def _bord_scan(O: np.ndarray, vrai: np.ndarray, marges) -> tuple[np.ndarray, np.
     return O, np.clip(V + 0.5, 0, 255).astype(np.uint8) if vrai.dtype == np.uint8 else V
 
 
+OBJET_BORD_VARIATION = 14.0  # (0..255) variation en s'enfonçant depuis le bord au-delà de laquelle c'est un objet
+OBJET_BORD_PART = 0.08       # part d'un côté occupée par un objet à partir de laquelle on ne prolonge pas sans IA
+
+
+def _objet_au_bord(O: np.ndarray, marges) -> bool:
+    """Un objet (bras, photo collée) touche-t-il un côté à prolonger ? Le prolongement continue chaque ligne (colonne)
+    du bord : il ne va bien que si l'image, près du bord, change peu dans ce sens (horizon, eau, papier). Ekoh,
+    22/12/2026 : le bras coupé par le bas était étiré en traînée dans le Fond prolongé forcé."""
+    mh, mb, mg, md = marges
+    lum = _lumi(O)
+    h, w = lum.shape
+    lum = _flou(lum[:, :, None].astype(np.float32), 3.0)[:, :, 0]
+    B = int(max(8, min(80, min(h, w) // 8)))
+    for actif, bande, axe in ((mh > 0, lum[:B], 0), (mb > 0, lum[-B:], 0), (mg > 0, lum[:, :B], 1),
+                              (md > 0, lum[:, -B:], 1)):
+        if not actif:
+            continue
+        variation = bande.std(axis=axe)              # pour chaque ligne du bord : ce qui change en s'enfonçant
+        if float((variation > OBJET_BORD_VARIATION).mean()) > OBJET_BORD_PART:
+            return True
+    return False
+
+
 def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: bool = False) -> np.ndarray | None:
     """Proposition « Fond prolongé », sans IA : le fond uni ou en dégradé de la photo est continué au-delà des
     bords (ligne par ligne, colonne par colonne), avec le même grain que la photo. Ni tourbillon ni raccord
@@ -566,6 +594,8 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
     O = _sans_texte(orig, geo.garder).astype(np.float32)   # un titre près du bord n'empêche plus le Fond prolongé
     if not forcer and not _uni(O, geo.marges):
         return None
+    if forcer and _objet_au_bord(O, geo.marges):
+        return None                                       # un objet net touche le bord : il serait étiré en traînée
     try:
         O, vrai = _bord_scan(O, vrai, geo.marges)
     except Exception:                                      # ne doit jamais empêcher la proposition
@@ -611,10 +641,20 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
         # bord pas uni : le détail du bord de la photo (relief du papier, grain, rides de l'eau) recopié en miroir ;
         # le grain fabriqué ne rendait pas le relief (22/12/2026)
         detail = O - _flou(O, 10.0)
-        lim = 3 * detail.reshape(-1, 3).std(axis=0) + 1
-        detail = np.where((np.abs(detail) > lim).any(axis=2, keepdims=True), 0.0, detail)   # un objet : rien
-        G = np.zeros((H, W, 3), np.float32)
         B = int(max(8, min(120, min(h, w) // 6)))           # seulement la bande du bord, jamais le milieu
+        bande = np.zeros((h, w), bool)
+        if mh > 0: bande[:B] = True
+        if mb > 0: bande[-B:] = True
+        if mg > 0: bande[:, :B] = True
+        if md > 0: bande[:, -B:] = True
+        # seuil d'objet mesuré sur la bande du bord, de façon robuste (sur toute la photo, une main claire le
+        # relevait et le bracelet sombre était recopié en miroir dans l'ajout, Ekoh, 22/12/2026)
+        px = detail[bande] if bande.any() else detail.reshape(-1, 3)
+        lim = 3 * 1.4826 * np.median(np.abs(px - np.median(px, axis=0)), axis=0) + 2
+        objet = (np.abs(detail) > lim).any(axis=2)
+        objet = _flou(objet[:, :, None].astype(np.float32), 3.0)[:, :, 0] > 0.05      # un peu élargi
+        detail = np.where(objet[:, :, None], 0.0, detail)  # un objet : rien
+        G = np.zeros((H, W, 3), np.float32)
 
         def miroir(n: int) -> np.ndarray:                    # pour chaque distance au bord : colonne de la bande
             q = np.arange(n) % (2 * B)
@@ -718,8 +758,11 @@ def couture(ecart: np.ndarray, lisse: np.ndarray | None = None) -> tuple[np.ndar
     sur = e[c, np.arange(l)]                                   # différence le long du chemin
     part = np.clip(1.2 - _lisser(sur[:, None].astype(np.float32), max(2.0, n / 4))[:, 0] / 5, 0.12, 1)
     if lisse is not None:
+        # fondu large dans un fond sans matière, sauf si les deux images y diffèrent franchement (photo sombre
+        # coupée par le bord contre le papier blanc de l'ajout : traînée floue, 22/12/2026)
+        proche = np.clip((40.0 - _lisser(sur[:, None].astype(np.float32), max(2.0, n / 4))[:, 0]) / 20.0, 0, 1)
         part = np.maximum(part, np.clip(_lisser(lisse.mean(axis=0)[:, None].astype(np.float32), max(2.0, n / 4))[:, 0],
-                                        0, 1))
+                                        0, 1) * proche)
     doux = np.maximum(1.5, _lisser((large * part)[:, None].astype(np.float32), max(1.0, n / 8))[:, 0])
     return c.astype(np.float32), np.minimum(doux, np.maximum(1.5, large))
 

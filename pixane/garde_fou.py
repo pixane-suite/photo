@@ -137,6 +137,19 @@ def debruiter_avant(rgb: np.ndarray, sigma: float) -> np.ndarray:
     return cv2.fastNlMeansDenoisingColored(o, None, h, h, 5, 15)
 
 
+def png_sans_grain(rgb: np.ndarray) -> tuple[bytes | None, float]:
+    """Image granuleuse : (PNG débruité à envoyer à l'IA, force du grain) ; sinon (None, grain). Pour l'Upscale de
+    toute l'image (menu, Actions, assistant, lot), comme celui d'un calque (22/12/2026)."""
+    import io
+    from PIL import Image
+    grain = mesurer_grain(rgb)
+    if grain < GRAIN_FORT:
+        return None, grain
+    tampon = io.BytesIO()
+    Image.fromarray(np.ascontiguousarray(debruiter_avant(rgb, grain)), "RGB").save(tampon, "PNG", compress_level=1)
+    return tampon.getvalue(), grain
+
+
 def remettre_grain(resultat: QImage, sigma: float, facteur: float, graine: int = 7) -> QImage:
     """Grain de même force remis sur le résultat agrandi (grains agrandis comme l'image : même aspect)."""
     import cv2

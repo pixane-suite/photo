@@ -9,6 +9,12 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Nouveautés
 
+- **Effacer : halo d'un néon** pris tout seul dans la sélection (fond sombre ; un objet voisin reste dehors).
+- **Agrandir une photo très granuleuse** : l'IA reçoit la photo débruitée (plus de formes inventées ni de taches
+  floues dans le grain), grain remis dans l'ajout. **Upscale de toute l'image** (menu, Actions, lot) : débruitage
+  avant, grain remis après, comme pour un calque.
+- **Police semblable** : les polices Google épaisses (Raleway 800, Inter 800…) mieux retrouvées.
+
 - **Ouvrir avec** : Pixane Photo proposé dans « Ouvrir avec » de l'Explorateur pour les images (JPG, PNG, SVG, PSD…),
   sans devenir le programme par défaut (case « .piximg » de l'installateur).
 
@@ -44,6 +50,13 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Effacer, Remplir sur un fond lisse** : plus de liseré (fine ligne plus sombre ou plus claire) ni de cadre autour de la
+  zone refaite par l'IA : là où l'IA déborde de la sélection, le fond d'origine est remis, et la marche de ton est
+  mesurée en suivant la pente d'un dégradé.
+- **Agrandir** : plus de « carré flou » à côté d'une photo coupée par le bord (la couleur de la photo n'est plus
+  étalée dans l'ajout) ; « Fond prolongé » n'est plus proposé quand un objet touche le bord (il était étiré en
+  traînée), et il ne recopie plus de morceaux d'objets sombres en miroir.
+- **Lisse (sans IA)** : grain beaucoup trop fort quand un bout d'objet restait près de la sélection (le C d'un logo).
 - **Double-clic sur un .piximg** avec Pixane Photo déjà ouvert : ouvert dans un nouvel onglet de la fenêtre ouverte, au
   lieu d'une deuxième session de Pixane Photo (signalé par Christophe).
 

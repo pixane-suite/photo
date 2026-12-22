@@ -50,7 +50,7 @@ from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Doc
                        qimage_rgba, tableau, transformation_depuis, trous_a_remplir, vue_ia)
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
-from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain,
+from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain, png_sans_grain,
                         part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
 from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_presque_unis, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
@@ -4227,6 +4227,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
                 and self._lueur_entiere() and self._analyser_avant_effacer()):
             self._prendre_lueur()
+            self._prendre_halo()
             plus = self._fond_propre()
             traces = self._traces_texte()
             if traces is not None and not plus and recettes.description_disponible():
@@ -4466,6 +4467,23 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.doc.change.emit()
             self._selection_modifiee(avant, tr("Lueur du texte ajoutée à la sélection"))
 
+    def _prendre_halo(self):
+        """Effacer : le halo d'un objet lumineux (néon) qui dépasse de la sélection y est ajouté (visible, Ctrl+Z
+        l'enlève) ; sinon des morceaux de halo restaient coupés net autour de la zone (halo.py, 22/12/2026)."""
+        from . import halo
+        sel = masque(self.doc.selection).copy()
+        try:
+            rgb = tableau(self.doc.base_ia(sel).convertToFormat(FORMAT_IMAGE))
+            h = halo.halo(rgb, sel > 127)
+        except Exception:                                # la mesure ne doit jamais empêcher d'effacer
+            return
+        if h is not None and h.any():
+            avant = self.doc.etat()
+            nouveau = np.maximum(sel, np.where(h, 255, 0).astype(np.uint8))
+            self.doc.selection = _masque_vers_selection(nouveau).convertToFormat(self.doc.selection.format())
+            self.doc.change.emit()
+            self._selection_modifiee(avant, tr("Halo lumineux ajouté à la sélection"))
+
     def _fond_propre(self) -> dict:
         """Effacer sur un fond propre (uni, dégradé, grain : voir fond_uni) : une proposition « Fond uni » faite sans
         IA, les résultats de l'IA ramenés à la couleur du fond, et la zone élargie au halo de ce qu'on efface."""
@@ -4620,8 +4638,20 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         w, h = image.width(), image.height()
         v = {cle: t * 100 / n for cle, t, n in zip(("haut", "bas", "gauche", "droite"), total, (h, h, w, w))}
         rgb_sain = a_plat(tableau(image.convertToFormat(FORMAT_IMAGE)))
+        cacher = self._texte_a_cacher(rgb_sain)
         png, geo, orig = preparer(rgb_sain, **v, enlever_lisere=False, pixels=self._pixels_agrandir(),
-                                  cacher=self._texte_a_cacher(rgb_sain))
+                                  cacher=cacher)
+        # image très granuleuse : l'IA reçoit la photo débruitée (sinon elle invente des formes dans le grain et
+        # laisse des carrés flous) ; la photo elle-même reste intacte, le grain est remis dans l'ajout (22/12/2026)
+        grain = mesurer_grain(rgb_sain)
+        if grain >= GRAIN_FORT:
+            try:
+                png_d, geo_d, _o = preparer(debruiter_avant(rgb_sain, grain), **v, enlever_lisere=False,
+                                            pixels=self._pixels_agrandir(), cacher=cacher)
+                if geo_d.travail == geo.travail and geo_d.marges == geo.marges:
+                    png = png_d
+            except Exception:                  # ne doit jamais empêcher d'agrandir
+                pass
 
         def raccord(img: QImage) -> QImage:
             flux, net, k = detramer(tableau(img)[:, :, :3]), None, a_rendre_net(geo)
@@ -4809,16 +4839,22 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 return
             if not self._verifier_verrou(tr("Upscale"), tous=True):
                 return
+            origine = self.doc.rgb_pour_ia(self.doc.image)        # garde-fou : Flux n'invente rien dans les aplats
+            # image granuleuse : débruitée avant l'IA (sinon le grain grossit en taches), grain remis après
+            png, grain = png_sans_grain(origine)
+            largeur = max(1, origine.shape[1])
+
+            def grain_remis(r):
+                return r if png is None else remettre_grain(r, grain, r.width() / largeur)
             if v["net"]:
                 taille = (self.doc.image.width(), self.doc.image.height())
-                origine = self.doc.rgb_pour_ia(self.doc.image)    # garde-fou : Flux n'invente rien dans les aplats
                 self._lancer(tr("Upscale"), False,
-                             lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille),
-                             apres=lambda r: garder_petit_texte(origine, garder_aplats(origine, r)), base=self.doc.image)
+                             lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille), png=png,
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, garder_aplats(origine, r))),
+                             base=self.doc.image)
             else:
-                origine = self.doc.rgb_pour_ia(self.doc.image)
-                self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]),
-                             apres=lambda r: garder_petit_texte(origine, r),
+                self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]), png=png,
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, r)),
                              base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"]})
 
     def _upscale_calque(self, index: int, bornes, v: dict, nouveau: bool | None = None):

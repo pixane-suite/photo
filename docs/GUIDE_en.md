@@ -671,7 +671,11 @@ Removes what is painted in red and rebuilds the background.
   grain is put back: no smudge, no squares, no step in tone. It is often the best one.
 - **Tone matching**: on such a background, every proposal whose tone does not meet the surroundings (area slightly
   darker or lighter, drawing a line at the edge) is gently corrected, keeping its detail. For a glowing object (neon),
-  include its whole halo in the selection.
+  include its whole halo in the selection. Where the AI spills slightly out of the selection, the original background
+  is put back: no thin line around the area.
+- **Neon halo**: on a dark background, the halo of a glowing object that spills out of the selection is added to it
+  automatically before the calculation (visible; Ctrl+Z removes it). Only the soft glow is taken: a nearby object
+  (wing, hand, fabric) stays out.
 
 ### Fill (Shift+R)
 Redraws the area painted in red.
@@ -776,9 +780,11 @@ Two frames appear on the photo:
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
   edge (it would be stretched); a title near the edge does not prevent it. Exception: on a **dark edge** (night cover,
-  grainy black background) or **nearly plain** (paper of a scanned cover), it is offered too: the AI tends to invent
+  grainy black background) or **nearly plain** (paper of a scanned cover), it is offered too (unless an object touches that edge): the AI tends to invent
   objects or another paper there. The texture of the edge (paper relief, grain) is carried on, and an edge darkened or
   lightened by the scan is brought back to the tone taken a little further in.
+- **Very grainy photo**: the AI receives the photo denoised (otherwise it invents shapes in the grain and leaves blurry
+  patches); the photo itself does not change, and the grain is put back into the added part.
 - **Description**: describe only the **scenery** to continue (colours, material, light). Never name a person or object
   already in the photo: the AI adds copies of it on the sides. Leaving it empty is often best.
 - **Description**: describe only what should be there. A negation ("no people", "without text") is removed before the
@@ -845,7 +851,8 @@ layer* option, the result arrives in a layer on top and the original stays. A lo
 
 **Small texts and grain**: small lines of text (less than 28 px high) are enlarged sharply, without being redrawn by the
 AI, which could make them unreadable. A very grainy image is first denoised, then a grain of the same strength is put
-back on the result: the AI no longer blows the grain up into blotches. Extend the image also puts the photo's grain back
+back on the result: the AI no longer blows the grain up into blotches (whole image or one layer, also in Actions and
+batch processing). Extend the image also puts the photo's grain back
 into the added part.
 
 ### Subject and background

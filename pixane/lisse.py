@@ -85,7 +85,10 @@ def _grain(m: np.ndarray, lisse: np.ndarray, ou: np.ndarray, forme: tuple, grain
     px = g[ou]
     if len(px) < 50:
         return np.zeros(forme + (3,), np.float32)
-    sigma = np.clip(px.std(axis=0), 0, 14).astype(np.float32)
+    # écart médian (robuste) : un bout d'objet resté dans le tour ne doit pas compter pour du grain (22/12/2026 :
+    # le C d'un logo coupé par la sélection donnait un grain 10 fois trop fort)
+    med = np.median(px, axis=0)
+    sigma = np.clip(1.4826 * np.median(np.abs(px - med), axis=0), 0, 14).astype(np.float32)
     ok = ou[:, 1:] & ou[:, :-1]
     a, b = g[:, 1:][ok].mean(axis=1), g[:, :-1][ok].mean(axis=1)
     cor = float(np.corrcoef(a, b)[0, 1]) if len(a) > 50 and a.std() > 1e-3 and b.std() > 1e-3 else 0.0
@@ -114,7 +117,7 @@ def remplir(img: np.ndarray, zone: np.ndarray, graine: int = 0) -> np.ndarray | 
     tour = _anneau(travail, 2, 30)
     lisse_tour, _p = _moyenne(m, dehors, 2.0)
     n = plein + _grain(m, lisse_tour, tour, z.shape, graine)
-    if float(np.abs(m - lisse_tour)[tour].std()) < 0.6:          # dégradé numérique : tramage, sinon des bandes
+    if float(np.median(np.abs(m - lisse_tour)[tour])) < 0.5:          # dégradé numérique : tramage, sinon des bandes
         n += np.random.default_rng(graine + 1).random(n.shape, dtype=np.float32) - 0.5
     k = np.clip(cv2.GaussianBlur(travail.astype(np.float32), (0, 0), 1.0) * 1.5, 0, 1)[..., None]
     sortie = img.copy()
@@ -125,30 +128,64 @@ def remplir(img: np.ndarray, zone: np.ndarray, graine: int = 0) -> np.ndarray | 
     return sortie
 
 
+DEBORD = 24             # px : jusqu'où une proposition peut déborder de la sélection
+OBJET_DETAIL = 5.0      # détail (0..255) de l'original à partir duquel c'est un bord d'objet
+
+
 def raccorder(res: np.ndarray, orig: np.ndarray, zone: np.ndarray) -> np.ndarray:
     """Marche de ton au bord de la zone refaite : l'écart (basse fréquence) entre le dehors d'origine et le dedans
     de la proposition, mesuré au bord, est réparti en douceur dans la zone. Rien si le tour n'est pas lisse ou s'il
     n'y a pas d'écart. res, orig : (H, W, 3 ou 4) uint8 ; zone : bool."""
     if res.shape != orig.shape or not possible(orig, zone):
         return res
-    x0, y0, x1, y1 = _cadre(zone, 32)
+    x0, y0, x1, y1 = _cadre(zone, 32 + DEBORD)
     z = zone[y0:y1, x0:x1]
     o = orig[y0:y1, x0:x1, :3].astype(np.float32)
     r = res[y0:y1, x0:x1, :3].astype(np.float32)
+    # la proposition déborde de la sélection (masque élargi, fondu) et l'IA y laisse souvent une bande plus sombre ou
+    # plus claire (liseré juste au-dessus d'un logo effacé, 22/12/2026) : sur ce fond lisse, l'original y est remis,
+    # sauf sur un bord d'objet (son contour adouci doit partir aussi) ; la marche se corrige alors au bord même
+    autour = cv2.dilate(z.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * DEBORD + 1,) * 2)) > 0
+    detail_o = np.abs(o - _moyenne(o, np.ones(z.shape, bool), 1.5)[0]).max(axis=2)
+    objet = cv2.dilate((detail_o > OBJET_DETAIL).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    pres_sel = z
+    remis = autour & ~pres_sel & ~objet
+    k_remis = cv2.GaussianBlur(remis.astype(np.float32), (0, 0), 1.0)[..., None] * (~z)[..., None]
+    r = r * (1 - k_remis) + o * k_remis
+    change = autour & ~remis & (np.abs(r - o).max(axis=2) > 2)      # le contour adouci d'un objet, refait
+    z = z | change
+    z = cv2.morphologyEx(z.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
     dedans = cv2.distanceTransform(z.astype(np.uint8), cv2.DIST_L2, 5)
     dehors = _anneau(z, 3, 14)
     interieur = z & (dedans > 1) & (dedans <= 12)
     if dehors.sum() < 100 or interieur.sum() < 100:
         return res
-    o_moy, po = _moyenne(o, dehors, 4.0)
-    r_moy, pr = _moyenne(r, interieur, 4.0)
-    ecart = np.where(((po > 0.02) & (pr > 0.02))[..., None], o_moy - r_moy, 0.0)
+    # référence : le ton du dehors tout près du bord, plus sa pente (mesurée un peu plus loin) prolongée jusqu'au
+    # dedans ; comparer le dehors au dedans tel quel trompait sur un dégradé (la pente cachait une marche de 4 niveaux,
+    # 22/12/2026)
+    pres, loin = _anneau(z, 0, 4), _anneau(z, 6, 11)
+    o1, p1 = _moyenne(o, pres, 4.0)
+    o2, p2 = _moyenne(o, loin, 4.0)
+    pente = np.clip(o1 - o2, -12, 12) * 0.9                  # du milieu de « loin » à celui de « près », 5,5 px
+    r_moy, pr = _moyenne(r, interieur & (dedans <= 5), 4.0)
+    o_moy = o1 + np.where((p2 > 0.02)[..., None], pente, 0.0)
+    ecart = np.where(((p1 > 0.02) & (pr > 0.02))[..., None], o_moy - r_moy, 0.0)
     ecart = np.clip(ecart, -60, 60).astype(np.float32)
     bord = z & (dedans <= 2.5)
     e_bord = ecart[bord]
-    moyen = float(np.abs(e_bord).max(axis=1).mean()) if len(e_bord) >= 20 else 0.0
-    if moyen < 1.0 or moyen > 25.0:
-        return res                                           # déjà raccordé, ou un objet voulu touche le bord
+    if len(e_bord) < 20:
+        return res
+    fort = np.abs(e_bord).max(axis=1)
+    moyen, haut = float(fort.mean()), float(np.percentile(fort, 90))
+    if not (haut < 1.5 or moyen > 25.0):                    # sinon : déjà raccordé, ou un objet voulu touche le bord
+        r = r + _marche(z, dedans, bord, ecart)
+    sortie = res.copy()
+    sortie[y0:y1, x0:x1, :3] = np.clip(r + 0.5, 0, 255).astype(np.uint8)
+    return sortie
+
+
+def _marche(z, dedans, bord, ecart) -> np.ndarray:
+    """Écart mesuré au bord, réparti en douceur dans toute la zone (marche de ton d'ensemble)."""
     inconnu = z & (dedans > 2.5)
     # hors de la zone intérieure : l'écart du point du bord le plus proche (sinon les zéros lointains faussent la
     # multigrille et la correction reste faible)
@@ -161,6 +198,4 @@ def raccorder(res: np.ndarray, orig: np.ndarray, zone: np.ndarray) -> np.ndarray
     corr = _harmonique(np.where(inconnu[..., None], 0, proche).astype(np.float32), inconnu)
     corr = cv2.GaussianBlur(corr, (0, 0), 2.0)
     k = np.clip(cv2.GaussianBlur(z.astype(np.float32), (0, 0), 1.0) * 1.5, 0, 1)[..., None]
-    sortie = res.copy()
-    sortie[y0:y1, x0:x1, :3] = np.clip(r + corr * k + 0.5, 0, 255).astype(np.uint8)
-    return sortie
+    return corr * k

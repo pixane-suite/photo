@@ -289,7 +289,11 @@ def _ia(moteur, im: Image.Image, quoi: str, opts: dict, annuler) -> Image.Image:
     rgb = im.convert("RGB")
     tampon = io.BytesIO()
     rgb.save(tampon, "PNG", compress_level=1)
-    nom = moteur.envoyer_image(tampon.getvalue())
+    envoi, grain = None, 0.0
+    if quoi == "upscale":                                # image granuleuse : débruitée avant, grain remis après
+        from .garde_fou import png_sans_grain
+        envoi, grain = png_sans_grain(np.asarray(rgb))
+    nom = moteur.envoyer_image(envoi or tampon.getvalue())
     if quoi == "upscale":
         prompt, sorties = recettes.upscale_rapide(nom, float(opts.get("facteur", 2)))
     else:
@@ -299,7 +303,13 @@ def _ia(moteur, im: Image.Image, quoi: str, opts: dict, annuler) -> Image.Image:
         raise ErreurMoteur(tr("Le calcul s'est arrêté sans résultat."))
     out = Image.open(io.BytesIO(res[0][1]))
     if quoi == "upscale":
-        return out.convert("RGBA")
+        out = out.convert("RGBA")
+        if envoi is not None:
+            from .document import FORMAT_IMAGE, qimage_rgba, tableau
+            from .garde_fou import remettre_grain
+            q = remettre_grain(qimage_rgba(np.asarray(out)), grain, out.width / max(1, im.width))
+            out = Image.fromarray(tableau(q.convertToFormat(FORMAT_IMAGE)).copy(), "RGBA")
+        return out
     masque = out.convert("L").resize(im.size, Image.LANCZOS)
     res = im.copy()
     a = np.minimum(np.asarray(res.getchannel("A")), np.asarray(masque))

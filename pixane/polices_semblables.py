@@ -751,7 +751,12 @@ def _noter_google(noms: list[str], google: dict, encres: dict, departs: dict, pe
                 meilleurs[f] = (n, Resultat(styles[google[f][5]]["family"], False, st == "italic", 0, google[f][5],
                                             google[f][6], chemin, p))
         # les mieux placées : épaisseurs voisines de la meilleure, pas encore essayées
-        for f in sorted(meilleurs, key=lambda x: -meilleurs[x][0])[:14 if tour == 0 else 8]:
+        # (et, au premier tour, les premières du tri rapide : leur graisse de départ peut être loin de la vraie ;
+        # Raleway 800 essayée seulement en 700 restait hors de la liste, 22/12/2026)
+        choisies = sorted(meilleurs, key=lambda x: -meilleurs[x][0])[:14 if tour == 0 else 8]
+        if tour == 0:
+            choisies += [f for f in noms[:8] if f in meilleurs and f not in choisies]
+        for f in choisies:
             r = meilleurs[f][1]
             poids = sorted(styles[r.google]["weights"])
             i = poids.index(r.poids)

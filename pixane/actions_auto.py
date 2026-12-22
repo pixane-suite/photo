@@ -127,8 +127,10 @@ def preparer_ia(doc, e: dict) -> dict:
     le résultat."""
     from .document import masque
     q = e["quoi"]
-    if q == "upscale":
-        return {"png": doc.png_pour_ia(False, doc.image, None)}
+    if q == "upscale":                                   # image granuleuse : débruitée avant, grain remis après
+        from .garde_fou import png_sans_grain
+        png, grain = png_sans_grain(doc.rgb_pour_ia(doc.image))
+        return {"png": png or doc.png_pour_ia(False, doc.image, None), "grain": grain if png else 0.0}
     if q == "debruiter":
         zone = None if doc.selection_vide() else masque(doc.selection).copy()
         original = doc.base_ia(zone)
@@ -169,6 +171,9 @@ def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
     if q == "upscale":
         from .garde_fou import garder_petit_texte          # petit texte : agrandi net, pas redessiné par l'IA
         img = garder_petit_texte(doc.rgb_pour_ia(doc.image), img).convertToFormat(FORMAT_IMAGE)
+        if prep.get("grain"):
+            from .garde_fou import remettre_grain
+            img = remettre_grain(img, prep["grain"], img.width() / max(1, w)).convertToFormat(FORMAT_IMAGE)
         return doc.etat_redimensionne(nom_etape(e), img, False)
     return doc.etat_resultat_ia(nom_etape(e), img, prep.get("zone"), False, None)
 

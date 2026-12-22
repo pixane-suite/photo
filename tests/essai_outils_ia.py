@@ -159,6 +159,7 @@ def surveiller():
                     d.vignettes.setCurrentRow(k)
                     app.processEvents()
                     d.images[k].save(str(sortie / f"proposition_{k}.png"))
+                    noter(f"proposition {k} : {d.vignettes.item(k).text().replace(chr(10), ' ')}")
                 d.grab().save(str(sortie / "propositions.png"))
                 d.vignettes.setCurrentRow(0)
                 e["choix"] += 1

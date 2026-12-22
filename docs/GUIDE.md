@@ -697,7 +697,11 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   sélection, puis le grain d'à côté est remis : ni tache, ni carré, ni marche de ton. C'est souvent la meilleure.
 - **Raccord de ton** : sur un tel fond, chaque proposition dont le ton ne rejoint pas celui d'à côté (zone un peu plus
   sombre ou plus claire, qui dessine un trait au bord) est corrigée en douceur, sans perdre son détail. Pour un objet
-  lumineux (néon), prenez tout son halo dans la sélection.
+  lumineux (néon), prenez tout son halo dans la sélection. Là où l'IA déborde un peu de la sélection, le fond d'origine
+  est remis : pas de liseré autour de la zone.
+- **Halo d'un néon** : sur un fond sombre, le halo d'un objet lumineux qui dépasse de la sélection y est ajouté tout
+  seul avant le calcul (visible ; Ctrl+Z l'enlève). Seule la lueur douce est prise : un objet voisin (aile, main,
+  tissu) reste en dehors.
 
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
@@ -808,8 +812,10 @@ Deux cadres apparaissent sur la photo :
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas. Exception : sur un **bord
   sombre** (pochette de nuit, fond noir granuleux) ou **presque uni** (papier d'une pochette scannée), elle est
-  proposée aussi : l'IA y invente volontiers des objets ou un autre papier. La matière du bord (relief du papier, grain)
+  proposée aussi (sauf si un objet touche ce bord) : l'IA y invente volontiers des objets ou un autre papier. La matière du bord (relief du papier, grain)
   y est reprise, et un bord assombri ou éclairci par le scan est ramené au ton pris un peu plus à l'intérieur.
+- **Photo très granuleuse** : l'IA reçoit la photo débruitée (sinon elle invente des formes dans le grain et laisse des
+  taches floues) ; la photo elle-même ne change pas, et le grain est remis dans la partie ajoutée.
 - **Description** : décrivez seulement le **décor** à prolonger (couleurs, matière, lumière). Ne nommez jamais une
   personne ou un objet déjà sur la photo : l'IA en ajoute des copies sur les côtés. Laisser vide est souvent le mieux.
 - **Description** : décrivez seulement ce qui doit être là. Une négation (« sans personne », « no people ») est retirée
@@ -880,7 +886,8 @@ Pour le calque choisi : seul son contenu est envoyé à l'IA, et autour, le calq
 
 **Petits textes et grain** : les petites lignes de texte (moins de 28 px de haut) sont agrandies nettement, sans être
 redessinées par l'IA, qui pouvait les rendre illisibles. Une image très granuleuse est d'abord débruitée, puis un grain de
-même force est remis sur le résultat : l'IA ne grossit plus le grain en taches. Agrandir l'image remet aussi le grain
+même force est remis sur le résultat : l'IA ne grossit plus le grain en taches (toute l'image ou un calque, aussi dans
+les Actions et le traitement par lot). Agrandir l'image remet aussi le grain
 de la photo dans la partie ajoutée.
 
 ### Sujet et arrière-plan
