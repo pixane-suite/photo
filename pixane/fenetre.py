@@ -2277,6 +2277,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         from . import memoire
         self.reglages.setValue(memoire.CLE_PREVENIR, v["prevenir"])
         from . import assistant
+        d_claude = v["dossier_claude"]           # vide ou celui de départ : rien d'inscrit
+        self.reglages.setValue(assistant.CLE_DOSSIER,
+                               "" if not d_claude or Path(d_claude) == assistant.dossier_depart() else d_claude)
         if v["assistant"] != self.assistant.actif():
             self.reglages.setValue(assistant.CLE, v["assistant"])
             self.assistant.mettre_a_jour()

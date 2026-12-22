@@ -402,6 +402,26 @@ config = fichier.with_name("claude-code-photo.json")
 ok(bon and note.exists() and "--mcp-config" in note.read_text(errors="replace")
    and "pixane-photo" in json.loads(config.read_text(encoding="utf-8"))["mcpServers"], "ouvrir Claude Code : branché")
 subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)      # la console de l'essai
+# dossier fixe, quelle que soit l'image ouverte (22/12/2026)
+recus = []
+vrai_ouvrir, assistant.ouvrir_claude_code = assistant.ouvrir_claude_code, lambda d: (recus.append(d), (True, "", 0))[1]
+for choisi in ("", str(sortie / "claude ici")):
+    f.reglages.setValue(assistant.CLE_DOSSIER, choisi)
+    for images in ("C:/images/a", "D:/images/b"):
+        f.reglages.setValue("dossier", images)
+        f.assistant.ouvrir_claude_code()
+assistant.ouvrir_claude_code = vrai_ouvrir
+ok(recus == [assistant.dossier_depart()] * 2 + [sortie / "claude ici"] * 2, f"Claude Code : dossier fixe {recus}")
+from pixane.preferences import DialoguePreferences  # noqa: E402
+dp = DialoguePreferences(f)
+ok(dp.valeurs()["dossier_claude"] == str(sortie / "claude ici"), "Préférences : dossier de Claude Code")
+f.reglages.setValue(assistant.CLE_DOSSIER, "")
+note.unlink(missing_ok=True)
+bon, message, pid = assistant.ouvrir_claude_code(sortie / "dossier neuf")
+ok(bon and (sortie / "dossier neuf").is_dir(), "dossier de Claude Code créé au besoin")
+subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+(sortie / "un fichier").write_text("x")
+ok(not assistant.ouvrir_claude_code(sortie / "un fichier")[0], "dossier inaccessible : message, rien lancé")
 
 # ---- propositions choisies par l'assistant (21/12/2026) : faux moteur qui rend des images unies
 from PySide6.QtGui import QColor as _QColor

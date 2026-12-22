@@ -1090,6 +1090,8 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
 
 - **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
   décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.
+  Il s'ouvre toujours dans le même dossier, quelle que soit l'image ouverte, et y retrouve sa mémoire et ses conversations :
+  *Documents\Pixane Photo*, ou celui choisi dans **Préférences > Intelligence artificielle > Dossier de Claude Code**.
 - **Brancher une fois pour toutes** : **Préférences > Intelligence artificielle**, boutons **Brancher à Claude Code** et
   **Brancher à Claude Desktop** (puis relancez l'assistant). La case **Laisser un assistant IA piloter Pixane Photo** se
   coche en même temps ; décochez-la pour tout couper. L'installateur le propose aussi (case *Brancher Pixane Photo aux

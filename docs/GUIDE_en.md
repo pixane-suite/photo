@@ -1042,6 +1042,8 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
 
 - **The easiest way: AI > Open Claude Code (control Pixane Photo)**. Claude Code opens in a terminal, already connected:
   describe the retouching you want. If it is not installed, Pixane Photo offers its installation page.
+  It always opens in the same folder, whatever image is open, and finds its memory and conversations there:
+  *Documents\Pixane Photo*, or the one chosen in **Preferences > Artificial intelligence > Claude Code folder**.
 - **Connect once and for all**: **Preferences > Artificial intelligence**, buttons **Connect to Claude Code** and
   **Connect to Claude Desktop** (then restart the assistant). The **Let an AI assistant control Pixane Photo** box is
   ticked at the same time; untick it to cut everything off. The installer offers it too (*Connect Pixane Photo to the AI

@@ -183,8 +183,7 @@ class PiloteAssistant(OutilsCalques):
         if not self.actif():
             f.reglages.setValue(assistant.CLE, True)
             self.mettre_a_jour()
-        ok, message, _pid = assistant.ouvrir_claude_code(
-            Path(str(f.reglages.value("dossier", "") or Path.home() / "Pictures")))
+        ok, message, _pid = assistant.ouvrir_claude_code(assistant.dossier_claude_code(f.reglages))
         if ok:
             self.attente = time.monotonic()
             self.maj_pastille()

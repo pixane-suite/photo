@@ -255,6 +255,15 @@ class DialoguePreferences(DialogueTravail):
                                      "et faire des retouches à votre demande. Seulement depuis cet ordinateur, avec une "
                                      "clé tirée au hasard ; chaque changement peut être annulé ou refusé."))
         form.addRow(self.assistant)
+        self.dossier_claude = QLineEdit(str(assistant.dossier_claude_code(r)))
+        self.dossier_claude.setToolTip(tr("Claude Code s'ouvre toujours dans ce dossier, quelle que soit l'image ouverte : il "
+                                          "y retrouve sa mémoire, ses consignes et ses conversations"))
+        b_dossier = QPushButton(tr("Parcourir…"))
+        b_dossier.clicked.connect(self._choisir_dossier_claude)
+        ligne = QHBoxLayout()
+        ligne.addWidget(self.dossier_claude, 1)
+        ligne.addWidget(b_dossier)
+        form.addRow(tr("Dossier de Claude Code"), ligne)
         b_copier = QPushButton(tr("Copier le texte d'installation"))
         b_copier.setToolTip(tr("Texte à suivre pour brancher vous-même un assistant (Claude, Codex, Gemini CLI, LM Studio, autre)"))
 
@@ -374,6 +383,11 @@ class DialoguePreferences(DialogueTravail):
         if d:
             self.dossier.setText(str(Path(d)))
 
+    def _choisir_dossier_claude(self):
+        d = QFileDialog.getExistingDirectory(self, tr("Dossier de Claude Code"), self.dossier_claude.text())
+        if d:
+            self.dossier_claude.setText(str(Path(d)))
+
     def _remplir_langues(self, choix: str):
         self.langue.clear()
         self.langue.addItem(tr("Comme Windows"), langue.AUTO)
@@ -398,6 +412,7 @@ class DialoguePreferences(DialogueTravail):
                 "analyse": self.analyse.isChecked(), "astuces": self.astuces.isChecked(),
                 "memoire": self.memoire.currentData(), "puissance": self.puissance.currentData(), "fond_version": self.fond_version.currentData(),
                 "prevenir": self.prevenir.isChecked(), "assistant": self.assistant.isChecked(),
+                "dossier_claude": self.dossier_claude.text().strip(),
                 "recuperation": self.recuperation.currentData(), "dossier": self.dossier.text().strip(),
                 "annulations": self.annulations.value(),
                 "maj": self.maj.isChecked()}

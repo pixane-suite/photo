@@ -21,7 +21,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QStandardPaths, QTimer, Signal
 from PySide6.QtNetwork import QHostAddress, QTcpServer, QTcpSocket
 
 from . import __version__, journal_bord
@@ -29,6 +29,7 @@ from .langue import tr
 
 NOM_SERVEUR = "pixane-photo"
 CLE = "ia/assistant"                  # case des Préférences (décochée au départ)
+CLE_DOSSIER = "ia/assistant_dossier"  # dossier où Claude Code s'ouvre (vide : dossier_depart())
 PORT_DEPART = 47831                   # puis les 9 suivants s'il est pris (Pixane Video : 47821 à 47830)
 TAILLE_MAX = 4 << 20                  # demande refusée au-delà (4 Mo)
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")    # la première : la plus récente
@@ -136,6 +137,18 @@ def _ecrire_json(f: Path, doc: dict):
     os.replace(tmp, f)
 
 
+def dossier_depart() -> Path:
+    """Dossier de Claude Code au départ : Documents\\Pixane Photo (comme Pixane Video)."""
+    documents = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
+    return Path(documents or Path.home() / "Documents") / "Pixane Photo"
+
+
+def dossier_claude_code(reglages) -> Path:
+    """Toujours le même, quelle que soit l'image ouverte : Claude Code range sa mémoire et ses conversations par dossier
+    (22/12/2026 ; avant : le dernier dossier d'images, qui change à chaque image)."""
+    return Path(str(reglages.value(CLE_DOSSIER, "") or "").strip() or dossier_depart())
+
+
 def ouvrir_claude_code(dossier: Path) -> tuple[bool, str, int]:
     """(réussi, message, pid). Ouvre Claude Code dans un terminal (Windows Terminal, sinon une console), déjà branché par
     --mcp-config : rien à inscrire ni à redémarrer."""
@@ -147,8 +160,12 @@ def ouvrir_claude_code(dossier: Path) -> tuple[bool, str, int]:
         _ecrire_json(config, {"mcpServers": {NOM_SERVEUR: _serveur_json()}})
     except OSError:
         return False, tr("Impossible d'écrire {fichier}.", fichier=config), 0
-    if not dossier.is_dir():
-        dossier = Path.home()
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+    except OSError as e:                          # disque débranché…
+        journal_bord.erreur(f"assistant : dossier de Claude Code inaccessible ({e})", "Assistant")
+        return False, tr("Le dossier de Claude Code est introuvable : {dossier}. Choisissez-en un autre dans Préférences > "
+                         "Intelligence artificielle.", dossier=dossier), 0
     titre = "Claude Code - Pixane Photo"
     terminal = None if os.environ.get("PIXANE_ESSAI_CLAUDE") else shutil.which("wt")
     # une action IA (calcul, puis choix de l'utilisateur) peut durer longtemps : Claude Code l'attend jusqu'à 1 heure
