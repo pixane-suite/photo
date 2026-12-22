@@ -94,7 +94,17 @@ def traiter(liaison: Liaison, demande: bytes, o) -> None:
                                                                    "Unreadable answer from Pixane Photo."}})
 
 
+def liberer_dossier() -> None:
+    """L'assistant lance le relais dans le dossier de travail de l'utilisateur : Windows refuserait de supprimer ou de
+    renommer ce dossier tant que le relais vit. Il se place donc à la racine du disque de Windows."""
+    try:
+        os.chdir(os.environ.get("SystemDrive", "C:") + os.sep)
+    except OSError:
+        pass
+
+
 def main() -> int:
+    liberer_dossier()
     libres = [Liaison()]                         # connexions libres (une de plus si toutes travaillent)
     verrou = threading.Lock()
 
