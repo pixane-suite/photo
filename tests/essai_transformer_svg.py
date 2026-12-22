@@ -116,6 +116,93 @@ f.historique.push(CommandeEtat(doc, doc.etat(), doc.etat_calque_modifie(1, image
 e = json.loads(pilote.executer("read_state", {}).texte)["layers"][1]
 verifier(e["kind"] == "pixels" and e.get("was") == "svg", f"read_state après pixels changés : {e['kind']}")
 
+# 6. outil Déplacer : flèches, souris, plusieurs calques ; le calque reste vectoriel, au même endroit que ses pixels
+from dataclasses import replace
+
+from pixane import calque_dynamique as cdy
+from pixane import calque_pinceau as cp
+from pixane.canevas import DEPLACER
+from pixane.document import image_entiere, vectoriel
+from pixane.styles import Style
+
+
+def souris(dx, dy):
+    c = f.canevas
+    c._calque_glisse = (f.doc.actif, QPointF(0, 0), image_entiere(f.doc.calque_actif), f.doc.etat())
+    c._decalage_calque = (dx, dy)
+    c._lacher_calque()
+
+
+def fleches(dx, dy):
+    f.canevas.pousser(dx, dy)
+    f.canevas.finir_fleches()
+
+
+def lot(dx, dy):
+    c = f.canevas
+    avant, choisis = f.doc.etat(), c._lot_debut([1, 2])
+    c._lot_apercu(choisis, dx, dy)
+    c._lot_fin(choisis, dx, dy, avant)
+
+
+def place(i=1):
+    r = f.doc.bornes([i])
+    return r.x(), r.y(), r.width(), r.height()
+
+
+for nom, geste in (("souris", souris), ("flèches", fleches), ("plusieurs calques", lot)):
+    doc = nouveau(svg)
+    st = Style()
+    doc.appliquer_etat(doc.etat_calque_modifie(1, style=st))
+    if geste is lot:
+        doc.appliquer_etat(doc.etat_nouvelle_forme(rect, "Rect"))
+    f._choisir_outil(DEPLACER)
+    x, y, l, h = place()
+    depart = doc.calques[1].image.copy()
+    n = f.historique.index()
+    geste(37, -21)
+    c1 = doc.calques[1]
+    verifier(all(vectoriel(c) for c in doc.calques[1:]) and place() == (x + 37, y - 21, l, h) and c1.style is st,
+             f"Déplacer ({nom}) : toujours vectoriel, bonne place, style gardé {place()}")
+    a, b = tableau(depart).astype(int), tableau(c1.image).astype(int)
+    verifier(np.abs(a[30:300, :800] - b[9:279, 37:837]).max() <= 2, f"Déplacer ({nom}) : mêmes pixels, décalés")
+    verifier(f.historique.index() == n + 1, f"Déplacer ({nom}) : une étape d'Annuler")
+    f.historique.undo()
+    verifier(place() == (x, y, l, h) and vectoriel(doc.calques[1]), f"Déplacer ({nom}) : Annuler")
+    f.historique.redo()
+    geste(-250, 0)
+    geste(250, 0)
+    verifier(place() == (x + 37, y - 21, l, h) and vectoriel(doc.calques[1]),
+             f"Déplacer ({nom}) : sorti de la feuille puis revenu entier")
+    agrandir()
+    f._valider_transfo()
+    verifier(cf.valide(doc.calques[doc.actif]) is not None, f"Déplacer ({nom}) puis agrandir : vectoriel")
+
+# 7. Aligner, Répartir ou une autre commande de calque pendant un Ctrl+T non validé
+doc = nouveau(svg)
+agrandir()
+f.aligner("haut")
+verifier(cf.valide(doc.calques[1]) is not None and doc.bornes([1]).y() == 0 and doc.bornes([1]).width() > 450,
+         "Aligner pendant Ctrl+T : agrandi, aligné, vectoriel")
+f.historique.undo()
+f.historique.undo()
+verifier(cf.valide(doc.calques[1]) is not None and doc.bornes([1]).width() < 210, "Annuler deux fois : taille d'origine")
+agrandir()
+f._commande_calques(doc.etat_aligner([1], "bas"), "Commande qui réécrit le calque")
+verifier(cf.valide(doc.calques[1]) is not None, "commande qui réécrit le calque pendant Ctrl+T : toujours vectoriel")
+f.historique.undo()
+verifier(cf.valide(doc.calques[1]) is not None and doc.bornes([1]).width() < 210, "Annuler : taille d'origine")
+
+# 8. objet dynamique déplacé : il le reste
+doc = nouveau(svg)
+doc.appliquer_etat(doc.etat_calque_modifie(1, forme=None))
+doc.appliquer_etat(doc.etat_convertir_dynamique(1))
+verifier(cdy.valide(doc.calques[1]) is not None, "objet dynamique au départ")
+x, y, l, h = place()
+f._choisir_outil(DEPLACER)
+souris(15, 10)
+verifier(cdy.valide(doc.calques[1]) is not None and place() == (x + 15, y + 10, l, h), "Déplacer : toujours objet dynamique")
+
 f.close()
 print()
 print("ERREURS :", *erreurs, sep="\n  ") if erreurs else print("ERREURS : aucune")

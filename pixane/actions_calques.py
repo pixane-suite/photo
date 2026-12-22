@@ -125,6 +125,8 @@ class ActionsCalques:
         """Plusieurs calques choisis : alignés entre eux ; un seul : sur la sélection, ou sinon sur l'image."""
         if not self.doc:
             return
+        if self.canevas.transfo is not None:              # Ctrl+T pas encore validé : gardé, puis aligné
+            self._valider_transfo()
         etat = self.doc.etat_aligner(self._calques_choisis(), mode)
         if etat is None:
             self.statusBar().showMessage(tr("Rien à aligner : les calques sont déjà alignés, vides ou verrouillés."),
@@ -135,6 +137,8 @@ class ActionsCalques:
     def repartir(self, sens: str):
         if not self.doc:
             return
+        if self.canevas.transfo is not None:
+            self._valider_transfo()
         if len(self.doc.blocs(self._calques_choisis())) < 3:
             self.statusBar().showMessage(tr("Répartir : choisis au moins 3 calques (Ctrl+clic dans le panneau "
                                             "Calques)."), 8000)

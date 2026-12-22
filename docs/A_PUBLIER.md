@@ -50,6 +50,10 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Outil Déplacer** (souris, flèches, plusieurs calques) : un calque SVG, de forme, de pinceau ou un objet dynamique le
+  reste (avant : il devenait une image et était flou à l'agrandissement suivant).
+- **Aligner, Répartir pendant un Ctrl+T pas encore validé** : la transformation est gardée, et le calque reste vectoriel.
+- **Assistant IA** : son relais ne bloque plus le dossier de travail (Windows refusait de le supprimer ou de le renommer).
 - **Ctrl+T sur un calque SVG, de forme ou de pinceau** : l'aperçu est net dès que la souris est lâchée, comme le
   résultat validé (avant : flou et en escalier jusqu'à Entrée).
 - **Ctrl+T pas encore validé** : si l'assistant IA (ou une autre commande) modifie l'image à ce moment-là, le calque

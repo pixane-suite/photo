@@ -1874,10 +1874,13 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             # si le dessin est assez rapide ; sinon les pixels sont étirés, et il redevient net au lâcher.
             module, trace = self._transfo_trace
             debut = time.perf_counter()
-            self._transfo_image = module.rendre(trace.transforme(tr_), w, h)
+            c = module.calque(self.doc.calques[self._transfo_index], trace.transforme(tr_), w, h)
             self._transfo_duree = time.perf_counter() - debut
-        else:
-            self._transfo_image = self.transfo.rendu(w, h, lisse)
+            self._transfo_image = c.image
+            # le calque garde son tracé : une commande lancée avant Entrée (Aligner…) le laisse vectoriel
+            self.doc.apercu_calque_pose(self._transfo_index, c)
+            return
+        self._transfo_image = self.transfo.rendu(w, h, lisse)
         self.doc.apercu_calque(self._transfo_index, self._transfo_image)
 
     def _sous_transfo(self, pos: QPointF):

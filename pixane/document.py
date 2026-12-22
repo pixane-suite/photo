@@ -1035,6 +1035,14 @@ class Document(QObject):
         self._fusion = None
         self.change.emit()
 
+    def apercu_calque_pose(self, index: int, c: Calque) -> None:
+        """Comme apercu_calque, avec le calque complet (il garde son tracé : SVG, forme, pinceau)."""
+        calques = list(self.calques)
+        calques[index] = c
+        self.calques = tuple(calques)
+        self._fusion = None
+        self.change.emit()
+
     def apercu_masque(self, index: int, m: QImage) -> None:
         """Masque modifié pendant un coup de pinceau (sans entrée dans Annuler)."""
         calques = list(self.calques)
@@ -1518,11 +1526,15 @@ class Document(QObject):
     def apercu_calque_entier(self, index: int, img: QImage, x: int, y: int, avant: Calque | None = None,
                              decalage: tuple[int, int] = (0, 0)) -> None:
         """Comme apercu_calque, en gardant ce qui dépasse de la feuille (fin d'un déplacement). avant : le calque
-        avant le déplacement de `decalage` (sa meilleure version suit)."""
+        avant le déplacement de `decalage` (sa meilleure version suit ; un calque SVG, de forme, de pinceau ou un
+        objet dynamique est redessiné à sa nouvelle place et le reste)."""
         w, h = self.taille()
         calques = list(self.calques)
-        calques[index] = avec_image_entiere(calques[index], img, x, y, w, h, texte=None)
-        o = origine_valide(avant) if avant is not None else None
+        n = None
+        if avant is not None and calque_remplissage.valide(avant) is None:
+            n = _pinceau_par(avant, QTransform.fromTranslate(*decalage), w, h)
+        calques[index] = n if n is not None else avec_image_entiere(calques[index], img, x, y, w, h, texte=None)
+        o = origine_valide(avant) if avant is not None and n is None else None
         if o is not None:
             calques[index] = attacher_origine(calques[index], replace(o, cx=o.cx + decalage[0],
                                                                      cy=o.cy + decalage[1]))

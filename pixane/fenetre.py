@@ -3760,7 +3760,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def remis(etat):
             if not any(c.image is apercu for c in etat[0]):
                 return etat
-            return (tuple(replace(c, image=vrai.image, texte=vrai.texte) if c.image is apercu else c
+            return (tuple(replace(c, image=vrai.image, texte=vrai.texte, forme=vrai.forme, pinceau=vrai.pinceau,
+                                  hors=vrai.hors, hors_x=vrai.hors_x, hors_y=vrai.hors_y) if c.image is apercu else c
                           for c in etat[0]),) + tuple(etat[1:])
         pile = self.historique
         cmd = pile.command(pile.index() - 1) if pile.index() > 0 else None
