@@ -206,7 +206,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **SVG** (.svg, .svgz : logos, icônes) : c'est un dessin vectoriel, net à toutes les tailles ; Pixane Photo demande **à
   quelle taille** l'ouvrir, puis il devient une image en pixels. **Glissé sur une photo**, il devient un **calque SVG
   vectoriel** dont le grand côté fait la moitié de la photo : le dessin est gardé tel quel dans le calque, et il est
-  redessiné **net à toutes les tailles** (Ctrl+T pour l'agrandir, le tourner, le déplacer). On peut lui donner un style
+  redessiné **net à toutes les tailles** (Ctrl+T pour l'agrandir, le tourner, le déplacer ; l'aperçu est net
+  dès que la souris est lâchée, avant même de valider). On peut lui donner un style
   de calque (contour, ombre, extrusion 3D…). Il reste vectoriel dans un projet **.piximg** et dans un enregistrement en
   SVG ; *Pixelliser* en fait une image ordinaire (pour le peindre ou le gommer). **Enregistrer** ne remplace jamais le
   dessin d'origine.

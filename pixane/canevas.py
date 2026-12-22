@@ -3,6 +3,7 @@ magique, sélection rapide, sélection d'objet), texte, recadrage, pinceau de co
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -257,6 +258,9 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self._cle_cadre_deplacer = None
         self._rect_cadre_deplacer = None
         self._transfo_index = 0
+        self._transfo_trace = None                 # (module, tracé) du calque transformé, s'il en a un
+        self._transfo_image = None                 # image de l'aperçu posée dans le calque
+        self._transfo_duree = 0.0
         self._transfo_glisse = False
         # sélections calculées
         self.comparer = False                       # Affichage > Comparer avant / après : rideau sur la photo
@@ -1836,8 +1840,14 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     # ---------------------------------------------------------- transformer un calque (Ctrl+T)
     def commencer_transfo(self, t: Transformation, index: int):
+        from . import calque_forme, calque_pinceau
         self.transfo = t
         self._transfo_index = index
+        c = self.doc.calques[index]                # tracé du calque (SVG, forme, pinceau), lu avant tout aperçu
+        self._transfo_trace = next(((m, v) for m in (calque_forme, calque_pinceau)
+                                    if (v := m.valide(c)) is not None), None)
+        self._transfo_duree = 0.0
+        self._transfo_image = None
         self._apercu_transfo(lisse=True)
         self.setFocus()
         self._gestes_depart()
@@ -1845,6 +1855,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
 
     def finir_transfo(self):
         self.transfo = None
+        self._transfo_trace = self._transfo_image = None
         self._transfo_glisse = False
         self._curseur()
         self.travail_change.emit()
@@ -1854,9 +1865,20 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         w, h = self.doc.taille()
         nt = self.transfo.texte_resultat()
         if nt is not None:                               # texte : redessiné à sa nouvelle taille, toujours net
-            self.doc.apercu_calque(self._transfo_index, rendre(nt, w, h), texte=nt)
+            self._transfo_image = rendre(nt, w, h)
+            self.doc.apercu_calque(self._transfo_index, self._transfo_image, texte=nt)
             return
-        self.doc.apercu_calque(self._transfo_index, self.transfo.rendu(w, h, lisse))
+        tr_ = self.transfo.pour_trace() if self._transfo_trace is not None else None
+        if tr_ is not None and (lisse or self._transfo_duree < 0.03):
+            # SVG, forme, pinceau : redessiné d'après son tracé, net comme après Entrée. Pendant le geste, seulement
+            # si le dessin est assez rapide ; sinon les pixels sont étirés, et il redevient net au lâcher.
+            module, trace = self._transfo_trace
+            debut = time.perf_counter()
+            self._transfo_image = module.rendre(trace.transforme(tr_), w, h)
+            self._transfo_duree = time.perf_counter() - debut
+        else:
+            self._transfo_image = self.transfo.rendu(w, h, lisse)
+        self.doc.apercu_calque(self._transfo_index, self._transfo_image)
 
     def _sous_transfo(self, pos: QPointF):
         """Ce qui est sous la souris : nom de poignée, « deplacer » ou « tourner »."""

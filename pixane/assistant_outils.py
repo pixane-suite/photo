@@ -17,7 +17,7 @@ from PySide6.QtGui import QDesktopServices, QImage
 from PySide6.QtWidgets import (QApplication, QDockWidget, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
-from . import assistant
+from . import assistant, calque_forme, calque_pinceau
 from .assistant import Outil, Reponse
 from .assistant_calques import CHOIX, TEXTE, Echec as _Echec, OutilsCalques, outils_calques
 from .composition import MODES as MODES_FUSION
@@ -262,6 +262,13 @@ class PiloteAssistant(OutilsCalques):
         f = self.f
         self.heure_action = time.strftime("%H:%M")
         self.maj_pastille()
+        if outil.modifie and f.doc and f.canevas.transfo is not None:
+            # Ctrl+T pas encore validé par l'utilisateur : son aperçu n'est que des pixels. Il est validé avant
+            # (une étape à part dans Annuler, qui n'est pas à l'assistant) ; pour Annuler, il est abandonné.
+            if nom in ("undo", "redo"):
+                f._annuler_transfo()
+            else:
+                f._valider_transfo()
         pile = f.historique if f.doc else None
         avant = (pile, pile.index()) if pile is not None else None
         self._avant_force = None
@@ -465,9 +472,15 @@ class PiloteAssistant(OutilsCalques):
         doc = f.doc
         w, h = doc.taille()
         calques = []
+        en_cours = f.canevas._transfo_index if f.canevas.transfo is not None else None
         for i, c in enumerate(doc.calques):
+            trace = ("svg" if c.forme is not None and c.forme.svg else "shape" if c.forme is not None
+                     else "brush" if c.pinceau is not None else None)
+            # pixels changés depuis : le tracé ne sert plus (pendant un Ctrl+T, l'image n'est qu'un aperçu)
+            perdu = (trace is not None and i != en_cours and calque_forme.valide(c) is None
+                     and calque_pinceau.valide(c) is None)
             genre = ("group" if c.groupe else "adjustment" if c.reglage is not None else "text" if c.texte is not None
-                     else "svg" if c.forme is not None and c.forme.svg else "shape" if c.forme is not None else "brush" if c.pinceau is not None
+                     else trace if trace is not None and not perdu
                      else "fill" if c.remplissage is not None else "pixels")
             e = {"index": i, "name": c.nom, "kind": genre, "visible": c.visible,
                  "opacity": round(c.opacite * 100), "locked": c.verrou, "blend_mode": c.mode}
@@ -479,6 +492,13 @@ class PiloteAssistant(OutilsCalques):
                     e["letter_spacing"] = round(t.taille * t.lettres / 100, 1)
                 if abs(t.echelle_h - 100) > 0.05:
                     e["width_scale"] = round(t.echelle_h, 1)
+            if perdu and genre == "pixels":
+                e["was"] = trace
+                e["note"] = f"No longer vector: its pixels were changed after it was a {trace} layer; it blurs when enlarged."
+            if i == en_cours:
+                e["transform_in_progress"] = True
+                e["note"] = ("The user is transforming this layer (Ctrl+T, not validated yet): what you see is a preview. "
+                             "A tool that changes the image validates it first.")
             if i == doc.actif:
                 e["chosen"] = True
             calques.append(e)

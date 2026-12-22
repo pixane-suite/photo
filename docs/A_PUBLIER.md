@@ -50,6 +50,12 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Ctrl+T sur un calque SVG, de forme ou de pinceau** : l'aperçu est net dès que la souris est lâchée, comme le
+  résultat validé (avant : flou et en escalier jusqu'à Entrée).
+- **Ctrl+T pas encore validé** : si l'assistant IA (ou une autre commande) modifie l'image à ce moment-là, le calque
+  n'est plus remplacé pour de bon par l'aperçu en pixels, même avec Annuler. L'assistant valide d'abord la transformation.
+- **Assistant IA** : read_state signale une transformation en cours, et n'annonce plus « svg » un calque dont les pixels
+  ont été changés.
 - **Effacer, Remplir sur un fond lisse** : plus de liseré (fine ligne plus sombre ou plus claire) ni de cadre autour de la
   zone refaite par l'IA : là où l'IA déborde de la sélection, le fond d'origine est remis, et la marche de ton est
   mesurée en suivant la pente d'un dégradé.

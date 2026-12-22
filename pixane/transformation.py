@@ -167,6 +167,14 @@ class Transformation:
         """Plus une simple mise à l'échelle + rotation (perspective, distorsion ou déformation)."""
         return self.quad is not None or self.maille is not None
 
+    def pour_trace(self) -> QTransform | None:
+        """Transformation à appliquer au tracé du calque (SVG, forme, pinceau) pour le redessiner net. None : il n'y en
+        a pas (élément sélectionné, perspective, déformation : ce sont des pixels)."""
+        d = getattr(self, "depart_pinceau", None)
+        if d is None or self.fond is not None or self.libre():
+            return None
+        return QTransform.fromTranslate(-d.x(), -d.y()) * self.transfo()
+
     def contour(self, n: int = 16) -> QPolygonF:
         """Bord de l'image transformée (coordonnées de la feuille)."""
         if self.maille is None:

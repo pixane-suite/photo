@@ -3745,11 +3745,29 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if self.canevas.persp is not None:
             self._fin_persp()
         if self.canevas.transfo is not None:
+            apercu, index, avant = self.canevas._transfo_image, self.canevas._transfo_index, self._transfo_avant
             self.canevas.finir_transfo()
             self.opt_transfo.hide()
             if hasattr(self, "opt_pinceau"):
                 self.maj_bouton_pinceau()
             self._transfo_avant = None
+            if avant is not None and apercu is not None:
+                self._retirer_apercu(apercu, avant[0][0][index])
+
+    def _retirer_apercu(self, apercu: QImage, vrai):
+        """Une commande ajoutée pendant un Ctrl+T non validé a pris l'aperçu (de simples pixels) pour le calque : le
+        vrai calque (SVG, forme, texte…) est remis à sa place, à l'écran et dans Annuler."""
+        def remis(etat):
+            if not any(c.image is apercu for c in etat[0]):
+                return etat
+            return (tuple(replace(c, image=vrai.image, texte=vrai.texte) if c.image is apercu else c
+                          for c in etat[0]),) + tuple(etat[1:])
+        pile = self.historique
+        cmd = pile.command(pile.index() - 1) if pile.index() > 0 else None
+        if isinstance(cmd, CommandeEtat):
+            cmd.avant, cmd.apres = remis(cmd.avant), remis(cmd.apres)
+        if any(c.image is apercu for c in self.doc.calques):
+            self.doc.appliquer_etat(remis(self.doc.etat()))
 
     def _transfo_change(self):
         t = self.canevas.transfo
@@ -3832,10 +3850,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 apres = (tuple(calques),) + tuple(apres[1:])
             return apres, tr("Transformer le texte")
         p = calque_pinceau.valide(c) or calque_forme.valide(c)
-        if p is not None and t.fond is None and getattr(t, "depart_pinceau", None) is not None and not t.libre():
+        tr_ = t.pour_trace() if p is not None else None
+        if tr_ is not None:
             # calque de pinceau (de forme) : ses traits passent par la même transformation et sont redessinés
-            d = t.depart_pinceau
-            tr_ = QTransform.fromTranslate(-d.x(), -d.y()) * t.transfo()
             apres = (self.doc.etat_forme(index, p.transforme(tr_)) if calque_forme.valide(c) is not None
                      else self.doc.etat_pinceau(index, p.transforme(tr_)))
             return apres, tr("Transformer le calque")

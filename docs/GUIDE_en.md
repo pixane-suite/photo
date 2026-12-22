@@ -197,7 +197,7 @@ left, the chosen page on the right (the window opens again on the last section s
 - **SVG** (.svg, .svgz: logos, icons): a vector drawing, sharp at any size; Pixane Photo asks **at which size** to open
   it, then it becomes a pixel image. **Dropped on a photo**, it becomes a **vector SVG layer** whose long side is half
   that of the photo: the drawing is kept as it is inside the layer and redrawn **sharp at any size** (Ctrl+T to enlarge,
-  rotate or move it). It can get a layer style (outline, shadow, 3D extrusion…). It stays vector in a **.piximg**
+  rotate or move it; the preview is sharp as soon as you release the mouse, even before you validate). It can get a layer style (outline, shadow, 3D extrusion…). It stays vector in a **.piximg**
   project and when saved as SVG; *Rasterize* turns it into an ordinary image (to paint or erase it). **Save** never
   replaces the original drawing.
 - **Save** (Ctrl+S), **Save as** (Ctrl+Shift+S):
