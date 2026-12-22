@@ -197,6 +197,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   La photo est redressée selon son orientation d'appareil.
 - **Double-clic sur un fichier** (un .piximg dans l'Explorateur) quand Pixane Photo est déjà ouvert : il s'ouvre dans
   un nouvel onglet de la fenêtre ouverte, qui passe au premier plan (pas de deuxième Pixane Photo).
+- **Ouvrir avec** : dans l'Explorateur, clic droit sur une image (JPG, PNG, SVG, PSD…) > Ouvrir avec > Pixane Photo
+  (case de l'installateur qui associe les .piximg ; Pixane Photo ne devient pas le programme par défaut des images).
 - **Fichiers RAW** des appareils photo (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus
   .ORF, Panasonic .RW2, Pentax .PEF…) : ils s'ouvrent comme une photo, développés avec la balance des blancs de
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW

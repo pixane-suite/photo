@@ -188,6 +188,8 @@ left, the chosen page on the right (the window opens again on the last section s
   The photo is rotated according to the camera orientation.
 - **Double-click on a file** (a .piximg in File Explorer) while Pixane Photo is already open: it opens in a new tab of
   the open window, which comes to the front (no second Pixane Photo).
+- **Open with**: in File Explorer, right-click an image (JPG, PNG, SVG, PSD…) > Open with > Pixane Photo (installer box
+  that associates .piximg files; Pixane Photo does not become the default program for images).
 - Camera **RAW files** (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus .ORF, Panasonic
   .RW2, Pentax .PEF…): they open like a photo, developed with the camera's white balance (LibRaw library); then
   retouch with the adjustments (Levels, Curves, Balance…). The RAW file is never replaced: **Save** suggests

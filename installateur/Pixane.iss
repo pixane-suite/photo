@@ -129,7 +129,7 @@ french.Parcourir=Parcourir…
 french.ChoisirDossier=Choisis le dossier de ComfyUI (celui qui contient main.py, ou le dossier de ComfyUI portable ou de ComfyUI Desktop) :
 french.DossierInvalide=Ce dossier ne contient pas ComfyUI (main.py et son Python sont introuvables).
 french.CreerIcone=Créer une icône sur le Bureau
-french.Associer=Ouvrir les projets Pixane Photo (.piximg) avec Pixane Photo
+french.Associer=Ouvrir les projets Pixane Photo (.piximg) avec Pixane Photo, et le proposer dans « Ouvrir avec » pour les images (JPG, PNG, SVG…)
 french.Fonctions=Fonctions :
 french.AssistantIA=Brancher Pixane Photo aux assistants IA installés sur ce PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio) : on peut alors lui demander une retouche en quelques mots. Rien n'est téléchargé ; sans assistant installé, rien ne se passe.
 french.BranchementAssistants=Branchement aux assistants IA…
@@ -144,6 +144,7 @@ french.OrthoEn=Anglais (dictionnaire SCOWL en_US, 0,6 Mo)
 french.Polices=Recherche de police semblable (Pixane Photo prépare une fois la liste de tes polices en arrière-plan ; la durée dépend du nombre de polices installées : environ 1 min 20 et 15 Mo pour 1 200 polices ; rien n'est téléchargé)
 french.PolicesGoogle=Polices gratuites Google Fonts dans la recherche de police semblable (environ 1 960 polices, environ 200 Mo téléchargés une fois depuis Fontsource / jsDelivr au premier démarrage ; licences libres, surtout OFL ; celle que tu choisis s'installe d'un clic)
 french.TypeProjet=Projet Pixane Photo
+french.TypeImage=Image (Pixane Photo)
 french.PageQualiteTitre=Qualité et vitesse des actions IA
 french.PageQualiteDescription=À savoir avant d'installer le moteur et les modules IA.
 french.PageQualite=Le résultat des actions IA dépend de l'image et du matériel de votre ordinateur : plus la carte graphique est puissante, plus le traitement est rapide et plus le résultat peut être fin. L'IA peut aussi se tromper. Les auteurs de Pixane Photo ne sont pas responsables de la qualité de l'image finale.%n%nLes mesures données dans le guide ont été faites avec une carte NVIDIA RTX 3060 Ti (8 Go).
@@ -193,7 +194,7 @@ english.Parcourir=Browse…
 english.ChoisirDossier=Select the ComfyUI folder (the one containing main.py, or the ComfyUI portable or ComfyUI Desktop folder):
 english.DossierInvalide=This folder does not contain ComfyUI (main.py and its Python were not found).
 english.CreerIcone=Create a desktop icon
-english.Associer=Open Pixane Photo projects (.piximg) with Pixane Photo
+english.Associer=Open Pixane Photo projects (.piximg) with Pixane Photo, and offer it in "Open with" for images (JPG, PNG, SVG…)
 english.Fonctions=Features:
 english.AssistantIA=Connect Pixane Photo to the AI assistants installed on this PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio): you can then ask it for retouching in a few words. Nothing is downloaded; with no assistant installed, nothing happens.
 english.BranchementAssistants=Connecting to AI assistants…
@@ -208,6 +209,7 @@ english.OrthoEn=English (SCOWL en_US dictionary, 0.6 MB)
 english.Polices=Similar font search (Pixane Photo prepares the list of your fonts once, in the background; the time depends on the number of installed fonts: about 1 min 20 and 15 MB for 1,200 fonts; nothing is downloaded)
 english.PolicesGoogle=Free Google Fonts in the similar font search (about 1,960 fonts, about 200 MB downloaded once from Fontsource / jsDelivr at first start; free licences, mostly OFL; the one you choose installs in one click)
 english.TypeProjet=Pixane Photo project
+english.TypeImage=Image (Pixane Photo)
 english.PageQualiteTitre=Quality and speed of the AI actions
 english.PageQualiteDescription=Good to know before installing the AI engine and modules.
 english.PageQualite=The result of the AI actions depends on the image and on your computer's hardware: the more powerful the graphics card, the faster the processing and the finer the result can be. The AI can also make mistakes. The authors of Pixane Photo are not responsible for the quality of the final image.%n%nThe times given in the guide were measured with an NVIDIA RTX 3060 Ti card (8 GB).
@@ -312,6 +314,26 @@ Root: HKA; Subkey: "Software\Classes\Pixane.Projet\DefaultIcon"; ValueType: stri
 Root: HKA; Subkey: "Software\Classes\Chrypix.Projet"; Flags: deletekey; Check: ChrAssocie
 Root: HKA; Subkey: "Software\Classes\.chr"; ValueType: none; ValueName: ""; Flags: deletevalue; Check: ChrAssocie
 Root: HKA; Subkey: "Software\Classes\Pixane.Projet\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\Pixane.exe"" -m pixane ""%1"""; Tasks: associer
+; Images : Pixane Photo proposé dans « Ouvrir avec » de l'Explorateur (sans devenir le programme par défaut ;
+; 22/12/2026, demandé par Christophe pour les SVG).
+Root: HKA; Subkey: "Software\Classes\Pixane.Image"; ValueType: string; ValueName: ""; ValueData: "{cm:TypeImage}"; Flags: uninsdeletekey; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\Pixane.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\pixane.ico"; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\Pixane.Image\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Pixane Photo"; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\Pixane.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\Pixane.exe"" -m pixane ""%1"""; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.png\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.tif\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.tiff\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.avif\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.bmp\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.svg\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.svgz\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.psd\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.ora\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.exr\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
+Root: HKA; Subkey: "Software\Classes\.hdr\OpenWithProgids"; ValueType: string; ValueName: "Pixane.Image"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associer
 #endif
 
 ; Option « Taille de l'interface » : seulement si Pixane Photo n'en a pas déjà une (choisie dans Affichage).

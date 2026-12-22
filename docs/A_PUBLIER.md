@@ -9,6 +9,9 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Nouveautés
 
+- **Ouvrir avec** : Pixane Photo proposé dans « Ouvrir avec » de l'Explorateur pour les images (JPG, PNG, SVG, PSD…),
+  sans devenir le programme par défaut (case « .piximg » de l'installateur).
+
 - **Ajouter une police…** (Fichier, et bouton + du panneau Texte) : .ttf, .otf, .ttc ou directement le .zip téléchargé.
 - **Assistant IA : 16 outils de plus** (39 en tout). Il travaille calque par calque : transformer un calque (comme Ctrl+T),
   Upscale d'un seul calque remis aux proportions de l'image, taille de la zone de travail, modifier un texte (espacement
