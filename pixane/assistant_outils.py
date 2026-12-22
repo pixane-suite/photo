@@ -437,7 +437,10 @@ class PiloteAssistant(OutilsCalques):
             Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
                   True),
             Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
-                  "rebuild what was behind. Proposals are made: see the choose parameter.", _schema(dict(CHOIX)),
+                  "rebuild what was behind. On a plain colour, a gradient or paper, a \"Lisse (sans IA)\" proposal "
+                  "(smooth fill, the best for a logo or text on such a background) is added, and every proposal has "
+                  "its tone matched to the surroundings at the edge. A glowing object (neon): include its whole halo "
+                  "in the selection. Proposals are made: see the choose parameter.", _schema(dict(CHOIX)),
                   True),
             Outil("ai_remove_object", "AI: remove the selected object or person with its shadow and recover the "
                   "background hidden behind it (best for big objects). Proposals are made: see the choose parameter.",

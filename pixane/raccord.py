@@ -511,6 +511,53 @@ def bords_sombres(orig: np.ndarray, marges) -> bool:
     return bool(bandes) and all(float(b.mean()) < SOMBRE_BORD for b in bandes)
 
 
+PRESQUE_ECART = 10.0           # bords_presque_unis() : écart toléré au fond lissé (papier, scan inégal)
+PRESQUE_PART = 0.85
+
+
+def bords_presque_unis(orig: np.ndarray, marges) -> bool:
+    """Bords presque unis (papier crème d'une pochette scannée, avec son relief et ses irrégularités) : le Fond
+    prolongé reste la proposition la plus sûre ; l'IA y mettait un papier beige ou brun, des motifs en relief et des
+    cadres (Curiosity Killed The Cat, 22/12/2026)."""
+    mh, mb, mg, md = marges
+    O = orig[..., :3].astype(np.float32)
+    P = _petit(O, 4)
+    hp, wp = P.shape[:2]
+    ecart = np.abs(P - _flou(P, max(2.0, max(hp, wp) * 0.01))).max(axis=2)
+    by, bx = max(2, round(hp * 0.04)), max(2, round(wp * 0.04))
+    bandes = [b for m, b in ((mh, ecart[:by]), (mb, ecart[-by:]), (mg, ecart[:, :bx]), (md, ecart[:, -bx:])) if m > 0]
+    return bool(bandes) and all((b < PRESQUE_ECART).mean() >= PRESQUE_PART for b in bandes)
+
+
+def _bord_scan(O: np.ndarray, vrai: np.ndarray, marges) -> tuple[np.ndarray, np.ndarray]:
+    """Bord de la photo assombri ou éclairci (scan, vignettage) : son ton est ramené à celui pris quelques pixels à
+    l'intérieur, en fondu sur 40 à 60 px ; le Fond prolongé part alors du vrai ton du fond (22/12/2026)."""
+    h, w = O.shape[:2]
+    O, V = O.copy(), vrai.astype(np.float32)
+    mh, mb, mg, md = marges
+    for cote, actif in (("g", mg), ("d", md), ("h", mh), ("b", mb)):
+        if actif <= 0:
+            continue
+        T = O if cote in "gd" else O.transpose(1, 0, 2)
+        U = V if cote in "gd" else V.transpose(1, 0, 2)
+        if cote in "db":
+            T, U = T[:, ::-1], U[:, ::-1]
+        L = T.shape[1]
+        F = int(min(56, max(24, L // 6)))
+        if L < 3 * F:
+            continue
+        interieur = _lisser(T[:, 16:24].mean(axis=1), 8.0)
+        colonnes = np.stack([_lisser(T[:, x], 8.0) for x in range(F)], axis=1)     # ton de chaque colonne du bord
+        ecart = interieur[:, None, :] - colonnes
+        moyen = float(np.abs(ecart[:, :3]).mean())
+        if moyen < 2.0 or moyen > 40.0:                      # rien à corriger, ou un objet au bord
+            continue
+        fondu = np.clip(1.0 - (np.arange(F, dtype=np.float32) - 16) / (F - 16), 0, 1)[None, :, None]
+        T[:, :F] += ecart * fondu                            # (T, U sont des vues : O et V sont corrigés)
+        U[:, :F] += ecart * fondu
+    return O, np.clip(V + 0.5, 0, 255).astype(np.uint8) if vrai.dtype == np.uint8 else V
+
+
 def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: bool = False) -> np.ndarray | None:
     """Proposition « Fond prolongé », sans IA : le fond uni ou en dégradé de la photo est continué au-delà des
     bords (ligne par ligne, colonne par colonne), avec le même grain que la photo. Ni tourbillon ni raccord
@@ -519,6 +566,10 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
     O = _sans_texte(orig, geo.garder).astype(np.float32)   # un titre près du bord n'empêche plus le Fond prolongé
     if not forcer and not _uni(O, geo.marges):
         return None
+    try:
+        O, vrai = _bord_scan(O, vrai, geo.marges)
+    except Exception:                                      # ne doit jamais empêcher la proposition
+        pass
     W, H = geo.taille
     mh, mb, mg, md = geo.marges
     h, w = O.shape[:2]
@@ -529,10 +580,11 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
     # le bord lui-même : la couleur de la photo ligne par ligne (colonne par colonne), juste lissée du grain ;
     # plus fidèle que le flou en 2D, qui décale un dégradé près des coins
     n = max(4, min(h, w) // 100)
-    if mg > 0: lisse[:, 0] = _lisser(O[:, :n].mean(axis=1), 3.0)
-    if md > 0: lisse[:, -1] = _lisser(O[:, -n:].mean(axis=1), 3.0)
-    if mh > 0: lisse[0, :] = _lisser(O[:n].mean(axis=0), 3.0)
-    if mb > 0: lisse[-1, :] = _lisser(O[-n:].mean(axis=0), 3.0)
+    sp = 12.0 if forcer else 3.0       # bord pas uni (relief du papier, eau) : profil plus lissé, sinon des traînées
+    if mg > 0: lisse[:, 0] = _lisser(O[:, :n].mean(axis=1), sp)
+    if md > 0: lisse[:, -1] = _lisser(O[:, -n:].mean(axis=1), sp)
+    if mh > 0: lisse[0, :] = _lisser(O[:n].mean(axis=0), sp)
+    if mb > 0: lisse[-1, :] = _lisser(O[-n:].mean(axis=0), sp)
     base = np.pad(lisse, ((mh, mb), (mg, md), (0, 0)), mode="edge")
     # coins et lignes prolongées adoucis en s'éloignant de la photo
     doux = _grand(_flou(_petit(base, k), s * 0.75), W, H)
@@ -555,7 +607,24 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
         return b / max(1e-3, float(b.std()))
     n = bruit() * sl
     G = np.dstack([n + bruit() * float(sc[c]) for c in range(3)])
-    R = base + G * t                                       # pas de grain ajouté sur la photo elle-même
+    if forcer:
+        # bord pas uni : le détail du bord de la photo (relief du papier, grain, rides de l'eau) recopié en miroir ;
+        # le grain fabriqué ne rendait pas le relief (22/12/2026)
+        detail = O - _flou(O, 10.0)
+        lim = 3 * detail.reshape(-1, 3).std(axis=0) + 1
+        detail = np.where((np.abs(detail) > lim).any(axis=2, keepdims=True), 0.0, detail)   # un objet : rien
+        G = np.zeros((H, W, 3), np.float32)
+        B = int(max(8, min(120, min(h, w) // 6)))           # seulement la bande du bord, jamais le milieu
+
+        def miroir(n: int) -> np.ndarray:                    # pour chaque distance au bord : colonne de la bande
+            q = np.arange(n) % (2 * B)
+            return np.where(q < B, q, 2 * B - 1 - q)
+        if mg > 0: G[mh:mh + h, :mg] = detail[:, miroir(mg)[::-1]]
+        if md > 0: G[mh:mh + h, mg + w:] = detail[:, w - 1 - miroir(md)]
+        if mh > 0: G[:mh, mg:mg + w] = detail[miroir(mh)[::-1], :]
+        if mb > 0: G[mh + h:, mg:mg + w] = detail[h - 1 - miroir(mb), :]
+    R = base + (G if forcer else G * t)                    # pas de grain ajouté sur la photo elle-même ; le détail
+    #                                                        en miroir continue celui de la photo : sans fondu
     R[mh:mh + h, mg:mg + w] = vrai
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)
 

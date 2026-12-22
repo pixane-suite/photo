@@ -101,6 +101,16 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("chrypox.Pixane")
     echelle_interface()
     app = QApplication(sys.argv)
+    # fichiers ouverts depuis l'Explorateur : s'il y a déjà une fenêtre de Pixane Photo, ils y vont (nouvel onglet)
+    fichiers = [a for a in sys.argv[1:] if not a.startswith(("/", "-")) and Path(a).exists()]
+    if fichiers:
+        from . import instance_unique
+        try:
+            if instance_unique.envoyer(fichiers):
+                journal_bord.arreter()
+                sys.exit(0)
+        except Exception:                       # le canal ne doit jamais empêcher d'ouvrir
+            pass
     journal_bord.installer_qt()
     app.setWindowIcon(QIcon(str(ICONE)))
     # la langue est choisie avant de créer les fenêtres (menu Affichage > Langue ; « auto » = langue de Windows)
@@ -116,8 +126,13 @@ def main():
         from PySide6.QtCore import QTimer
         import time
         QTimer.singleShot(1500, lambda: time.sleep(13))
-    if len(sys.argv) > 1:
-        fenetre.charger(sys.argv[1])
+    try:
+        from . import instance_unique
+        fenetre._canal_unique = instance_unique.ecouter(fenetre)
+    except Exception:
+        pass
+    for f in fichiers:
+        fenetre.charger(f)
     code = app.exec()
     journal_bord.arreter()
     sys.exit(code)

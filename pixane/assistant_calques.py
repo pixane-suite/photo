@@ -218,14 +218,21 @@ def outils_calques() -> list[Outil]:
                                    "layer)"),
                        "fill_canvas": _b("Fill the empty (transparent) part around the layer up to the image edges, "
                                          "without changing the image size"),
-                       "prompt": _s("Optional description of what to paint (any language). Describe only what "
-                                    "should be there: the AI cannot read negations (\"no people\" asks for people), "
-                                    "so they are removed; invented people and fake text are checked automatically. "
-                                    "On a dark background a \"Fond prolongé\" proposal made without AI is added"),
+                       "prompt": _s("Optional description of the SCENERY to continue (any language): colours, "
+                                    "material, light, e.g. \"plain red background with soft grain\". Never name a "
+                                    "person or object already in the picture (a singer, a leather cuff): the AI adds "
+                                    "copies of it on the sides (look-alikes, extra arms). Describe only what should "
+                                    "be there: negations (\"no people\") are removed, the AI would read them as a "
+                                    "request; invented people and fake text are checked automatically. Empty is often "
+                                    "best. On a dark, plain or nearly plain background (paper, scanned cover) a "
+                                    "\"Fond prolongé\" proposal made without AI is added: compare it first"),
                        "repair_edges": _b("Also redraw a damaged or blurred border of the photo if one is found "
                                           "(default true)"), **CHOIX}), True),
         Outil("ai_fill", "AI: fill the selection (select first) with what the prompt describes, or, without a prompt, "
-              "with what suits the surroundings. Proposals are made: see the choose parameter.",
+              "with what suits the surroundings. On a plain colour, a gradient or paper, a \"Lisse (sans IA)\" "
+              "proposal (smooth fill from the edge of the selection, with the grain around) is added, and every "
+              "proposal has its tone matched to the surroundings at the edge. Proposals are made: see the choose "
+              "parameter.",
               _schema({"prompt": _s("What to paint in the selection (any language; empty = match the "
                                     "surroundings). Describe only what should be there: negations (\"no people\") "
                                     "are removed, the AI would read them as a request"),

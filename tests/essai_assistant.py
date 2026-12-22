@@ -17,6 +17,7 @@ sortie.mkdir(parents=True, exist_ok=True)
 os.environ["PIXANE_REGLAGES"] = "Pixane-essais-assistant"   # ne touche pas aux réglages de l'utilisateur
 os.environ["LOCALAPPDATA"] = str(sortie / "localappdata")    # fichier de connexion et journaux à part
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import cv2
 import numpy as np
 from PySide6.QtCore import QBuffer, QIODevice, QSettings
 from PySide6.QtGui import QImage
@@ -568,6 +569,33 @@ _geo = Geometrie(coupe=(0, 0, 0, 0), marges=(0, 0, 150, 150), taille=(540, 300),
 _fp = fond_prolonge(_nuit, _geo, forcer=True)
 ok(bords_sombres(_nuit, _geo.marges) and _fp is not None and _fp.shape == (300, 540, 3)
    and float(_fp[:200, :100].mean()) < 40, "Agrandir : Fond prolongé proposé sur un bord sombre")
+# 22/12/2026 : fond lisse sans IA, raccord de ton, papier presque uni
+from pixane import lisse as _lisse
+_yy, _xx = np.mgrid[0:400, 0:400].astype(np.float32)
+_deg = np.dstack([240 - 30 * _yy / 400, 90 - 60 * _yy / 400 + 20 * _xx / 400, 140 - 80 * _yy / 400])
+_img = np.clip(_deg + 0.5, 0, 255).astype(np.uint8)
+_avec_logo = _img.copy()
+_avec_logo[300:340, 120:280] = 255
+_z = np.zeros((400, 400), bool)
+_z[290:350, 110:290] = True
+_rl = _lisse.remplir(_avec_logo, _z)
+ok(_rl is not None and float(np.abs(_rl.astype(np.float32) - _img)[_z].mean()) < 1.5,
+   "Lisse (sans IA) : dégradé refait sous un logo")
+_gr = np.clip(np.full((400, 400, 3), 30.0) + _r.normal(0, 5, (400, 400, 1)), 0, 255).astype(np.uint8)
+_prop = _gr.copy()
+_prop[_z] = np.clip(_gr[_z].astype(int) - 10, 0, 255)
+_rc = _lisse.raccorder(_prop, _gr, _z)
+ok(abs(float(_rc[_z].astype(np.float32).mean() - _gr[_z].astype(np.float32).mean())) < 1.5,
+   "raccord de ton : rectangle trop sombre ramené au ton d'à côté")
+_tex = cv2.GaussianBlur(_r.normal(120, 60, (400, 400, 3)).astype(np.float32), (0, 0), 3) * 4 - 360
+ok(not _lisse.possible(np.clip(_tex, 0, 255).astype(np.uint8), _z), "Lisse : pas proposé sur un fond texturé")
+from pixane.raccord import bords_presque_unis
+_pap = np.clip(np.full((300, 240, 3), (236, 226, 204), np.float32)
+               + cv2.GaussianBlur(_r.normal(0, 30, (300, 240, 1)).astype(np.float32), (0, 0), 6)[..., None]
+               + _r.normal(0, 3, (300, 240, 1)), 0, 255).astype(np.uint8)
+_fp2 = fond_prolonge(_pap, _geo, forcer=True)
+ok(bords_presque_unis(_pap, _geo.marges) and _fp2 is not None
+   and abs(float(_fp2[:, :140].mean()) - float(_pap.mean())) < 4, "Agrandir : Fond prolongé sur un papier clair")
 from pixane.document import garder_gris, noir_blanc
 gris_a = np.full((40, 40, 4), 30, np.uint8)
 gris_o = gris_a.copy()

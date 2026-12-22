@@ -186,6 +186,8 @@ left, the chosen page on the right (the window opens again on the last section s
 - **File > Open** (Ctrl+O): JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, **HDR** images **.exr** (OpenEXR) and **.hdr** (Radiance),
   and the **.piximg**, **.ora** and **.psd** (Photoshop) layered files.
   The photo is rotated according to the camera orientation.
+- **Double-click on a file** (a .piximg in File Explorer) while Pixane Photo is already open: it opens in a new tab of
+  the open window, which comes to the front (no second Pixane Photo).
 - Camera **RAW files** (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus .ORF, Panasonic
   .RW2, Pentax .PEF…): they open like a photo, developed with the camera's white balance (LibRaw library); then
   retouch with the adjustments (Levels, Curves, Balance…). The RAW file is never replaced: **Save** suggests
@@ -662,6 +664,12 @@ Removes what is painted in red and rebuilds the background.
   too smooth, and a **Texture from nearby (no AI)** proposal is added (Erase and Fill): the colours around carried on
   smoothly, and the texture taken just next to it. It never invents an object. On a line of text, the letters of a
   very close neighbouring line are no longer bitten.
+- **Flat colour, gradient, paper** (logo or text on a smooth background): a **Smooth (no AI)** proposal is added (Erase
+  and Fill). The area is filled with the softest surface that exactly meets the edge of the selection, then the nearby
+  grain is put back: no smudge, no squares, no step in tone. It is often the best one.
+- **Tone matching**: on such a background, every proposal whose tone does not meet the surroundings (area slightly
+  darker or lighter, drawing a line at the edge) is gently corrected, keeping its detail. For a glowing object (neon),
+  include its whole halo in the selection.
 
 ### Fill (Shift+R)
 Redraws the area painted in red.
@@ -766,7 +774,11 @@ Two frames appear on the photo:
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
   edge (it would be stretched); a title near the edge does not prevent it. Exception: on a **dark edge** (night cover,
-  grainy black background), it is always offered, because the AI tends to invent objects there.
+  grainy black background) or **nearly plain** (paper of a scanned cover), it is offered too: the AI tends to invent
+  objects or another paper there. The texture of the edge (paper relief, grain) is carried on, and an edge darkened or
+  lightened by the scan is brought back to the tone taken a little further in.
+- **Description**: describe only the **scenery** to continue (colours, material, light). Never name a person or object
+  already in the photo: the AI adds copies of it on the sides. Leaving it empty is often best.
 - **Description**: describe only what should be there. A negation ("no people", "without text") is removed before the
   calculation: the AI cannot read it and took it as a request for people.
 - **Text in the photo** (title, name on a cover): it is hidden from the AI during the calculation, then put back as

@@ -41,6 +41,15 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Double-clic sur un .piximg** avec Pixane Photo déjà ouvert : ouvert dans un nouvel onglet de la fenêtre ouverte, au
+  lieu d'une deuxième session de Pixane Photo (signalé par Christophe).
+
+- **Effacer, Remplir** : proposition **Lisse (sans IA)** sur un aplat, un dégradé ou un papier (taches brunes et carrés
+  pixelisés de l'IA sur un dégradé numérique) ; **raccord de ton** de chaque proposition au bord de la zone (rectangle
+  effacé plus sombre que l'extérieur).
+- **Agrandir** : « Fond prolongé » aussi sur un fond presque uni (papier crème scanné), avec la matière du bord ; bord
+  assombri par le scan corrigé ; l'assistant IA est prévenu de ne décrire que le décor (sinon des sosies, des bras).
+
 - **Assistant IA, textes** : un nouveau texte part d'un style neutre, et plus du dernier style du panneau Texte (un
   espacement serré y collait les mots d'une police cursive : « MachineGunKelly's ») ; largeur des lettres (width_scale) ;
   read_state donne la police, la taille, l'espacement et la largeur des textes ; angle de l'extrusion mieux expliqué.

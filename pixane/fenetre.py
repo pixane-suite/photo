@@ -53,7 +53,7 @@ from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain,
                         part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
-from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
+from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_presque_unis, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
 from .reglages_image import FenetreReglages, ajuster, auto, neutre
 from .dialogues_document import ExportImpression, NouvelleImage, ZoneTravail
 from .dialogues_image import APropos, Redresser, TailleImage
@@ -4497,6 +4497,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     plus["base"] = coupees
                 plus["controler"] = self._sans_invention()       # une consigne peut demander du texte, des gens
             self._lancer(tr("Remplir"), True, lambda nom: recettes.remplir(nom, texte), remplir_trous="tout",
+                         raccord=not texte,
                          variante=lambda nom, force: recettes.variante(nom, force, texte), **plus)
 
     def ia_agrandir(self):
@@ -4663,8 +4664,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                     place=(rx0 - ux0, ry0 - uy0), toile=toile)
         def prolonge():   # « Fond prolongé », sans IA : si les bords à prolonger sont unis, ou sombres (pochette
             r = fond_prolonge(orig, geo)          # de nuit : l'IA y invente des objets, 21/12/2026)
-            if r is None and bords_sombres(orig, geo.marges):
+            if r is None and (bords_sombres(orig, geo.marges) or bords_presque_unis(orig, geo.marges)):
                 r = fond_prolonge(orig, geo, forcer=True)
+                try:                              # relief du papier, grain : la texture d'à côté remise dans l'ajout
+                    from . import texture_voisine
+                    H2, W2 = r.shape[:2]
+                    mh_, mb_, mg_, md_ = geo.marges
+                    ajout_z = np.ones((H2, W2), bool)
+                    ajout_z[mh_:H2 - mb_, mg_:W2 - md_] = False
+                    r = texture_voisine.regrainer(r, r, ajout_z)
+                except Exception:
+                    pass
             return [] if r is None else [(tr("Fond prolongé"), qimage_rgb(r))]
         affiner = None
         if self.barre_agrandir.pleine.isChecked() and affinage.utile(geo.taille, geo.travail):
@@ -4968,7 +4978,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 placer=None, nom_calque: str | None = None, suffixe: str | None = None, affiner=None,
                 remplir_trous: bool | str = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
-                devant: bool = False, controler=None, etape: dict | None = None, suite_auto: int = 0):
+                devant: bool = False, controler=None, etape: dict | None = None, suite_auto: int = 0,
+                raccord: bool = True):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
@@ -5014,9 +5025,21 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 if r.shape != o.shape:
                     return img
                 n = texture_voisine.regrainer(r, o, zone > 127)
+                n = raccord_ton(n, o)
                 return img if n is r else qimage_rgba(n).convertToFormat(img.format())
             except Exception:
                 return img
+
+        def raccord_ton(r: np.ndarray, o: np.ndarray) -> np.ndarray:
+            """Effacer, Remplir : marche de ton au bord de la zone corrigée en douceur, si le tour est lisse (lisse.py).
+            Pas pour Remplir avec une consigne : l'objet peint ne doit pas prendre la couleur du fond."""
+            if not raccord:
+                return r
+            try:
+                from . import lisse
+                return lisse.raccorder(r, o, zone > 127)
+            except Exception:                      # ne doit jamais empêcher le reste
+                return r
 
         def calcul_avec(fab, cle, donnees):
             def calcul(progres):
@@ -5060,10 +5083,33 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 return [] if r is None else [(tr("Texture d'à côté (sans IA)"),
                                               qimage_rgba(r).convertToFormat(original.format()))]
 
+        sans_ia_lisse = None
+        if remplir_trous and placer is None and zone is not None:
+            # Effacer, Remplir : « Lisse (sans IA) » sur un aplat, un dégradé, un papier (lisse.py, 22/12/2026) ;
+            # les autres propositions sans IA (Fond uni…) passent aussi par le raccord de ton
+            avant_lisse = sans_ia
+
+            def sans_ia_lisse():
+                plus = []
+                try:
+                    o = tableau(original.convertToFormat(FORMAT_IMAGE))
+                    for libelle, img in (avant_lisse() if avant_lisse is not None else []):
+                        r = tableau(img.convertToFormat(FORMAT_IMAGE))
+                        n = raccord_ton(r, o) if r.shape == o.shape else r
+                        plus.append((libelle, img if n is r else qimage_rgba(n).convertToFormat(img.format())))
+                    from . import lisse
+                    r = lisse.remplir(o, zone > 127)
+                    if r is not None:
+                        plus.append((tr("Lisse (sans IA)"), qimage_rgba(r).convertToFormat(original.format())))
+                except Exception:                      # ne doit jamais empêcher le reste
+                    pass
+                return plus
+
         def calcul(progres):
             res = calcul_ia(progres)
-            if sans_ia is not None and not premiere_faite:
-                plus = [(libelle, img, None) for libelle, img in sans_ia()]
+            fournir = sans_ia_lisse or sans_ia
+            if fournir is not None and not premiere_faite:
+                plus = [(libelle, img, None) for libelle, img in fournir()]
                 res = plus + res if devant else res + plus
             return res
         premiere_faite = False

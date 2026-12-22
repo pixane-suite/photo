@@ -195,6 +195,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
   (Radiance), et les fichiers à calques **.piximg**, **.ora** et **.psd** (Photoshop).
   La photo est redressée selon son orientation d'appareil.
+- **Double-clic sur un fichier** (un .piximg dans l'Explorateur) quand Pixane Photo est déjà ouvert : il s'ouvre dans
+  un nouvel onglet de la fenêtre ouverte, qui passe au premier plan (pas de deuxième Pixane Photo).
 - **Fichiers RAW** des appareils photo (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus
   .ORF, Panasonic .RW2, Pentax .PEF…) : ils s'ouvrent comme une photo, développés avec la balance des blancs de
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW
@@ -688,6 +690,12 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   trop lisse, et une proposition **Texture d'à côté (sans IA)** est ajoutée (Effacer et Remplir) : les couleurs du
   pourtour prolongées en douceur, et la texture prise juste à côté. Elle n'invente aucun objet. Sur une ligne de texte,
   les lettres d'une ligne voisine très proche ne sont plus mordues.
+- **Aplat, dégradé, papier** (logo ou texte posé sur un fond lisse) : une proposition **Lisse (sans IA)** est ajoutée
+  (Effacer et Remplir). La zone est remplie par la surface la plus douce qui rejoint exactement le tour de la
+  sélection, puis le grain d'à côté est remis : ni tache, ni carré, ni marche de ton. C'est souvent la meilleure.
+- **Raccord de ton** : sur un tel fond, chaque proposition dont le ton ne rejoint pas celui d'à côté (zone un peu plus
+  sombre ou plus claire, qui dessine un trait au bord) est corrigée en douceur, sans perdre son détail. Pour un objet
+  lumineux (néon), prenez tout son halo dans la sélection.
 
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
@@ -797,7 +805,11 @@ Deux cadres apparaissent sur la photo :
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
   si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas. Exception : sur un **bord
-  sombre** (pochette de nuit, fond noir granuleux), elle est toujours proposée, car l'IA y invente volontiers des objets.
+  sombre** (pochette de nuit, fond noir granuleux) ou **presque uni** (papier d'une pochette scannée), elle est
+  proposée aussi : l'IA y invente volontiers des objets ou un autre papier. La matière du bord (relief du papier, grain)
+  y est reprise, et un bord assombri ou éclairci par le scan est ramené au ton pris un peu plus à l'intérieur.
+- **Description** : décrivez seulement le **décor** à prolonger (couleurs, matière, lumière). Ne nommez jamais une
+  personne ou un objet déjà sur la photo : l'IA en ajoute des copies sur les côtés. Laisser vide est souvent le mieux.
 - **Description** : décrivez seulement ce qui doit être là. Une négation (« sans personne », « no people ») est retirée
   avant le calcul : l'IA ne sait pas la lire et y voyait une demande de personnages.
 - **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
