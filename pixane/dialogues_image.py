@@ -363,6 +363,11 @@ class APropos(QDialog):
         image = image_licence(480)
         if image is not None:
             lay.addWidget(image)
+        ia = QLabel("<i>" + tr("« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné "
+                               "les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »") + "</i>")
+        ia.setTextFormat(Qt.RichText)
+        ia.setWordWrap(True)
+        lay.addWidget(ia)
         from .aidants import texte_a_propos
         merci = QLabel(texte_a_propos())
         merci.setWordWrap(True)
