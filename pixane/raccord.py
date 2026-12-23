@@ -557,6 +557,9 @@ def _bord_scan(O: np.ndarray, vrai: np.ndarray, marges) -> tuple[np.ndarray, np.
         moyen = float(np.abs(ecart[:, :3]).mean())
         if moyen < 2.0 or moyen > 40.0:                      # rien à corriger, ou un objet au bord
             continue
+        milieu = np.median(ecart, axis=0, keepdims=True)     # titre ou objet tout près du bord : pas le ton du fond,
+        ecarte = np.abs(ecart - milieu).max(axis=2, keepdims=True)    # il faisait une lueur dans l'ajout
+        ecart = milieu + (ecart - milieu) * np.clip(2.0 - ecarte / 10.0, 0, 1)
         fondu = np.clip(1.0 - (np.arange(F, dtype=np.float32) - 16) / (F - 16), 0, 1)[None, :, None]
         T[:, :F] += ecart * fondu                            # (T, U sont des vues : O et V sont corrigés)
         U[:, :F] += ecart * fondu
@@ -564,6 +567,7 @@ def _bord_scan(O: np.ndarray, vrai: np.ndarray, marges) -> tuple[np.ndarray, np.
 
 
 OBJET_BORD_VARIATION = 14.0  # (0..255) variation en s'enfonçant depuis le bord au-delà de laquelle c'est un objet
+TOUCHE_ECART, TOUCHE_PART = 8.0, 0.10     # profil du bord lui-même : écart au ton voisin, part du côté
 OBJET_BORD_PART = 0.08       # part d'un côté occupée par un objet à partir de laquelle on ne prolonge pas sans IA
 
 
@@ -576,12 +580,21 @@ def _objet_au_bord(O: np.ndarray, marges) -> bool:
     h, w = lum.shape
     lum = _flou(lum[:, :, None].astype(np.float32), 3.0)[:, :, 0]
     B = int(max(8, min(80, min(h, w) // 8)))
-    for actif, bande, axe in ((mh > 0, lum[:B], 0), (mb > 0, lum[-B:], 0), (mg > 0, lum[:, :B], 1),
-                              (md > 0, lum[:, -B:], 1)):
+    for actif, bande, axe in ((mh > 0, lum[:B], 0), (mb > 0, lum[::-1][:B], 0), (mg > 0, lum[:, :B], 1),
+                              (md > 0, lum[:, ::-1][:, :B], 1)):
         if not actif:
             continue
         variation = bande.std(axis=axe)              # pour chaque ligne du bord : ce qui change en s'enfonçant
-        if float((variation > OBJET_BORD_VARIATION).mean()) > OBJET_BORD_PART:
+        if float((variation > OBJET_BORD_VARIATION).mean()) <= OBJET_BORD_PART:
+            continue
+        # il est près du bord ; le touche-t-il ? Sinon (disque, cadre, titre posés sur un fond) le fond se prolonge
+        # très bien : 13 pochettes sur 37 étaient refusées pour rien (23/12/2026)
+        bord = bande.swapaxes(0, 1) if axe == 0 else bande
+        n = max(4, min(h, w) // 90)
+        profil = bord[:, :n].mean(axis=1)
+        L = len(profil)
+        voisin = _lisser(profil[:, None], L * 0.08)[:, 0]
+        if float((np.abs(profil - voisin) > TOUCHE_ECART).mean()) >= TOUCHE_PART:
             return True
     return False
 
@@ -661,7 +674,10 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
 
         # bandes vues comme un ajout à droite : colonne 0 = contre la photo
         def ajout(bande_: np.ndarray, vu: np.ndarray, n: int) -> np.ndarray:
-            return grain_sans_motif(bande_, vu, n, np.random.default_rng(graine + 7))
+            # un cadre, un disque près du bord : la bande s'arrête avant lui (sinon des rayures, 23/12/2026)
+            libres = np.cumsum(~vu, axis=1).mean(axis=0) / np.arange(1, vu.shape[1] + 1)
+            c = max(12, int(np.count_nonzero(np.logical_and.accumulate(libres < 0.04))))
+            return grain_sans_motif(bande_[:, :c], vu[:, :c], n, np.random.default_rng(graine + 7))
         ok = ~objet
         if mg > 0: G[mh:mh + h, :mg] = ajout(detail[:, :B], ok[:, :B], mg)[:, ::-1]
         if md > 0: G[mh:mh + h, mg + w:] = ajout(detail[:, ::-1][:, :B], ok[:, ::-1][:, :B], md)
@@ -683,7 +699,12 @@ def etaler(base: np.ndarray, marges) -> np.ndarray:
     def cote(T: np.ndarray) -> None:                 # T : (longueur du côté, distance à la photo, 3), modifié
         L, n = T.shape[:2]
         sigmas = [0.0, L * 0.015, L * 0.04, L * 0.08]
-        flous = [T.copy()] + [_flou_axe(T, s, 0) for s in sigmas[1:]]
+        S = T.copy()                                 # liseré de scan (blanc, noir) au bout du côté : pas étalé en lueur
+        e = max(2, round(L * 0.04))
+        for bout, ref in ((S[:e], S[e].copy()), (S[-e:], S[-e - 1].copy())):
+            autre = np.abs(bout - ref).max(axis=2) > 25
+            bout[autre] = np.broadcast_to(ref, bout.shape)[autre]
+        flous = [T.copy()] + [_flou_axe(S, s, 0) for s in sigmas[1:]]
         q = np.clip(np.arange(n) / max(1.0, L * 0.3), 0, 1) * (len(sigmas) - 1)
         for k in range(len(sigmas) - 1):
             ici = (q >= k) & (q <= k + 1)
