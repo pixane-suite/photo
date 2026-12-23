@@ -381,7 +381,8 @@ class PiloteAssistant(OutilsCalques):
                                                "quality": _i("JPEG / WebP quality 1-100 (default 95)")}, ["file"])),
             Outil("save_project", "Save the open image as a Pixane Photo project (.piximg): all layers kept, text "
                   "layers still editable, blend modes, opacity, layer styles. Without file: saved again where its "
-                  "project already is (like Ctrl+S). Never replaces another existing file unless overwrite is true.",
+                  "project already is (like Ctrl+S). Never replaces another existing file, nor its own file if another "
+                  "program rewrote it since it was opened, unless overwrite is true.",
                   _schema({"file": _s("Full path ending in .piximg (the extension is added if missing)"),
                            "overwrite": _b("Replace the file if it exists (default false)")})),
             Outil("close_image", "Close an open image (its tab). Refused if it has unsaved changes, unless discard "
@@ -389,6 +390,12 @@ class PiloteAssistant(OutilsCalques):
                   _schema({"index": _i("Position in open_images of read_state (0 = first)"),
                            "name": _s("Or its name, as in open_images"),
                            "discard": _b("Close even with unsaved changes (they are lost)")})),
+            Outil("reload_image", "Read an open image again from its file, after another program (or your script) rewrote "
+                  "it. Refused if it has unsaved changes, unless discard is true. Default: the image shown. No need to "
+                  "close and open it.",
+                  _schema({"index": _i("Position in open_images of read_state (0 = first)"),
+                           "name": _s("Or its name, as in open_images"),
+                           "discard": _b("Reload even with unsaved changes (they are lost)")})),
             Outil("undo", "Undo the last change (like Ctrl+Z).", _schema({"steps": _i("How many (default 1)")}), True),
             Outil("redo", "Redo the last undone change (like Ctrl+Y).", _schema({"steps": _i("How many (default 1)")}),
                   True),
@@ -464,7 +471,14 @@ class PiloteAssistant(OutilsCalques):
         etat["open_images"] = [d.nom_affiche() for d in f.documents]
         etat["open_images_files"] = [{"name": d.nom_affiche(), "file": str(d.chemin) if d.chemin else None,
                                       "project": bool(d.chemin) and Path(str(d.chemin)).suffix.lower() == ".piximg",
-                                      "modified": bool(d.modifie)} for d in f.documents]
+                                      "modified": bool(d.modifie),
+                                      **({"changed_on_disk": True} if f.fichier_change(d) else {})}
+                                     for d in f.documents]
+        if self.serveur is not None and self.serveur._en_cours is not None:
+            outil, debut = self.serveur._en_cours
+            if outil != "read_state":
+                etat["busy"] = {"tool": outil, "seconds": int(time.monotonic() - debut),
+                                "progress": self.avancement().strip()}
         if not f.doc:
             etat["image"] = None
             return Reponse(json.dumps(etat, ensure_ascii=False, indent=1))
@@ -550,11 +564,18 @@ class PiloteAssistant(OutilsCalques):
         chemin = Path(str(a["file"]))
         if not chemin.is_file():
             raise _Echec(f"File not found: {chemin}")
-        avant = self.f.doc
+        def montree() -> bool:
+            d = self.f.doc
+            return d is not None and d.chemin is not None and Path(d.chemin).resolve() == chemin.resolve()
+        deja = any(d.chemin is not None and Path(d.chemin).resolve() == chemin.resolve() for d in self.f.documents)
         self.f.charger(str(chemin))
-        if self.f.doc is avant or self.f.doc is None:
+        if not montree():
             raise _Echec(f"Could not open {chemin}.")
         w, h = self.f.doc.taille()
+        if deja:
+            return Reponse(f"{chemin.name} was already open: it is now the image shown ({w} x {h} px)." + (
+                " Its file changed on disk since: reload_image to read it again."
+                if self.f.fichier_change(self.f.doc) else ""))
         return Reponse(f"Opened {chemin.name} ({w} x {h} px).")
 
     def _new_image(self, a: dict) -> Reponse:
@@ -596,6 +617,9 @@ class PiloteAssistant(OutilsCalques):
             raise _Echec(f"Folder not found: {chemin.parent}")
         if chemin.exists() and chemin != ancien and not a.get("overwrite"):
             raise _Echec(f"{chemin} already exists: give another name, or overwrite: true to replace it.")
+        if chemin == ancien and self.f.fichier_change(doc) and not a.get("overwrite"):
+            raise _Echec(f"{chemin} was changed by another program since it was opened: saving would lose those changes. "
+                         "reload_image to read it again, file with another name, or overwrite: true.")
         try:
             self.f._ecrire(chemin, muet=True)
         except Exception as e:
@@ -603,7 +627,9 @@ class PiloteAssistant(OutilsCalques):
         return Reponse(f"Saved as a Pixane Photo project: {chemin} ({len(doc.calques)} layer(s)). modified is now "
                        f"false.")
 
-    def _close_image(self, a: dict) -> Reponse:
+    def _quel_document(self, a: dict) -> int:
+        """Position de l'image demandée (index, name, sinon celle montrée) ; refusé si elle a une fenêtre ouverte ou des
+        changements pas enregistrés (sauf discard)."""
         f = self.f
         docs = list(f.documents)
         if not docs:
@@ -625,14 +651,46 @@ class PiloteAssistant(OutilsCalques):
             raise _Echec(f"{nom} has unsaved changes: save_project (or export_image) first, or discard: true.")
         if f.choix_ouvert is not None and not getattr(f.choix_ouvert, "_ferme", True) and doc is f.doc:
             raise _Echec("A proposals window is open for this image: pick_proposal or cancel_proposals first.")
+        return k
+
+    def _oublier_point(self):
+        """Point de restauration d'une image fermée ou relue."""
+        f = self.f
+        if self.point is not None and self.point[0] not in [f._piles.get(id(d)) for d in f.documents]:
+            self.session, self.point = False, None
+            self.liste.clear()
+
+    def _reload_image(self, a: dict) -> Reponse:
+        from PySide6.QtWidgets import QMessageBox as Boite
+        f = self.f
+        k = self._quel_document(a)
+        doc = f.documents[k]
+        if doc.chemin is None or not Path(doc.chemin).is_file():
+            raise _Echec(f"{doc.nom_affiche()} has no file to read again.")
+        question = QApplication.activeModalWidget()
+        if f._question_fichier and isinstance(question, Boite):
+            question.done(int(Boite.No.value))        # « Le recharger ? » était posé à l'utilisateur : c'est fait ici
+        try:
+            f.recharger(doc, muet=True)
+        except Exception as e:
+            raise _Echec(f"Could not read {doc.chemin}: {e}. The open image was kept as it was.")
+        self._oublier_point()
+        w, h = f.doc.taille()
+        return Reponse(f"Reloaded {f.doc.nom_affiche()} ({w} x {h} px, {len(f.doc.calques)} layer(s)). It is the image "
+                       "shown.")
+
+    def _close_image(self, a: dict) -> Reponse:
+        f = self.f
+        k = self._quel_document(a)
+        doc = f.documents[k]
+        nom = doc.nom_affiche()
         doc.modifie = False                       # (discard) : pas de question à l'utilisateur
         if not f.fermer_onglet(k):
             raise _Echec(f"{nom} was not closed.")
-        if self.point is not None and self.point[0] not in [f._piles.get(id(d)) for d in f.documents]:
-            self.session, self.point = False, None    # point de restauration de l'image fermée
-            self.liste.clear()
+        self._oublier_point()
         reste = [d.nom_affiche() for d in f.documents]
-        return Reponse(f"Closed {nom}. Open images: {', '.join(reste) if reste else 'none'}.")
+        return Reponse(f"Closed {nom}. Open images: {', '.join(reste) if reste else 'none'}."
+                       + (f" Image shown now: {f.doc.nom_affiche()}." if f.doc else ""))
 
     def _undo(self, a: dict) -> Reponse:
         pile = self.f.historique if self.f.doc else None

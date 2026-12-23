@@ -104,3 +104,12 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
   plus étroite que la zone (avant : ramenée au milieu).
 - **Ouvrir Claude Code** : toujours dans le même dossier (réglable dans les Préférences), plus dans celui de la dernière
   image ouverte ; il retrouve ainsi sa mémoire et ses conversations.
+- **Fichier réécrit par un autre programme** : Pixane prévient avant de l'écraser en enregistrant ; avec des changements en
+  cours, « Non » est le choix proposé ; plus de rechargement d'un fichier encore en cours d'écriture ; un fichier illisible
+  ne fait plus fermer la photo ; elle garde la place de son onglet.
+- **« Modifié »** : revenir à l'état enregistré avec Annuler ou Rétablir enlève la marque.
+- **SVG très détaillés** : les tracés de plus de 10 000 points environ n'étaient pas dessinés, sans message ; ils le sont.
+- **Enregistrer** : nouvel essai automatique (2 secondes) quand Windows tient le fichier un instant (« Accès refusé »).
+- **Assistant IA** : reload_image (recharger), cancel_proposals arrête aussi un calcul en cours, read_state dit où en est le
+  calcul (busy) et si le fichier a changé (changed_on_disk), close_image dit quelle image est montrée, open_image ne dit plus
+  « Could not open » pour l'image déjà montrée, erreur claire pour un SVG qui ne dessine rien.

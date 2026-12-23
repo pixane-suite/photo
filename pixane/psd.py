@@ -516,4 +516,5 @@ def ecrire_psd(chemin: str | Path, calques, fusion: QImage, icc: bytes | None = 
         fic.write(struct.pack(">I", len(ressources)) + ressources)
         fic.write(struct.pack(">I", len(calques_masques)) + calques_masques)
         fic.write(struct.pack(">H", 1) + b"".join(longueurs) + b"".join(octets))
-    temporaire.replace(chemin)
+    from .document import remplacer_fichier
+    remplacer_fichier(temporaire, chemin)

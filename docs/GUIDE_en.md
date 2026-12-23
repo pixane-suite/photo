@@ -177,7 +177,8 @@ left, the chosen page on the right (the window opens again on the last section s
   Radius…) can be adjusted by dragging on it left or right (Shift: faster, Ctrl: finer); the cursor becomes a double
   arrow.
 - **File changed elsewhere**: if another program changes the file of an open photo, Pixane offers to reload it
-  (warning you if your changes would be lost).
+  (warning you if your changes would be lost). If you keep your version, it warns you again before replacing the file
+  when you save.
 
 ---
 
@@ -1068,6 +1069,8 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   file unless you ask it to.
 - While an AI computation runs, it can still **look** at the image and its state. The proposals window only appears
   once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
+- It can **stop an AI computation** in progress, and **reload** an image whose file was rewritten by another program. It
+  never saves over such a file without asking you or reloading it first.
 - If the font asked for does not have the wanted weight on your PC (for example Montserrat installed without a "Bold"
   file), it is told so and picks a weight that exists.
 - **Titles sharp at any size**: it can give a text an outline, a shadow, a rounded box (banner), curve it or put it

@@ -265,7 +265,8 @@ def outils_calques() -> list[Outil]:
               _schema({"from": _i("Make variants of this proposal (only for tools that allow it: erase, fill, "
                                   "outpaint)"),
                        "closeness": _i("With from: 0 = very close to it, 100 = freer (default 50)")})),
-        Outil("cancel_proposals", "Close the open proposals window without changing anything.", {}),
+        Outil("cancel_proposals", "Close the open proposals window without changing anything. Also works while "
+              "an AI tool is computing: it stops the computation.", {}),
     ]
 
 
@@ -751,6 +752,14 @@ class OutilsCalques:
             essai = calque_forme.depuis_svg(donnees, 0, 0, 1, 1)
         except (OSError, ValueError):
             raise Echec(f"Could not read the SVG {chemin.name}.")
+        vue = QImage(256, 256, QImage.Format_ARGB32_Premultiplied)
+        vue.fill(0)
+        p = QPainter(vue)
+        calque_forme.dessiner_svg(p, calque_forme.depuis_svg(donnees, 0, 0, 256, 256))
+        p.end()
+        if not any(bytes(vue.constBits())):
+            raise Echec(f"{chemin.name} was read but draws nothing (empty, invisible or unsupported content): no layer "
+                        "was added.")
         l, h = essai.params["l"], essai.params["h"]
         fit = str(a.get("fit") or "").lower()
         k = self._taille_ajustee(fit, l, h, W, H) if fit else 1.0
@@ -924,11 +933,20 @@ class OutilsCalques:
         if c is not None and not c.isVisible():
             c.open()
 
+    def _calcul_en_cours(self):
+        """La fenêtre « calcul en cours » d'un outil lancé par l'assistant (jamais celle d'un calcul de l'utilisateur)."""
+        from .dialogues import Attente
+        if self.serveur is None or self.serveur._en_cours is None:
+            return None
+        return next((w for w in QApplication.topLevelWidgets() if isinstance(w, Attente) and w.isVisible()), None)
+
     def avancement(self) -> str:
         """Pour la réponse « occupé » : où en sont les propositions."""
         c = self._choix_ouvert()
         if c is None:
-            return ""
+            attente = self._calcul_en_cours()
+            return "" if attente is None else " ".join(
+                x for x in (" " + attente.etape.text().strip(), attente.temps.text().strip()) if x.strip())
         n = len(c.images)
         etat = c.etat.text().strip()
         return f"{n} proposal(s) ready so far" + (f", {etat}" if etat else "")
@@ -1098,7 +1116,11 @@ class OutilsCalques:
     def _cancel_proposals(self, a: dict) -> Reponse:
         c = self._choix_ouvert()
         if c is None:
-            return Reponse("No proposals window is open.")
+            attente = self._calcul_en_cours()
+            if attente is None:
+                return Reponse("No proposals window is open, and no computation of yours is running.")
+            attente._annuler()
+            return Reponse("Computation stopped (it may take a few seconds), nothing changed.")
         c.reject()
         self.f.choix_ouvert = None
         self._ensuite_choix = None

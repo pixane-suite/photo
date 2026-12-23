@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QImage, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QPolygonF
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDockWidget,
                                QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QKeySequenceEdit,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
                                QSlider, QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
@@ -1035,15 +1035,27 @@ class InterfacePlusMixin:
                                         i=fichiers.index(suivant) + 1, n=len(fichiers)), 5000)
 
     # ---------------------------------------------------------- fichier changé sur le disque
-    def noter_fichier(self, doc):
+    @staticmethod
+    def date_fichier(chemin) -> float | None:
         try:
-            doc._mtime_connu = Path(doc.chemin).stat().st_mtime
+            return Path(chemin).stat().st_mtime
         except (OSError, TypeError):
-            pass
+            return None
+
+    def noter_fichier(self, doc, date: float | None = None):
+        """Le document et son fichier sont pareils (ouvert, enregistré). date : celle relevée avant la lecture."""
+        doc._mtime_connu = doc._mtime_lu = date if date is not None else self.date_fichier(doc.chemin)
+        doc.noter_enregistre()
+
+    def fichier_change(self, doc) -> bool:
+        """Le fichier a été réécrit par un autre programme depuis que Pixane l'a lu ou enregistré."""
+        lu = getattr(doc, "_mtime_lu", None)
+        date = self.date_fichier(doc.chemin)
+        return lu is not None and date is not None and date != lu
 
     def _fichiers_changes(self):
-        if self._question_fichier:
-            return
+        if self._question_fichier or self._taches or QApplication.activeModalWidget() is not None:
+            return                                    # pas par-dessus un calcul ou une autre fenêtre : plus tard
         for doc in list(self.documents):
             if doc.chemin is None:
                 continue
@@ -1057,6 +1069,9 @@ class InterfacePlusMixin:
                 continue
             if mt == connu:
                 continue
+            if getattr(doc, "_mtime_vu", None) != mt:     # peut-être encore en train d'être écrit : au tour suivant
+                doc._mtime_vu = mt
+                continue
             doc._mtime_connu = mt
             self._question_fichier = True
             try:
@@ -1065,21 +1080,33 @@ class InterfacePlusMixin:
                 if doc.modifie:
                     texte += "\n\n" + tr("Attention : tes changements dans Pixane seront perdus.")
                 r = QMessageBox.question(self, tr("Fichier modifié"), texte, QMessageBox.Yes | QMessageBox.No,
-                                         QMessageBox.Yes)
+                                         QMessageBox.No if doc.modifie else QMessageBox.Yes)
             finally:
                 self._question_fichier = False
-            if r == QMessageBox.Yes:
+            if r == QMessageBox.Yes and doc in self.documents:    # (déjà rechargé ou fermé par l'assistant ?)
                 self.recharger(doc)
             return
 
-    def recharger(self, doc):
+    def recharger(self, doc, muet: bool = False):
+        """Relit le fichier, au même onglet. Illisible : le document ouvert est gardé (muet : l'exception est rendue)."""
+        from .document import Document
         chemin = str(doc.chemin)
         k = self.documents.index(doc)
+        date = self.date_fichier(chemin)
+        try:
+            neuf = Document.ouvrir(chemin, doc.taille() if doc.svg_origine else None)
+        except Exception as e:
+            if muet:
+                raise
+            QMessageBox.critical(self, tr("Ouvrir"), tr("Impossible d'ouvrir ce fichier :\n{erreur}", erreur=e))
+            return
         doc.modifie = False
         if hasattr(self, "_recuperation"):
             self._recuperation.oublier(doc)
         self.fermer_onglet(k)
-        self.charger(chemin)
+        self.noter_fichier(neuf, date)
+        self._installer_document(neuf)
+        self.barre_onglets.moveTab(self.documents.index(neuf), k)
         self.statusBar().showMessage(tr("Rechargé : {nom}", nom=Path(chemin).name), 5000)
 
     # ---------------------------------------------------------- plans de travail

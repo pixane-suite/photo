@@ -186,7 +186,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   Opacité, Dureté, Rayon…) se règle en glissant dessus à gauche ou à droite (Maj : plus vite, Ctrl : plus fin) ; le
   curseur devient une double flèche.
 - **Fichier changé ailleurs** : si un autre programme modifie le fichier d'une photo ouverte, Pixane propose de la
-  recharger (en prévenant si vos changements seraient perdus).
+  recharger (en prévenant si vos changements seraient perdus). Si vous gardez votre version, il vous prévient encore
+  avant de remplacer le fichier en enregistrant.
 
 ---
 
@@ -1119,6 +1120,8 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
 - Pendant qu'un calcul de l'IA tourne, il peut toujours **regarder** l'image et son état. La fenêtre des propositions
   n'apparaît qu'une fois toutes les propositions prêtes, avec « l'assistant IA choisit » dans son titre : vous n'avez
   rien à y faire.
+- Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
+  programme. Il n'enregistre jamais par-dessus un tel fichier sans vous le demander ou l'avoir rechargé.
 - Si la police demandée n'a pas la graisse voulue sur votre PC (par exemple Montserrat installée sans fichier
   « Bold »), il en est prévenu et choisit une graisse qui existe.
 - **Titres nets à toutes les tailles** : il peut donner au texte un contour, une ombre, un fond arrondi (bandeau), le

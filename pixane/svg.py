@@ -33,9 +33,18 @@ def est_svg(chemin) -> bool:
     return Path(chemin).suffix.lower() in EXTENSIONS_SVG
 
 
+def rendeur(donnees: bytes):
+    """QSvgRenderer sans la limite de Qt sur la longueur d'un tracé : au-delà d'environ 10 000 points, il était jeté
+    sans message (« path truncated ») et le dessin restait vide (22/12/2026)."""
+    from PySide6.QtSvg import QSvgRenderer, QtSvg
+    r = QSvgRenderer()
+    r.setOptions(QtSvg.Option.AssumeTrustedSource)
+    r.load(QByteArray(donnees))
+    return r
+
+
 def _rendeur(chemin):
-    from PySide6.QtSvg import QSvgRenderer
-    r = QSvgRenderer(QByteArray(Path(chemin).read_bytes()))
+    r = rendeur(Path(chemin).read_bytes())
     if not r.isValid():
         raise ValueError(tr("Ce fichier SVG n'est pas lisible."))
     return r

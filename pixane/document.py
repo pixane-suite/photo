@@ -11,6 +11,7 @@ import io
 import math
 import json
 import xml.etree.ElementTree as ET
+import time
 import zipfile
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -642,6 +643,7 @@ class Document(QObject):
         self.exif = exif
         self.icc = icc
         self.modifie = False
+        self._enregistre: tuple | None = None   # ce qui est dans le fichier (voir noter_enregistre)
         self.remarques: list[str] = []      # à montrer après l'ouverture (ex. effets d'un PSD non repris)
         self._fusion: QImage | None = None
         self.cible_masque = False           # outils de peinture sur le masque du calque choisi (panneau)
@@ -1012,12 +1014,28 @@ class Document(QObject):
     def etat(self):
         return (self.calques, self.actif, self.selection.copy())
 
+    def _contenu(self) -> tuple:
+        return (self.mode, self.profondeur, self.dpi, [tuple(r) for r in self.reperes], [tuple(p) for p in self.plans])
+
+    def noter_enregistre(self) -> None:
+        """Le document est comme son fichier (ouvert ou enregistré) : y revenir avec Annuler ou Rétablir enlève la
+        marque « modifié »."""
+        self._enregistre = (tuple(self.calques), self._contenu())
+
+    def _comme_enregistre(self) -> bool:
+        if self._enregistre is None:
+            return False
+        calques, contenu = self._enregistre
+        return (len(calques) == len(self.calques) and all(a is b for a, b in zip(calques, self.calques))
+                and contenu == self._contenu())
+
     def appliquer_etat(self, etat) -> None:
         calques, actif, sel = etat
         ancienne = self.taille()
-        if len(calques) != len(self.calques) or any(a is not b for a, b in zip(calques, self.calques)):
-            self.modifie = True
+        change = len(calques) != len(self.calques) or any(a is not b for a, b in zip(calques, self.calques))
         self.calques = self._normaliser(calques)
+        if change:
+            self.modifie = not self._comme_enregistre()
         self.actif = max(0, min(actif, len(self.calques) - 1))
         self.selection = sel.copy()
         self._fusion = None
@@ -2160,6 +2178,20 @@ def _lire_png(donnees: bytes, src: str = "") -> QImage:
         return pil_vers_qimage(im)
 
 
+def remplacer_fichier(temporaire: Path, chemin: Path) -> None:
+    """Met le fichier fini à sa place. Un antivirus, l'Explorateur ou une sauvegarde peut tenir l'ancien un instant
+    (« Accès refusé ») : plusieurs essais, pendant 2 secondes."""
+    for attente in (0.1, 0.2, 0.4, 0.6, 0.7, None):
+        try:
+            temporaire.replace(chemin)
+            return
+        except PermissionError:
+            if attente is None:
+                temporaire.unlink(missing_ok=True)
+                raise
+            time.sleep(attente)
+
+
 def ecrire_ora(chemin: Path, calques, fusion: QImage, natif: bool = False, reperes=None, dpi: float = 72.0,
                mode: str = "rvb", profondeur: int = 8, plans=None) -> None:
     """Groupes = piles imbriquées, modes de fusion = composite-op (lus par Krita et GIMP). En .piximg (natif) :
@@ -2250,7 +2282,7 @@ def ecrire_ora(chemin: Path, calques, fusion: QImage, natif: bool = False, reper
         z.writestr("mergedimage.png", _png(fusion), compress_type=zipfile.ZIP_STORED)
         vignette = fusion.scaled(256, 256, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         z.writestr("Thumbnails/thumbnail.png", _png(vignette), compress_type=zipfile.ZIP_STORED)
-    temporaire.replace(chemin)
+    remplacer_fichier(temporaire, chemin)
 
 
 def lire_ora(chemin: Path) -> list[Calque]:

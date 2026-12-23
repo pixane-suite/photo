@@ -2688,6 +2688,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             if d.chemin is not None and str(d.chemin.resolve()).lower() == str(Path(chemin).resolve()).lower():
                 self._installer_document(d)
                 return
+        date = self.date_fichier(chemin)             # avant la lecture : un changement pendant est vu ensuite
         try:
             from . import svg
             taille = None
@@ -2701,6 +2702,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return
         self.reglages.setValue("dossier", str(Path(chemin).parent))
         self._ajouter_recent(chemin)
+        self.noter_fichier(doc, date)
         self._installer_document(doc)
 
     def _montrer_document(self, doc: Document | None):
@@ -2743,9 +2745,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         if (self.doc.chemin is None or est_raw(self.doc.chemin)      # un RAW n'est jamais remplacé, ni un dessin
                 or self.doc.chemin == self.doc.svg_origine):          # SVG ouvert en pixels (il serait perdu)
             return self.enregistrer_sous()
-        rep = QMessageBox.question(self, tr("Enregistrer"),
-                                   tr("Remplacer le fichier d'origine ?\n{chemin}\n\n"
-                                      "(« Non » pour choisir un autre nom)", chemin=self.doc.chemin),
+        texte = tr("Remplacer le fichier d'origine ?\n{chemin}\n\n"
+                   "(« Non » pour choisir un autre nom)", chemin=self.doc.chemin)
+        if self.fichier_change(self.doc):
+            texte = tr("Attention : ce fichier a été modifié par un autre programme depuis que Pixane l'a ouvert. Le "
+                       "remplacer effacera ces changements.") + "\n\n" + texte
+        rep = QMessageBox.question(self, tr("Enregistrer"), texte,
                                    QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.No)
         if rep == QMessageBox.Cancel:
             return False

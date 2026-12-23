@@ -146,6 +146,8 @@ a = np.zeros((300, 400, 3), np.uint8)
 a[:] = (250, 250, 0)
 qimage_rgb(a).save(str(doc.chemin))
 f._fichiers_changes()
+verifier(f.doc is doc, "fichier changé : pas pendant qu'il est peut-être encore écrit")
+f._fichiers_changes()
 attendre()
 verifier(QColor(f.doc.image.pixel(10, 10)).name() == "#fafa00", "fichier changé ailleurs : rechargé")
 

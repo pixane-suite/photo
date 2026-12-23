@@ -283,13 +283,12 @@ _rendeurs: dict = {}
 
 
 def _rendeur_svg(donnees: bytes):
-    from PySide6.QtCore import QByteArray
-    from PySide6.QtSvg import QSvgRenderer
+    from .svg import rendeur
     r = _rendeurs.get(donnees)
     if r is None:
         if len(_rendeurs) > 16:
             _rendeurs.clear()
-        r = QSvgRenderer(QByteArray(donnees))
+        r = rendeur(donnees)
         _rendeurs[donnees] = r
     return r
 
@@ -307,9 +306,7 @@ def dessiner_svg(p: QPainter, f: Forme):
 
 def depuis_svg(donnees: bytes, x: float, y: float, largeur: float, hauteur: float) -> Forme:
     """Calque SVG : le dessin posé dans le rectangle (x, y, largeur, hauteur) de l'image."""
-    from PySide6.QtCore import QByteArray
-    from PySide6.QtSvg import QSvgRenderer
-    r = QSvgRenderer(QByteArray(donnees))
+    r = _rendeur_svg(donnees)
     if not r.isValid():
         raise ValueError("SVG")
     s = r.defaultSize()
