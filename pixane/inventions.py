@@ -231,14 +231,40 @@ def cadre_invente(original: np.ndarray, rgb: np.ndarray) -> bool:
     return cadre(rgb) and not cadre(original)
 
 
-# seuil haut : images collées à 1,0 ; 255 coupes dans 85 pochettes intactes : 68 refus à tort à 0,45, 1 seul à 0,85
-RUPTURE_ECART, RUPTURE_PART = 22.0, 0.85
+# images collées par Flux (7 essais) : 20 à 40 ; vrais prolongements : 1 à 2
+RUPTURE_MAX = 18.0
+
+
+def _coupure(T: np.ndarray, a: int) -> float:
+    """T (Lab) : photo à gauche de la colonne a, ajout à droite. Cherche la coupure la plus nette qui traverse tout le côté
+    de haut en bas, même en zigzag (bord déchiré), près du raccord ; renvoie l'écart de couleur qu'elle a presque partout
+    (9 lignes sur 10)."""
+    import cv2
+    n, k = T.shape[1], 12
+    x = np.arange(max(k + 2, a - 24), min(n - k - 2, a + int((n - a) * 0.35)))
+    if n - a < 60 or len(x) < 8:                              # côté pas agrandi, ou presque
+        return 0.0
+    c = np.cumsum(np.pad(cv2.blur(T, (1, 5)).astype(np.float64), ((0, 0), (1, 0), (0, 0))), axis=1)
+    gauche, droite = (c[:, x] - c[:, x - k]) / k, (c[:, x + k + 2] - c[:, x + 2]) / k
+    e = np.minimum(np.linalg.norm(gauche - droite, axis=2), 40.0)
+    p, retour = e[0].copy(), []
+    for ligne in e[1:]:                                       # meilleur chemin, 3 px de côté au plus par ligne
+        q = np.pad(p, 3, constant_values=-1e9)
+        w = np.stack([q[j:j + len(p)] for j in range(7)])
+        retour.append(w.argmax(axis=0))
+        p = w.max(axis=0) + ligne
+    j = int(p.argmax())
+    v = [e[-1, j]]
+    for y in range(len(e) - 2, -1, -1):
+        j = int(np.clip(j + retour[y][j] - 3, 0, len(p) - 1))
+        v.append(e[y, j])
+    return float(np.percentile(v, 10))
 
 
 def rupture(rgb: np.ndarray, ajout: np.ndarray) -> float:
-    """Agrandir : part (0..1) du raccord, sur le pire côté, où la couleur change d'un coup entre la photo et l'ajout.
-    Quand Flux ne prolonge pas et colle une deuxième image à côté (montagne, faux titre sur fond sombre à côté d'un sol
-    clair : Neoni « Feet Don't Fail Me Now », 23/12/2026), presque tout le côté est en rupture."""
+    """Agrandir : force de la coupure entre la photo et l'ajout, sur le pire côté. Quand Flux ne prolonge pas et colle une
+    deuxième image à côté (forêt, arbre, faux titre : Neoni « Feet Don't Fail Me Now », 23/12/2026), une ligne nette
+    traverse tout le côté."""
     import cv2
     dedans = ~ajout
     ys, xs = np.flatnonzero(dedans.any(axis=1)), np.flatnonzero(dedans.any(axis=0))
@@ -246,20 +272,11 @@ def rupture(rgb: np.ndarray, ajout: np.ndarray) -> float:
         return 0.0
     y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
     lab = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-    pire = 0.0
-    for T, a, n, sens in ((lab[y0:y1], x1, lab.shape[1], 1), (lab[y0:y1], x0, lab.shape[1], -1),
-                          (lab[:, x0:x1].swapaxes(0, 1), y1, lab.shape[0], 1),
-                          (lab[:, x0:x1].swapaxes(0, 1), y0, lab.shape[0], -1)):
-        if (n - a if sens > 0 else a) < 60:                   # côté pas agrandi, ou presque
-            continue
-        interne = T[:, a - 16:a - 4] if sens > 0 else T[:, a + 4:a + 16]
-        # juste après le raccord, et un peu plus loin (l'IA continue parfois la photo sur 20 px avant de couper)
-        for d in (4, 40):
-            dehors = T[:, a + d:a + d + 12] if sens > 0 else T[:, a - d - 12:a - d]
-            u, v = (cv2.blur(z.mean(axis=1), (1, 15)) for z in (dehors, interne))
-            pire = max(pire, float((np.linalg.norm(u - v, axis=1) > RUPTURE_ECART).mean()))
-    return pire
+    H, W = lab.shape[:2]
+    cote, haut = lab[y0:y1], lab[:, x0:x1].swapaxes(0, 1)
+    return max(_coupure(np.ascontiguousarray(T), int(a)) for T, a in (
+        (cote, x1), (cote[:, ::-1], W - x0), (haut, y1), (haut[:, ::-1], H - y0)))
 
 
 def autre_image(rgb: np.ndarray, ajout: np.ndarray) -> bool:
-    return rupture(rgb, ajout) > RUPTURE_PART
+    return rupture(rgb, ajout) > RUPTURE_MAX
