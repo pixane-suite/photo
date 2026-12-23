@@ -50,7 +50,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Les pixels qui dépassent de la feuille sont gardés (**Tout faire apparaître**)
 - **17 modes de fusion**, **masques de calque**, **masque d'écrêtage** (une photo dans les lettres d'un texte), **groupes**, **calques de réglage** et **calques de remplissage** (couleur, dégradé, motif) modifiables à tout moment
 - **Harmoniser avec l'arrière-plan** : un objet collé prend la lumière de la photo
-- **Styles de calque** non destructifs : ombre portée (dont ombre réaliste), ombre au sol en perspective, ombre interne, lueurs, contours multiples, biseau, incrustations couleur, dégradé (plusieurs couleurs) et motif ; 24 styles tout prêts (dont **texte 3D**), styles enregistrés
+- **Styles de calque** non destructifs : ombre portée (dont ombre réaliste), ombre au sol en perspective, ombre interne, lueurs, contours multiples, biseau, incrustations couleur, dégradé (plusieurs couleurs) et motif ; 24 styles tout prêts (dont **texte 3D**), styles enregistrés ; **extrusion 3D**
 - **Objet dynamique** : réglages et filtres modifiables après coup sur un calque, pixels d'origine gardés quand on le déplace, l'agrandit ou le tourne
 
 **Outils**
@@ -63,7 +63,9 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Calque de pinceau modifiable** : couleur, taille, opacité, forme du pinceau changées après coup, tous les traits sont redessinés
 - **Pinceaux de retouche** : Densité − / +, Éponge, Goutte d'eau, Netteté, Doigt, Pinceau d'historique
 - **Texte modifiable, comme dans Photoshop** : police, taille, couleur, contour, ombre, fond, rotation, crénage, casse, exposant, ligatures, texte en cadre (justifié, césure), texte vertical, **déformation** (arc, drapeau, vague…), **texte sur un tracé**, **style par lettre**, glyphes, styles de texte
-- **Orthographe** (français, anglais) et **rechercher / remplacer** dans les textes
+- **Orthographe** (français, anglais) et **rechercher / remplacer** dans les textes ; **ajouter une police** (.ttf, .otf ou .zip)
+- **Récupérer un lettrage** : un titre ou un logo de l'image devient un calque vectoriel net à toutes les tailles ; **calques SVG** gardés vectoriels
+- **Marque** : entourer un défaut, avec une note, pour le montrer à l'assistant IA
 - **Trouver une police semblable** : on sélectionne les lettres d'un titre, Windows lit les lettres, Pixane Photo cherche parmi les polices installées (et, si vous le voulez, 1 960 polices gratuites Google Fonts) celles qui lui ressemblent le plus
 - Règles, repères, grille et magnétisme ; panneau **Nuancier** (.aco Photoshop, .gpl GIMP)
 
@@ -71,7 +73,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Réglages de l'image avec bouton **Auto** (luminosité, contraste, saturation, teinte, température, netteté)
 - **Niveaux**, **Courbes**, **Balance des couleurs**, **Noir et blanc** (avec virage sépia), **Vibrance**, **Filtre photo**, **Mélangeur de couches**, **Courbe de transfert de dégradé**, **Remplacer la couleur**, Négatif, Seuil, Postérisation
 - Filtres : flou gaussien, flou de mouvement, **flou radial**, **flou de l'objectif**, **flou de surface**, réduction du bruit, netteté, vignette, **Fluidité**, **correction de l'objectif**, **ajouter du grain**, **adoucir les bords du calque**
-- **Effets créatifs** : rétro (demi-teinte, VHS, pellicule, pixel art), peinture (aquarelle, huile, crayon, bande dessinée), lumière (reflet d'objectif, rayons, fuites de lumière), effet miniature, bordures et cadres ; **couleurs d'une autre image**
+- **Effets créatifs** : rétro (demi-teinte, VHS, pellicule, pixel art), peinture (aquarelle, huile, crayon, bande dessinée, **bord de bombe**), lumière (reflet d'objectif, rayons, fuites de lumière), effet miniature, bordures et cadres ; **couleurs d'une autre image**
 - Taille de l'image, **taille de la zone de travail**, pivoter, retourner, redresser, **mise à l'échelle d'après le contenu** (changer les proportions sans écraser le sujet) ; transformer un calque (taille, rotation, **perspective**, **distordre**, **déformation**), **sans perte** en réduisant puis réagrandissant (comme un objet dynamique) ; **recadrage en perspective**
 - **Actions** : enregistrer une suite de réglages et de filtres, la rejouer d'un clic, aussi sur tout un dossier ; elles enregistrent aussi la sélection, les calques et des outils IA
 - Mode **couleurs RVB** ou **niveaux de gris**
@@ -100,7 +102,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Barre d'accès rapide personnalisable** ; aperçus des fenêtres **zoomables** ; **journal de fonctionnement** sans rien de personnel et **Signaler un bug** (fiche GitHub préparée, rien n'est envoyé tout seul) ; réglages adaptés aux **PC de 16 Go**
 - **Taille de l'interface** réglable de 75 % à 200 % (petits écrans, écrans 4K), aussi dans l'installateur ; taille des icônes des outils
 - Thème clair ou sombre, couleur d'accent de Windows ; guide intégré avec recherche (F1) ; **Préférences** (Ctrl+,)
-- **Panneaux déplaçables** et **espaces de travail**, panneaux **Navigateur**, **Info** et **Deuxième image**, écran d'accueil, **plein écran** (F11)
+- **Panneaux déplaçables** et **espaces de travail**, panneaux **Navigateur**, **Info**, **Deuxième image** et **Aperçu en petit** (taille d'une vignette), écran d'accueil, **plein écran** (F11)
 - **Rechercher une commande** (Ctrl+F), **raccourcis clavier** personnalisables, **barre contextuelle**, **menu rapide** (clic droit), réglage en glissant sur un nom, **comparer avant / après**
 - **Mises à jour en un clic** (sur demande ou au démarrage) : téléchargées, vérifiées, installées dans le même dossier ; **signées par l'auteur** et vérifiées avant d'être installées
 - Installateur qui vérifie le PC et télécharge lui-même le moteur IA (ComfyUI et les modèles), avec reprise après coupure ; avec un ComfyUI déjà installé, seulement ce qui lui manque

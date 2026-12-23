@@ -63,7 +63,9 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Editable brush layer**: colour, size, opacity, brush shape changed afterwards, all strokes are redrawn
 - **Retouching brushes**: Dodge / Burn, Sponge, Blur, Sharpen, Smudge, History brush
 - **Editable text, as in Photoshop**: font, size, colour, outline, shadow, background, rotation, kerning, case, superscript, ligatures, text in a frame (justified, hyphenation), vertical text, **warp** (arc, flag, wave…), **text on a path**, **per-letter style**, glyphs, text styles
-- **Spelling** (French, English) and **find / replace** in texts
+- **Spelling** (French, English) and **find / replace** in texts; **add a font** (.ttf, .otf or .zip)
+- **Recover a lettering**: a title or a logo of the image becomes a vector layer, sharp at any size; **SVG layers** kept vector; **3D extrusion** layer style
+- **Mark**: outline a defect, with a note, to show it to the AI assistant
 - **Find a similar font**: select the letters of a title, Windows reads the letters, Pixane Photo searches the installed fonts (and, if you wish, 1,960 free Google Fonts) for the ones that look most like it
 - Rulers, guides, grid and snapping; **Swatches** panel (Photoshop .aco, GIMP .gpl)
 
@@ -71,7 +73,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - Image adjustments with an **Auto** button (brightness, contrast, saturation, hue, temperature, sharpness)
 - **Levels**, **Curves**, **Colour balance**, **Black & white** (with sepia toning), **Vibrance**, **Photo filter**, **Channel mixer**, **Gradient map**, **Replace colour**, Invert, Threshold, Posterize
 - Filters: Gaussian blur, motion blur, **radial blur**, **lens blur**, **surface blur**, noise reduction, sharpen, vignette, **Liquify**, **lens correction**, **add grain**, **soften layer edges**
-- **Creative effects**: retro (halftone, VHS, film, pixel art), painting (watercolour, oil, pencil, comic book), light (lens flare, sun rays, light leaks), miniature effect, borders and frames; **colours from another image**
+- **Creative effects**: retro (halftone, VHS, film, pixel art), painting (watercolour, oil, pencil, comic book, **spray edge**), light (lens flare, sun rays, light leaks), miniature effect, borders and frames; **colours from another image**
 - Image size, **canvas size**, rotate, flip, straighten, **content-aware scale** (change the proportions without squashing the subject); transform a layer (size, rotation, **perspective**, **distort**, **warp**), **lossless** when shrinking then enlarging again (like a smart object); **perspective crop**
 - **Actions**: record a series of adjustments and filters, replay it in one click, also on a whole folder; they also record the selection, layers and AI tools
 - **RGB colour** or **greyscale** mode
@@ -100,7 +102,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Customizable quick access bar**; **zoomable** window previews; **activity log** with nothing personal and **Report a bug** (GitHub form prepared, nothing is sent on its own); settings suited to **16 GB PCs**
 - **Interface size** from 75 % to 200 % (small screens, 4K screens), also in the installer; tool icon size
 - Light or dark theme, Windows accent colour; built-in guide with search (F1); **Preferences** (Ctrl+,)
-- **Movable panels** and **workspaces**, **Navigator**, **Info** and **Second image** panels, start screen, **full screen** (F11)
+- **Movable panels** and **workspaces**, **Navigator**, **Info**, **Second image** and **Small preview** (thumbnail size) panels, start screen, **full screen** (F11)
 - **Search a command** (Ctrl+F), customizable **keyboard shortcuts**, **contextual bar**, **quick menu** (right-click), adjust by dragging a name, **before / after comparison**
 - **One-click updates** (on request or at startup): downloaded, checked, installed in the same folder; **signed by the author** and checked before being installed
 - Installer that checks the PC and downloads the AI engine itself (ComfyUI and the models), resuming after an interruption; with a ComfyUI already installed, only what it is missing
