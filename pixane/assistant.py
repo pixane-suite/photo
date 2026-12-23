@@ -414,7 +414,7 @@ def _rpc_erreur(id_, code: int, message: str) -> dict:
 
 # outils qui ne font que lire : permis pendant le calcul d'un autre outil (Christophe, 21/12/2026 : tout répondait
 # « occupé » pendant 2 à 8 minutes, même regarder l'image)
-LIBRES_PENDANT_CALCUL = {"read_state", "view_image", "list_fonts", "list_adjustments", "view_proposal",
+LIBRES_PENDANT_CALCUL = {"clear_marks", "read_state", "view_image", "list_fonts", "list_adjustments", "view_proposal",
                          "cancel_proposals"}
 
 

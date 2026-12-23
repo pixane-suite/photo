@@ -34,9 +34,13 @@ t[..., 0], t[..., 1], t[..., 2], t[..., 3] = x, y, 255 - x // 2, 255
 t[60:120, 80:160, :3] = (250, 240, 220)
 for k, f in effets.FONCTIONS.items():
     p = filtres.defauts(k)
-    r = f(t, p)
-    rf = f(t.astype(np.float32), p)
-    change = np.abs(r.astype(int) - t.astype(int)).mean()
+    e = t
+    if k == "bombe":                      # n'agit que sur le contour d'un calque transparent
+        e = t.copy()
+        e[..., 3] = np.where(np.hypot(x - 120, y - 90) < 50, 255, 0)
+    r = f(e, p)
+    rf = f(e.astype(np.float32), p)
+    change = np.abs(r.astype(int) - e.astype(int)).mean()
     verifier(r.shape == t.shape and r.dtype == np.uint8 and rf.dtype == np.float32 and change > 0.5,
              f"{effets.noms()[k]} : taille et type gardés, image changée ({change:.1f})")
 r = effets.bordure(t, dict(filtres.defauts("bordure"), style=2))

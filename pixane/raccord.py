@@ -651,22 +651,79 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
         # relevait et le bracelet sombre était recopié en miroir dans l'ajout, Ekoh, 22/12/2026)
         px = detail[bande] if bande.any() else detail.reshape(-1, 3)
         lim = 3 * 1.4826 * np.median(np.abs(px - np.median(px, axis=0)), axis=0) + 2
-        objet = (np.abs(detail) > lim).any(axis=2)
+        # sur le détail un peu adouci : un gros grain isolé (peinture en bombe) n'est pas un objet ; il était retiré
+        # et laissait des bandes lisses à côté du grain (Neoni « Giants », 23/12/2026)
+        objet = (np.abs(_flou(detail, 1.5)) > lim).any(axis=2)
         objet = _flou(objet[:, :, None].astype(np.float32), 3.0)[:, :, 0] > 0.05      # un peu élargi
         detail = np.where(objet[:, :, None], 0.0, detail)  # un objet : rien
         G = np.zeros((H, W, 3), np.float32)
+        base = etaler(base, geo.marges)
 
-        def miroir(n: int) -> np.ndarray:                    # pour chaque distance au bord : colonne de la bande
-            q = np.arange(n) % (2 * B)
-            return np.where(q < B, q, 2 * B - 1 - q)
-        if mg > 0: G[mh:mh + h, :mg] = detail[:, miroir(mg)[::-1]]
-        if md > 0: G[mh:mh + h, mg + w:] = detail[:, w - 1 - miroir(md)]
-        if mh > 0: G[:mh, mg:mg + w] = detail[miroir(mh)[::-1], :]
-        if mb > 0: G[mh + h:, mg:mg + w] = detail[h - 1 - miroir(mb), :]
+        # bandes vues comme un ajout à droite : colonne 0 = contre la photo
+        def ajout(bande_: np.ndarray, vu: np.ndarray, n: int) -> np.ndarray:
+            return grain_sans_motif(bande_, vu, n, np.random.default_rng(graine + 7))
+        ok = ~objet
+        if mg > 0: G[mh:mh + h, :mg] = ajout(detail[:, :B], ok[:, :B], mg)[:, ::-1]
+        if md > 0: G[mh:mh + h, mg + w:] = ajout(detail[:, ::-1][:, :B], ok[:, ::-1][:, :B], md)
+        if mh > 0: G[:mh, mg:mg + w] = ajout(detail[:B].swapaxes(0, 1), ok[:B].T, mh).swapaxes(0, 1)[::-1]
+        if mb > 0: G[mh + h:, mg:mg + w] = ajout(detail[::-1][:B].swapaxes(0, 1), ok[::-1][:B].T, mb).swapaxes(0, 1)
     R = base + (G if forcer else G * t)                    # pas de grain ajouté sur la photo elle-même ; le détail
     #                                                        en miroir continue celui de la photo : sans fondu
     R[mh:mh + h, mg:mg + w] = vrai
     return np.clip(R + 0.5, 0, 255).astype(np.uint8)
+
+
+def etaler(base: np.ndarray, marges) -> np.ndarray:
+    """Fond continué ligne par ligne : une ligne plus claire (une mèche au bord) faisait une traînée jusqu'au bout.
+    Plus on s'éloigne de la photo, plus le ton est fondu avec celui des lignes voisines (rien au raccord)."""
+    H, W = base.shape[:2]
+    mh, mb, mg, md = marges
+    R = base.astype(np.float32).copy()
+
+    def cote(T: np.ndarray) -> None:                 # T : (longueur du côté, distance à la photo, 3), modifié
+        L, n = T.shape[:2]
+        sigmas = [0.0, L * 0.015, L * 0.04, L * 0.08]
+        flous = [T.copy()] + [_flou_axe(T, s, 0) for s in sigmas[1:]]
+        q = np.clip(np.arange(n) / max(1.0, L * 0.3), 0, 1) * (len(sigmas) - 1)
+        for k in range(len(sigmas) - 1):
+            ici = (q >= k) & (q <= k + 1)
+            f = (q[ici] - k)[None, :, None].astype(np.float32)
+            T[:, ici] = flous[k][:, ici] * (1 - f) + flous[k + 1][:, ici] * f
+    if mg > 0: cote(R[:, :mg][:, ::-1])
+    if md > 0: cote(R[:, W - md:])
+    if mh > 0: cote(R[:mh].swapaxes(0, 1)[:, ::-1])
+    if mb > 0: cote(R[H - mb:].swapaxes(0, 1))
+    return R
+
+
+def grain_sans_motif(detail: np.ndarray, vu: np.ndarray, n: int, r) -> np.ndarray:
+    """Relief et grain d'un ajout de n colonnes à partir de la bande du bord de la photo (h, B, 3 ; colonne 0 = contre
+    l'ajout ; vu : faux sur un objet). Tout près de la photo, la bande en miroir (elle continue la photo) ; plus loin,
+    des morceaux pris au hasard à la même hauteur et fondus entre eux : le miroir seul se répétait et dessinait un
+    motif (assistant de Photo, 23/12/2026)."""
+    h, B = detail.shape[:2]
+    ph, pl = min(h, 120), min(B, 90)
+    fh = np.hanning(ph + 2)[1:-1].astype(np.float32)
+    fl = np.hanning(pl + 2)[1:-1].astype(np.float32)
+    fen = np.outer(fh, fl)[:, :, None]
+    v = vu.astype(np.float32)[:, :, None]
+    A = np.zeros((h + 2 * ph, n + 2 * pl, 3), np.float32)
+    P = np.zeros((h + 2 * ph, n + 2 * pl, 1), np.float32)
+    for y in range(0, h + ph, max(1, ph // 3)):
+        for x in range(0, n + pl, max(1, pl // 3)):
+            sy = int(np.clip(y - ph + r.integers(-25, 26), 0, h - ph))
+            sx = int(r.integers(0, B - pl + 1))
+            d, o = detail[sy:sy + ph, sx:sx + pl], v[sy:sy + ph, sx:sx + pl]
+            if r.random() < 0.5:
+                d, o = d[:, ::-1], o[:, ::-1]
+            f = fen * o
+            A[y:y + ph, x:x + pl] += d * f
+            P[y:y + ph, x:x + pl] += f * f
+    tire = (A / np.sqrt(np.maximum(P, 1e-3)))[ph:ph + h, pl:pl + n]        # même force que le grain de la photo
+    q = np.arange(n) % (2 * B)
+    pres = detail[:, np.where(q < B, q, 2 * B - 1 - q)]
+    a = (np.clip(np.arange(n) / max(1.0, B * 0.6), 0, 1) * np.pi / 2).astype(np.float32)[None, :, None]
+    return pres * np.cos(a) + tire * np.sin(a)
 
 
 NET_MINI = 1.15                # ajout calculé au moins 15 % plus petit que la photo : il est agrandi par RealESRGAN

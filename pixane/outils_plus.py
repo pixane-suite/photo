@@ -24,11 +24,20 @@ DEPLACER_IA = "deplacer_ia"
 LOUPE = "loupe"
 ROTATION_VUE = "rotation_vue"
 REGLE = "regle"
+MARQUE = "marque"
 CRAYON = "crayon"
 MELANGEUR = "melangeur"
 
 ECHANTILLONS = (1, 3, 5, 11, 31)       # pipette : carré moyenné (px)
 SYMETRIES = ("", "v", "h", "vh")       # aucune, axe vertical (gauche ↔ droite), horizontal, les deux
+
+
+def ajouter_marque(doc, r: QRectF, note: str = "") -> dict:
+    """Défaut entouré : numéro, cadre en pixels de l'image, note, taille de l'image à ce moment-là."""
+    m = {"n": max((x["n"] for x in doc.marques), default=0) + 1, "x": round(r.x()), "y": round(r.y()),
+         "l": max(1, round(r.width())), "h": max(1, round(r.height())), "note": note.strip(), "taille": doc.taille()}
+    doc.marques.append(m)
+    return m
 
 
 def angle_regle(a: QPointF, b: QPointF) -> float:
@@ -209,6 +218,9 @@ class CanevasPlusMixin:
             self.regle = (pt, pt)
             self.update()
             return True
+        if self.outil == MARQUE:
+            self._plus = ("marque", pt, pt, alt)
+            return True
         if self.outil == LASSO_MAG:
             self._presser_magnetique(pt, e)
             return True
@@ -274,6 +286,8 @@ class CanevasPlusMixin:
                 pt = QPointF(a.x() + d * math.cos(t), a.y() + d * math.sin(t))
             self.regle = (a, pt)
             self.message.emit(self.texte_regle())
+        elif genre == "marque":
+            self._plus = ("marque", self._plus[1], pt, self._plus[3])
         elif genre == "entourer":
             if QLineF(pt, self._plus[1][-1]).length() * self.zoom >= 2:
                 self._plus[1].append(pt)
@@ -307,6 +321,8 @@ class CanevasPlusMixin:
             self.definir_angle_vue(self.angle_vue)
         elif genre == "regle":
             self.regle_changee.emit()
+        elif genre == "marque":
+            self._finir_marque(*geste[1:])
         elif genre == "entourer":
             points = geste[1]
             if len(points) > 2:
@@ -331,6 +347,54 @@ class CanevasPlusMixin:
                 (self.piece_glissee if self.outil == PIECE else self.objet_deplace).emit(dx, dy)
         self.update()
         return True
+
+    # ---------------------------------------------------------- marques (défauts entourés pour l'assistant IA)
+    def _finir_marque(self, a: QPointF, b: QPointF, alt: bool):
+        """Cadre tiré : une marque de plus ; simple clic sur une marque : sa note ; Alt+clic : elle disparaît."""
+        if QLineF(a, b).length() * self.zoom < 6:
+            k = self._marque_sous(a)
+            if k is not None and alt:
+                self.doc.marques.pop(k)
+            elif k is not None:
+                self.marque_choisie.emit(k)
+            return
+        r = QRectF(a, b).normalized().intersected(QRectF(self.doc.image.rect()))
+        if r.width() >= 1 and r.height() >= 1:
+            ajouter_marque(self.doc, r)
+            self.message.emit(tr("Défaut marqué. Clic dessus : écrire une note ; Alt+clic : enlever. L'assistant IA voit "
+                                 "les marques ; elles ne sont pas dans l'image."))
+
+    def _marque_sous(self, pt: QPointF) -> int | None:
+        dessous = [k for k, m in enumerate(self.doc.marques)
+                   if QRectF(m["x"], m["y"], m["l"], m["h"]).adjusted(*(v / self.zoom for v in (-4, -20, 4, 4))
+                                                                     ).contains(pt)]
+        return min(dessous, key=lambda k: self.doc.marques[k]["l"] * self.doc.marques[k]["h"]) if dessous else None
+
+    def _dessiner_marques(self, p: QPainter):
+        cadres = [(QRectF(m["x"], m["y"], m["l"], m["h"]), str(m["n"]) + (f"  {m['note']}" if m["note"] else ""))
+                  for m in self.doc.marques]
+        if self._plus is not None and self._plus[0] == "marque":
+            cadres.append((QRectF(self._plus[1], self._plus[2]).normalized(), ""))
+        if not cadres:
+            return
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        for r, texte in cadres:
+            e = QRectF(self.vers_ecran(r.topLeft()), self.vers_ecran(r.bottomRight()))
+            p.setBrush(Qt.NoBrush)
+            for couleur, epais in ((QColor(255, 255, 255, 220), 4), (QColor(226, 0, 122), 2)):
+                p.setPen(QPen(couleur, epais))
+                p.drawRoundedRect(e, 4, 4)
+            if texte:
+                fm = p.fontMetrics()
+                texte = fm.elidedText(texte, Qt.ElideRight, 260)
+                c = QRectF(e.left(), e.top() - fm.height() - 5, fm.horizontalAdvance(texte) + 12, fm.height() + 3)
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(226, 0, 122))
+                p.drawRoundedRect(c, 4, 4)
+                p.setPen(QColor(255, 255, 255))
+                p.drawText(c, Qt.AlignCenter, texte)
+        p.restore()
 
     # ---------------------------------------------------------- masque rapide
     def _selection_en_gris(self) -> QImage:

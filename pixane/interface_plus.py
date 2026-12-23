@@ -743,7 +743,12 @@ class InterfacePlusMixin:
         self.dock_deuxieme.setMinimumWidth(LARGEUR)
         self.dock_deuxieme.setMaximumWidth(16777215)
         self.dock_deuxieme.widget().setMinimumWidth(0)
-        for d in (self.dock_navigateur, self.dock_info, self.dock_deuxieme):
+        from .apercu_petit import PanneauApercuPetit
+        self.dock_petit = self._nouveau_dock(tr("APERÇU EN PETIT"), PanneauApercuPetit(self))
+        self.dock_petit.setMinimumWidth(LARGEUR)
+        self.dock_petit.setMaximumWidth(16777215)
+        self.dock_petit.setFloating(True)             # 318 pixels : plus large que la colonne des panneaux
+        for d in (self.dock_navigateur, self.dock_info, self.dock_deuxieme, self.dock_petit):
             d.hide()
         self._menu_fenetre()
         self._menus_plus()
@@ -794,7 +799,7 @@ class InterfacePlusMixin:
             self.menuBar().insertMenu(aide, m)
         else:
             self.menuBar().addMenu(m)
-        for d in self._docks_principaux + [self.dock_navigateur, self.dock_info, self.dock_deuxieme]:
+        for d in self._docks_principaux + [self.dock_navigateur, self.dock_info, self.dock_deuxieme, self.dock_petit]:
             if d is getattr(self, "dock_texte", None):
                 continue
             a = d.toggleViewAction()
@@ -888,7 +893,7 @@ class InterfacePlusMixin:
 
     def espace_origine(self):
         self.restoreState(self._etat_defaut)
-        for d in (self.dock_navigateur, self.dock_info, self.dock_deuxieme):
+        for d in (self.dock_navigateur, self.dock_info, self.dock_deuxieme, self.dock_petit):
             d.hide()
 
     def _sauver_interface(self):
@@ -1105,6 +1110,7 @@ class InterfacePlusMixin:
             self._recuperation.oublier(doc)
         self.fermer_onglet(k)
         self.noter_fichier(neuf, date)
+        neuf.marques = doc.marques                    # défauts entourés : encore à montrer à l'assistant
         self._installer_document(neuf)
         self.barre_onglets.moveTab(self.documents.index(neuf), k)
         self.statusBar().showMessage(tr("Rechargé : {nom}", nom=Path(chemin).name), 5000)

@@ -76,6 +76,36 @@ def garder_aplats(origine: np.ndarray, resultat: QImage) -> QImage:
     return qimage_rgba(sortie)
 
 
+def fidele_rgb(origine: np.ndarray, r: np.ndarray, part: float = 0) -> np.ndarray:
+    """Upscale : taches de couleur inventées retirées (miettes roses au bord d'une lèvre, 23/12/2026), et part (0..100)
+    de l'origine simplement agrandie mêlée au résultat. Réduit à la taille de l'origine, le résultat doit en avoir les
+    couleurs ; là où la teinte s'en écarte vraiment, la différence est rendue. La netteté ne change pas."""
+    import cv2
+    o = np.ascontiguousarray(origine[..., :3]).astype(np.float32)
+    h, w = o.shape[:2]
+    H, W = r.shape[:2]
+    out = r.astype(np.float32)
+    d = cv2.GaussianBlur(o - cv2.resize(out, (w, h), interpolation=cv2.INTER_AREA), (0, 0), 1.0)
+    teinte = d - d.mean(axis=2, keepdims=True)
+    ecart = cv2.GaussianBlur(np.abs(teinte).max(axis=2), (0, 0), 1.0)
+    poids = np.clip((ecart - 6) / 6, 0, 1)
+    if poids.any():
+        out += cv2.resize(d * poids[..., None], (W, H), interpolation=cv2.INTER_LINEAR)
+    p = min(1.0, max(0.0, part / 100))
+    if p > 0:
+        out = out * (1 - p) + cv2.resize(o, (W, H), interpolation=cv2.INTER_CUBIC) * p
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def fidele(origine: np.ndarray, resultat: QImage, part: float = 0) -> QImage:
+    try:
+        t = tableau(resultat.convertToFormat(FORMAT_IMAGE)).copy()
+        t[..., :3] = fidele_rgb(origine, t[..., :3], part)
+        return qimage_rgba(t).convertToFormat(resultat.format())
+    except Exception:                       # ne doit jamais empêcher l'Upscale
+        return resultat
+
+
 def garder_petit_texte(origine: np.ndarray, resultat: QImage, hauteur_max: int = 28) -> QImage:
     """Upscale : les petites lignes de texte de l'origine (moins de hauteur_max px de haut, ex. « FEAT VICTORIA MONET »
     en 13 px) sont reprises de l'origine agrandie (Lanczos, nette) au lieu du dessin de l'IA, qui les rendait

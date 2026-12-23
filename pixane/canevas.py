@@ -147,6 +147,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
     travail_change = Signal()                   # travail en cours (Transformer, Agrandir, Recadrer) : gestes changés
     poignee_sol_bouge = Signal(object)          # style « ombre au sol » : bout de l'ombre tiré (point image)
     regle_changee = Signal()                    # outil Règle : nouvelle mesure
+    marque_choisie = Signal(int)                # outil Marque : clic sur une marque (sa position dans la liste)
     piece_glissee = Signal(int, int)            # outil Pièce : zone à réparer glissée sur une partie saine (dx, dy)
     objet_deplace = Signal(int, int)            # Déplacer un objet (IA) : sélection glissée de (dx, dy)
     menu_rapide_demande = Signal(object)        # clic droit : menu rapide à cette place (écran)
@@ -448,6 +449,7 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         self._dessiner_poly(p)
         self._dessiner_forme_points(p)
         regles.dessiner(p, self)
+        self._dessiner_marques(p)
         if self.cadre is not None:
             self._dessiner_cadre(p)
             return

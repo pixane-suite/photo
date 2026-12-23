@@ -214,6 +214,7 @@ class ActionsCalques:
         self._action(m, tr("Taille de la grille…"), None, self.taille_grille, "a_taille_grille")
         self._action(m, tr("Nouveau repère…"), None, self.nouveau_repere, "a_nouveau_repere")
         self._action(m, tr("Effacer les repères"), None, self.effacer_reperes, "a_effacer_reperes")
+        self._action(m, tr("Effacer les marques"), None, self.effacer_marques, "a_effacer_marques")
 
     def taille_grille(self):
         from PySide6.QtWidgets import QInputDialog

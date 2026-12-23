@@ -184,6 +184,8 @@ DESSINS = {
     "loupe": '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/><path stroke="A" d="M8 10.5h5M10.5 8v5"/>',
     "rotation_vue": '<rect x="6.5" y="6.5" width="11" height="11" rx="1.2" transform="rotate(-15 12 12)"/>'
                     '<path stroke="A" d="M4 9a9 9 0 0 1 14-4.5M18.5 2v3h-3M20 15a9 9 0 0 1-14 4.5M5.5 22v-3h3"/>',
+    "marque": '<rect x="3" y="7" width="18" height="13" rx="2" stroke-dasharray="3.2 2.2"/>'
+              '<path stroke="A" d="M12 10.5v3.5M12 16.6v.1M12 2v3"/>',
     "regle": '<rect x="2.5" y="8" width="19" height="8" rx="1.2" transform="rotate(-25 12 12)"/>'
              '<path stroke="A" d="M6.3 12.7l-1-2.2M9.5 11.2l-.6-1.4M12.7 9.7l-1-2.2M15.9 8.2l-.6-1.4M19.1 6.7l-1-2.2"/>',
     "crayon": '<path d="M16 3.5l4.5 4.5L9 19.5l-5.5 1 1-5.5z"/><path d="M13.5 6l4.5 4.5"/>'

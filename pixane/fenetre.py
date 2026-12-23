@@ -43,14 +43,14 @@ from .dialogues import Attente, BarreAgrandir, ChoixResultat, ReglagesUpscale
 from .fenetre_plus import FenetrePlusMixin, outils_plus
 from .creation import CreationMixin
 from .interface_plus import InterfacePlusMixin
-from .outils_plus import (CRAYON, DEPLACER_IA, ELLIPSE_SEL, LASSO_MAG, LOUPE, MELANGEUR, PIECE, PIPETTE, REGLE,
+from .outils_plus import (CRAYON, DEPLACER_IA, ELLIPSE_SEL, LASSO_MAG, LOUPE, MARQUE, MELANGEUR, PIECE, PIPETTE, REGLE,
                           ROTATION_VUE)
 from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Document, image_entiere,
                        Origine, a_plat, attacher_origine, masque, nouvelle_selection, origine_valide, qimage_rgb,
                        qimage_rgba, tableau, transformation_depuis, trous_a_remplir, vue_ia)
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
-from .garde_fou import (GRAIN_FORT, debruiter_avant, garder_aplats, garder_petit_texte, mesurer_grain, png_sans_grain,
+from .garde_fou import (GRAIN_FORT, debruiter_avant, fidele, garder_aplats, garder_petit_texte, mesurer_grain, png_sans_grain,
                         part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
 from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_presque_unis, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
@@ -1632,7 +1632,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         (OBJET, RAPIDE, BAGUETTE, SEL_TEXTE),
                         (SUPPRIMER, EFFACER_CLIC, CORRECTEUR, PIECE, YEUX, TAMPON, TAMPON_MOTIF, HISTORIQUE),
                         (PEINTURE, CRAYON, MELANGEUR, GOMME_CALQUE, DEGRADE, SEAU), (DENSITE_MOINS, DENSITE_PLUS, EPONGE),
-                        (GOUTTE, NETTETE_PINCEAU, DOIGT), (PIPETTE, REGLE), (FORMES,), (PLUME,),
+                        (GOUTTE, NETTETE_PINCEAU, DOIGT), (PIPETTE, REGLE, MARQUE), (FORMES,), (PLUME,),
                         (RECADRER,), (TEXTE,)):
             if len(famille) == 1:
                 barre.addAction(self._actions_outils[famille[0]])
@@ -4853,6 +4853,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                             image_possible=image_possible, graphique=graphique)
         if d.exec():
             v = d.valeurs()
+            fid = v.get("fidelite", 0)
             if calque is not None:
                 self.reglages.setValue("upscale_cible", v["cible"])
             if v["net"] and not recettes.schnell_disponible():
@@ -4876,12 +4877,14 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 taille = (self.doc.image.width(), self.doc.image.height())
                 self._lancer(tr("Upscale"), False,
                              lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille), png=png,
-                             apres=lambda r: grain_remis(garder_petit_texte(origine, garder_aplats(origine, r))),
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, fidele(
+                                 origine, garder_aplats(origine, r), fid))),
                              base=self.doc.image)
             else:
                 self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]), png=png,
-                             apres=lambda r: grain_remis(garder_petit_texte(origine, r)),
-                             base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"]})
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, fidele(origine, r, fid))),
+                             base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"],
+                                                           **({"fidelite": fid} if fid else {})})
 
     def _upscale_calque(self, index: int, bornes, v: dict, nouveau: bool | None = None):
         """Upscale du seul calque choisi : son contenu est envoyé à l'IA (sur un fond qui contraste), puis remis
@@ -4911,6 +4914,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         def apres(r):
             if v["net"]:                                   # garde-fou : Flux n'invente rien dans les aplats
                 r = garder_aplats(rgb, r)
+            r = fidele(rgb, r, v.get("fidelite", 0))       # taches de couleur inventées, part de l'original
             r = garder_petit_texte(rgb, r)                 # petit texte : agrandi net, pas redessiné
             if grain >= GRAIN_FORT:
                 r = remettre_grain(r, grain, r.width() / max(1, source.width()))

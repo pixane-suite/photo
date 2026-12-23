@@ -361,13 +361,19 @@ class PiloteAssistant(OutilsCalques):
         return [
             Outil("read_state", "Read the open image: file, size, colour mode and depth, layers (index from bottom, "
                   "name, kind, visible, opacity, locked, chosen), selection box, undo history, other open images, "
-                  "and which AI tools are installed and ready."),
+                  "marks (defects the user outlined for you with the Mark tool: box in pixels and note; look at "
+                  "them with view_image, region), and which AI tools are installed and ready."),
             Outil("view_image", "Look at the image as it is shown (all layers), scaled down to max_size pixels; or a "
                   "region at 100 % (to check sharpness or an erased area); or one layer alone.",
-                  _schema({"max_size": _i("Longest side in pixels (default 1024, at most 2048)"),
+                  _schema({"max_size": _i("Longest side in pixels (default 1024, at most 2048). 318 shows a "
+                                             "thumbnail as in a media library: is the artist name readable?"),
                            "x": _i("Region: left"), "y": _i("Region: top"), "width": _i("Region: width"),
                            "height": _i("Region: height"),
-                           "layer": _i("Show only this layer (index), on transparency")})),
+                           "layer": _i("Show only this layer (index), on transparency"),
+                           "marks": {"type": "boolean",
+                                     "description": "Draw the user's marks (numbered boxes) on the whole view"}})),
+            Outil("clear_marks", "Remove marks made by the user with the Mark tool, once the defects are fixed (they are "
+                  "not part of the image).", _schema({"number": _i("Only this mark (default: all)")})),
             Outil("list_adjustments", "List adjustment types and filter types, with their parameters and default "
                   "values (for adjust and apply_filter)."),
             Outil("open_image", "Open an image file in a new tab (or switch to it if it is already open).",
@@ -444,6 +450,8 @@ class PiloteAssistant(OutilsCalques):
                   "layer (the image size does not change; the layer becomes bigger, centred on its place). A window "
                   "may open for the user to confirm the result.",
                   _schema({"factor": _i("2 or 4 (default 2)"),
+                           "original_part": _i("0-100 (default 0): part of the original, simply enlarged, mixed into "
+                                               "the result: 20-40 looks more natural, with fewer invented details"),
                            "index": _i("Enlarge only this layer (index from read_state)"),
                            "fit_to_canvas": _s("With index: then size the layer to the image: contain (all of it "
                                                "visible) or cover (fills the image)"), **CHOIX}), True),
@@ -522,12 +530,17 @@ class PiloteAssistant(OutilsCalques):
                          "modified": bool(doc.modifie)}
         etat["layers"] = calques
         etat["selection"] = None if r is None else {"x": r.x(), "y": r.y(), "width": r.width(), "height": r.height()}
+        if doc.marques:
+            etat["marks"] = [{"number": m["n"], "x": m["x"], "y": m["y"], "width": m["l"], "height": m["h"],
+                              "note": m["note"], **({} if m["taille"] == (w, h) else {
+                                  "warning": f"made when the image was {m['taille'][0]} x {m['taille'][1]}"})}
+                             for m in doc.marques]
         etat["undo"] = {"can_undo": pile.canUndo(), "next_undo": pile.undoText(), "can_redo": pile.canRedo()}
         return Reponse(json.dumps(etat, ensure_ascii=False, indent=1))
 
     def _view_image(self, a: dict) -> Reponse:
         doc = self._doc()
-        cote = max(64, min(2048, int(a.get("max_size") or 1024)))
+        cote = max(32, min(2048, int(a.get("max_size") or 1024)))
         img = doc.image
         w, h = img.width(), img.height()
         quoi = ""
@@ -547,9 +560,34 @@ class PiloteAssistant(OutilsCalques):
                            f"{r.height()} shown at {img.width()} x {img.height()}"
                            f"{' (100 %)' if img.width() == r.width() else ''}.", png=_png(img))
         if max(w, h) > cote:
-            img = img.scaled(cote, cote, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            from .apercu_petit import reduite
+            img = reduite(img, cote)
+        if a.get("marks") and doc.marques:
+            img = self._avec_marques(img, doc.marques, img.width() / w)
         return Reponse(f"{doc.nom_affiche()} ({w} x {h} px){quoi}, shown at {img.width()} x {img.height()}.",
                        png=_png(img))
+
+    @staticmethod
+    def _avec_marques(img, marques: list, k: float):
+        from PySide6.QtCore import QPoint, QRectF
+        from PySide6.QtGui import QColor, QImage, QPainter, QPen
+        img = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+        p = QPainter(img)
+        for m in marques:
+            p.setPen(QPen(QColor(226, 0, 122), 2))
+            r = QRectF(m["x"] * k, m["y"] * k, m["l"] * k, m["h"] * k)
+            p.drawRect(r)
+            p.drawText(r.topLeft() + QPoint(3, -3 if r.top() > 14 else 13), str(m["n"]))
+        p.end()
+        return img
+
+    def _clear_marks(self, a: dict) -> Reponse:
+        doc = self._doc()
+        n = a.get("number")
+        avant = len(doc.marques)
+        doc.marques[:] = [m for m in doc.marques if n is not None and m["n"] != int(n)]
+        self.f.canevas.update()
+        return Reponse(f"{avant - len(doc.marques)} mark(s) removed, {len(doc.marques)} left.")
 
     def _list_adjustments(self, a: dict) -> Reponse:
         from . import ajustements, filtres
@@ -987,10 +1025,12 @@ class PiloteAssistant(OutilsCalques):
         facteur = int(a.get("factor") or 2)
         if facteur not in (2, 4):
             raise _Echec("factor must be 2 or 4.")
+        part = max(0, min(100, int(a.get("original_part") or 0)))
         if a.get("index") is None:
             if a.get("fit_to_canvas"):
                 raise _Echec("fit_to_canvas needs index (one layer).")
-            return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur}, "Upscale"))
+            return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur,
+                                         **({"fidelite": part} if part else {})}, "Upscale"))
         doc = self._doc()
         i = self._index(a)
         c = self._modifiable(i)
@@ -1013,7 +1053,7 @@ class PiloteAssistant(OutilsCalques):
             return texte
         return self._propositions(
             lambda: self.f._upscale_calque(i, bornes, {"facteur": facteur, "net": False, "force": 0.0,
-                                                      "cible": "agrandi"}, nouveau=False),
+                                                      "cible": "agrandi", "fidelite": part}, nouveau=False),
             "Upscale", a, ensuite)
 
     def _ai_denoise(self, a: dict) -> Reponse:

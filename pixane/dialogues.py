@@ -570,12 +570,18 @@ class ReglagesUpscale(QDialog):
                                        "change pas les lettres. Les aplats sont protégés : rien n'y est inventé."))
         self.aide_force.setWordWrap(True)
         self.aide_force.setObjectName("discret")
+        self.fidelite = QSlider(Qt.Horizontal)
+        self.fidelite.setRange(0, 100)
+        self.fidelite.setToolTip(tr(
+            "Part de l'image d'origine, simplement agrandie, mêlée au résultat de l'IA. 0 : tout le travail de l'IA ; "
+            "20 à 40 : plus naturel, moins de petits détails inventés (visages) ; 100 : l'original agrandi, plus doux."))
         self.resultat = QLabel()
         self.facteur.valueChanged.connect(self._maj)
         self.net.toggled.connect(self._maj)
         form = QFormLayout()
         form.addRow(tr("Agrandir|facteur"), self.facteur)
         form.addRow(tr("Force (0,25 léger – 0,45 fort)"), self.force)
+        form.addRow(tr("Part de l'original"), self.fidelite)
         boutons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         boutons.button(QDialogButtonBox.Ok).setText(tr("Lancer"))
         boutons.button(QDialogButtonBox.Cancel).setText(tr("Annuler"))
@@ -617,7 +623,7 @@ class ReglagesUpscale(QDialog):
 
     def valeurs(self) -> dict:
         return {"net": self.net.isChecked(), "facteur": 2.0 if self.cible() == "net" else self.facteur.value(),
-                "force": self.force.value(), "cible": self.cible()}
+                "force": self.force.value(), "cible": self.cible(), "fidelite": self.fidelite.value()}
 
 
 def duree(s: float) -> str:

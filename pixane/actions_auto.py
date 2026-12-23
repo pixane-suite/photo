@@ -169,8 +169,9 @@ def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
                                        texte=None)
     img = img.convertToFormat(FORMAT_IMAGE)
     if q == "upscale":
-        from .garde_fou import garder_petit_texte          # petit texte : agrandi net, pas redessiné par l'IA
-        img = garder_petit_texte(doc.rgb_pour_ia(doc.image), img).convertToFormat(FORMAT_IMAGE)
+        from .garde_fou import fidele, garder_petit_texte          # petit texte : agrandi net, pas redessiné par l'IA
+        img = garder_petit_texte(doc.rgb_pour_ia(doc.image), fidele(
+            doc.rgb_pour_ia(doc.image), img, float(e.get("fidelite", 0)))).convertToFormat(FORMAT_IMAGE)
         if prep.get("grain"):
             from .garde_fou import remettre_grain
             img = remettre_grain(img, prep["grain"], img.width() / max(1, w)).convertToFormat(FORMAT_IMAGE)
@@ -222,7 +223,8 @@ def appliquer_lot(a: np.ndarray, etapes: list, moteur=None, annuler=None) -> np.
                     a = a.copy()
                     a[:, :, 3] = (a[:, :, 3] * m + 0.5).astype(np.uint8)
             elif q == "upscale":
-                r = np.asarray(res.convert("RGB"))
+                from .garde_fou import fidele_rgb
+                r = fidele_rgb(a[:, :, :3], np.asarray(res.convert("RGB")), float(e.get("fidelite", 0)))
                 H, W = r.shape[:2]
                 alpha = np.asarray(Image.fromarray(a[:, :, 3]).resize((W, H), Image.LANCZOS))
                 a = np.dstack([r, alpha]).astype(np.uint8)

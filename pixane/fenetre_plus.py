@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QPushButton, QSlider, QToolButton, QWidget)
 
 from .langue import tr
-from .outils_plus import (CRAYON, DEPLACER_IA, ECHANTILLONS, ELLIPSE_SEL, LASSO_MAG, LOUPE, MELANGEUR, PIECE,
+from .outils_plus import (CRAYON, DEPLACER_IA, ECHANTILLONS, ELLIPSE_SEL, LASSO_MAG, LOUPE, MARQUE, MELANGEUR, PIECE,
                           PIPETTE, REGLE, ROTATION_VUE, angle_pour_redresser, appliquer_piece)
 
 
@@ -23,6 +23,8 @@ def outils_plus():
                          "reconstruite"), "", "deplacer_ia"),
         (PIPETTE, tr("Pipette : prend une couleur de la photo"), "I", "pipette"),
         (REGLE, tr("Règle : mesure une distance et un angle ; peut redresser la photo"), "", "regle"),
+        (MARQUE, tr("Marque : entoure un défaut pour le montrer à l'assistant IA, sans toucher à l'image"), "",
+         "marque"),
         (LOUPE, tr("Loupe : clic pour agrandir, Alt+clic pour réduire, cadre pour zoomer dessus"), "Z", "loupe"),
         (ROTATION_VUE, tr("Rotation de la vue : tourne l'affichage (pas la photo) ; double-clic : vue droite"),
          "Shift+H", "rotation_vue"),
@@ -46,6 +48,9 @@ def aides() -> dict:
                  "taille de l'échantillon."),
         REGLE: tr("Règle : glisse d'un point à un autre (Maj : par 15°) ; la longueur et l'angle s'affichent. « Redresser » "
                "tourne la photo pour rendre la ligne droite. Échap efface la règle."),
+        MARQUE: tr("Marque : glisse un cadre autour d'un défaut ; clic dessus : écrire une note ; Alt+clic : enlever. "
+                   "L'assistant IA voit les marques. Elles ne sont ni dans l'image, ni dans le fichier. Affichage > "
+                   "Effacer les marques les enlève toutes."),
         LOUPE: tr("Loupe : clic pour agrandir, Alt+clic pour réduire, ou tire un cadre sur la partie à voir en grand."),
         ROTATION_VUE: tr("Rotation de la vue : glisse pour tourner l'affichage, comme une feuille sur la table (Maj : par "
                       "15°). La photo ne change pas. Double-clic : vue droite."),
@@ -56,6 +61,20 @@ def aides() -> dict:
 
 
 class FenetrePlusMixin:
+
+    def _note_marque(self, k: int):
+        from PySide6.QtWidgets import QInputDialog
+        m = self.doc.marques[k]
+        texte, ok = QInputDialog.getText(self, tr("Marque {n}", n=m["n"]),
+                                         tr("Ce qui ne va pas ici (l'assistant IA le lira) :"), text=m["note"])
+        if ok:
+            m["note"] = texte.strip()
+            self.canevas.update()
+
+    def effacer_marques(self):
+        if self.doc:
+            self.doc.marques.clear()
+            self.canevas.update()
 
     # ---------------------------------------------------------- barre du haut
     def _options_plus(self, tout):
@@ -157,6 +176,7 @@ class FenetrePlusMixin:
         for w in (self.opt_pipette, self.opt_symetrie, self.opt_melangeur, self.opt_regle, self.opt_vue):
             w.hide()
         c.piece_glissee.connect(self._piece)
+        c.marque_choisie.connect(self._note_marque)
         c.objet_deplace.connect(self._deplacer_objet)
         c.menu_rapide_demande.connect(self.ouvrir_menu_rapide)
         c.durete_demandee.connect(lambda v: self.opt_durete.setValue(v))

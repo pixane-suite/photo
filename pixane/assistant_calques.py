@@ -118,6 +118,23 @@ VALEURS_ANGLAIS = {"outside": "exterieur", "center": "centre", "centre": "centre
 
 def outils_calques() -> list[Outil]:
     return [
+        Outil("trace_lettering", "Recover a title or a logo of the image as a clean vector (SVG) layer, at the same "
+              "place, sharp at any size: the letters are traced from the pixels, never redrawn or invented (no AI). "
+              "Give the rectangle around it (or use the selection), with a little background around the letters and as "
+              "few other things as possible. The new layer can be scaled, recoloured (color) and styled "
+              "(layer_style). The image below is not changed: use ai_erase to remove the old title. Best for letters "
+              "of one colour; a second colour (outline, shadow) is another call with its ink colour. The answer shows "
+              "the traced letters on a plain background: check them, then undo and try again with other settings if "
+              "needed.",
+              _schema({"x": _i("Left"), "y": _i("Top"), "width": _i("Width"), "height": _i("Height"),
+                       "ink": _s("Colour of the letters in the image, #RRGGBB (default: found automatically)"),
+                       "color": _s("Colour of the new layer, #RRGGBB (default: the ink)"),
+                       "tolerance": _n("0-100 (50): higher accepts shades further from the ink (worn or graded "
+                                       "letters)"),
+                       "smooth": _n("0-100 (30): higher smooths bumps of a compressed image, lower keeps corners"),
+                       "thickness": _n("Pixels added to (or, negative, removed from) the edges, -5 to 5 (0)"),
+                       "remove_specks": _n("0-100 (20): higher removes bigger isolated bits (mind dots and accents)"),
+                       "name": _s("Layer name")}), True),
         Outil("layer_style", "Layer style (non-destructive effects, like the fx button of Pixane Photo): outline "
               "(stroke), drop shadow, 3D extrusion, glow, bevel, colour or gradient overlay, ground shadow. Works on "
               "text, shape and image layers; the effects follow the layer when it is resized and stay editable. "
@@ -703,6 +720,64 @@ class OutilsCalques:
         return Reponse(json.dumps({"count": len(familles), "fonts": familles[:600]}, ensure_ascii=False) + plus)
 
     # ------------------------------------------------------------------ importer, copier
+    def _trace_lettering(self, a: dict) -> Reponse:
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QImage, QPainter
+        from . import lettrage
+        from .fenetre import CommandeEtat
+        from .lettrage_fenetre import etat_pose, zone_de
+        from .svg import rendeur
+        doc = self._doc()
+        rect = None
+        if any(a.get(k) is not None for k in ("x", "y", "width", "height")):
+            q = self._rect(a)
+            rect = (q.x(), q.y(), q.width(), q.height())
+        elif doc.selection_vide():
+            raise Echec("Give x, y, width and height, or select the title first.")
+        z = zone_de(doc, rect)
+        if z is None:
+            raise Echec("This area is outside the image.")
+        rgb, dedans, x, y = z
+
+        def couleur(cle):
+            if not a.get(cle):
+                return None
+            c = QColor(str(a[cle]))
+            if not c.isValid():
+                raise Echec(f"{cle} must be a colour such as #FF8800.")
+            return c
+
+        def nombre(cle, defaut, mini, maxi):
+            v = a.get(cle)
+            return defaut if v is None else max(mini, min(maxi, float(v)))
+        encre = couleur("ink")
+        res = lettrage.relever(rgb, dedans, None if encre is None else (encre.red(), encre.green(), encre.blue()),
+                               nombre("tolerance", 50, 0, 100), nombre("smooth", 30, 0, 100),
+                               nombre("thickness", 0, -5, 5), nombre("remove_specks", 20, 0, 100))
+        if res is None:
+            raise Echec("No letter found here: give the ink colour, or a rectangle closer to the title.")
+        trouvee, neuve = res["encre"], couleur("color")
+        if neuve is not None:
+            res["svg"] = res["svg"].replace(f'fill="{trouvee}"', f'fill="{neuve.name()}"', 1)
+        self.f.historique.push(CommandeEtat(doc, doc.etat(), etat_pose(
+            doc, res, x, y, str(a.get("name") or tr("Lettrage")), bool(a.get("name"))),
+            tr("Récupérer un lettrage")))
+        h, w = rgb.shape[:2]
+        k = min(3.0, 1200 / w, 800 / h)
+        vue = QImage(max(1, round(w * k)), max(1, round(h * k)), QImage.Format_ARGB32_Premultiplied)
+        clair = QColor(neuve or trouvee).lightness() > 130
+        vue.fill(QColor("#2b2f38" if clair else "#f4f4f4"))
+        p = QPainter(vue)
+        p.setRenderHint(QPainter.Antialiasing)
+        rendeur(res["svg"].encode("utf-8")).render(p, QRectF(vue.rect()))
+        p.end()
+        from .assistant_outils import _png
+        ys, xs = (res["masque"] > 0.5).nonzero()
+        return Reponse(f"Vector layer {doc.actif} « {doc.calque_actif.nom} » made from the area {x},{y} {w} x {h}: "
+                       f"{res['formes']} shape(s), ink {trouvee}, letters from {x + int(xs.min())},{y + int(ys.min())} to "
+                       f"{x + int(xs.max()) + 1},{y + int(ys.max()) + 1}. Shown here alone on a plain background.",
+                       png=_png(vue))
+
     def _import_layer(self, a: dict) -> Reponse:
         from .document import FORMAT_CALQUE, Document, Origine, attacher_origine
         from .transformation import redimensionner

@@ -38,12 +38,14 @@ EFFETS = {
                ("seuil", "Seuil des parties claires", 0, 255, 170, "")],
     "fuites": [("teinte", "Couleur", 0, 3, 0, ""), ("cote", "Côté", 0, 4, 0, ""), ("force", "Force", 0, 100, 60, ""),
                ("variante", "Variante", 0, 20, 1, "")],
+    "bombe": [("largeur", "Largeur du bord", 1, 60, 5, " px"), ("gouttes", "Gouttelettes", 0, 100, 50, " %"),
+              ("portee", "Distance des gouttelettes", 2, 300, 24, " px"), ("variante", "Variante", 0, 20, 1, "")],
     "bordure": [("style", "Style", 0, 5, 0, ""), ("epaisseur", "Épaisseur", 1, 30, 5, " %"),
                 ("couleur", "Couleur", 0, 2, 0, "")],
 }
 
 GROUPES = [("Rétro", ("demi_teinte", "vhs", "pellicule", "pixel_art")),
-           ("Peinture", ("aquarelle", "huile", "croquis", "bd")),
+           ("Peinture", ("aquarelle", "huile", "croquis", "bd", "bombe")),
            ("Lumière", ("reflet", "rayons", "fuites")),
            ("", ("miniature", "bordure"))]
 
@@ -53,7 +55,7 @@ def noms() -> dict:
             "pixel_art": tr("Pixel art"), "aquarelle": tr("Aquarelle"), "huile": tr("Peinture à l'huile"),
             "croquis": tr("Croquis au crayon"), "bd": tr("Bande dessinée"), "miniature": tr("Effet miniature"),
             "reflet": tr("Reflet d'objectif"), "rayons": tr("Rayons de soleil"), "fuites": tr("Fuites de lumière"),
-            "bordure": tr("Bordure et cadre")}
+            "bombe": tr("Bord de bombe ou de fusain (calque transparent)"), "bordure": tr("Bordure et cadre")}
 
 
 def noms_groupes() -> dict:
@@ -61,7 +63,9 @@ def noms_groupes() -> dict:
 
 
 def libelles() -> dict:
-    return {"Taille des points": tr("Taille des points"), "Couleurs": tr("Couleurs"),
+    return {"Largeur du bord": tr("Largeur du bord"), "Gouttelettes": tr("Gouttelettes"),
+            "Distance des gouttelettes": tr("Distance des gouttelettes"),
+            "Taille des points": tr("Taille des points"), "Couleurs": tr("Couleurs"),
             "Lignes de balayage": tr("Lignes de balayage"), "Bruit": tr("Bruit"),
             "Âge (couleurs passées)": tr("Âge (couleurs passées)"), "Grain": tr("Grain"),
             "Rayures et poussières": tr("Rayures et poussières"), "Taille des pixels": tr("Taille des pixels"),
@@ -466,6 +470,52 @@ def fuites(t: np.ndarray, p: dict) -> np.ndarray:
     return _sortie(res, t)
 
 
+# ------------------------------------------------------------------ bord de bombe
+def bombe(t: np.ndarray, p: dict) -> np.ndarray:
+    """Le contour de ce qui est peint dans le calque (texte, logo, tache) devient irrégulier et brumeux, avec des
+    gouttelettes autour : peinture en bombe, fusain. Un calque sans transparence n'a pas de contour : inchangé."""
+    import cv2
+    a = t[..., 3].astype(np.float32) / 255
+    plein = (a > 0.5).astype(np.uint8)
+    if not plein.any() or plein.all():
+        return t
+    largeur, portee = float(p["largeur"]), float(p["portee"])
+    m = int(np.ceil(portee * 3 + largeur * 2)) + 2
+    ys, xs = np.nonzero(plein.any(axis=1))[0], np.nonzero(plein.any(axis=0))[0]
+    c = (slice(max(0, ys[0] - m), ys[-1] + m + 1), slice(max(0, xs[0] - m), xs[-1] + m + 1))
+    b, ac, rgb = plein[c], a[c], t[c][..., :3].astype(np.float32)
+    h, w = b.shape
+    d = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5) - cv2.distanceTransform(b, cv2.DIST_L2, 5)
+    rng = np.random.default_rng(int(p["variante"]) + 11)
+
+    def bruit(s):
+        n = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), s)
+        return n / max(1e-6, float(n.std()))
+    grain = 0.5 + largeur * 0.07
+    n1, n2 = bruit(grain), bruit(grain * 6)
+    bord = np.clip(0.5 - (d + (n1 * 0.25 + n2 * 0.15) * largeur) / largeur, 0, 1)
+    if p["gouttes"] > 0:
+        seuil = 2.6 - 1.7 * p["gouttes"] / 100 + np.maximum(d, 0) / portee * 1.15
+        go = cv2.GaussianBlur((n1 > seuil).astype(np.float32), (0, 0), max(0.5, grain * 0.7))
+        bord = np.maximum(bord, np.clip(go * 1.3, 0, 1) * 0.9 * (d > -largeur))
+    # couleur et opacité des lettres les plus proches, continuées hors du contour
+    _d, lien = cv2.distanceTransformWithLabels(1 - b, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    iy, ix = np.nonzero(b)
+    ou = np.zeros(int(lien.max()) + 1, np.int64)
+    ou[lien[iy, ix]] = np.arange(len(iy))
+    k = ou[lien]
+    dehors = b == 0
+    rgb[dehors] = rgb[iy[k], ix[k]][dehors]
+    opaque = cv2.erode(np.where(b > 0, ac, 1.0).astype(np.float32), np.ones((3, 3), np.uint8))
+    opaque = np.where(dehors, ac[iy[k], ix[k]], np.where(d > -2, np.maximum(ac, 0.5), opaque))
+    opaque = np.where(np.abs(d) <= 2, np.maximum(opaque, cv2.dilate(ac, np.ones((5, 5), np.uint8))), opaque)
+    toute = t[..., :3].astype(np.float32).copy()
+    alpha = np.zeros(a.shape, np.float32)
+    toute[c] = rgb
+    alpha[c] = bord * opaque * 255
+    return _sortie(toute, t, alpha)
+
+
 # ------------------------------------------------------------------ bordures
 def bordure(t: np.ndarray, p: dict) -> np.ndarray:
     """Bordure dessinée dans l'image (la taille de l'image ne change pas) : Polaroid (bas plus large), cadre simple,
@@ -524,4 +574,4 @@ def bordure(t: np.ndarray, p: dict) -> np.ndarray:
 
 FONCTIONS = {"demi_teinte": demi_teinte, "vhs": vhs, "pellicule": pellicule, "pixel_art": pixel_art,
              "aquarelle": aquarelle, "huile": huile, "croquis": croquis, "bd": bd, "miniature": miniature,
-             "reflet": reflet, "rayons": rayons, "fuites": fuites, "bordure": bordure}
+             "reflet": reflet, "rayons": rayons, "fuites": fuites, "bombe": bombe, "bordure": bordure}

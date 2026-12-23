@@ -648,6 +648,7 @@ class Document(QObject):
         self._fusion: QImage | None = None
         self.cible_masque = False           # outils de peinture sur le masque du calque choisi (panneau)
         self.reperes: list = []              # repères : (« h » ou « v », position en pixels) ; hors Annuler
+        self.marques: list = []              # défauts entourés (outil Marque) : ni dans l'image, ni dans le fichier
         self.plans: list = []                # plans de travail : [nom, x, y, largeur, hauteur] ; hors Annuler
         self.dpi: float = 72.0               # résolution (points par pouce), gardée dans les fichiers
         self.mode: str = "rvb"               # « rvb » ou « gris » (niveaux de gris : l'image vue et enregistrée)

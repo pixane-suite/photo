@@ -788,6 +788,7 @@ class CreationMixin(RetouchePlusMixin):
         ajouter("Image", tr("Photo d'identité…"), self.photo_identite, "a_identite")
         ajouter("Image", tr("Vectoriser…"), self.vectoriser, "a_vectoriser")
         ajouter("Édition", tr("Coller en perspective…"), self.coller_perspective, "a_coller_persp")
+        ajouter("Calque", tr("Récupérer un lettrage…"), self.recuperer_lettrage, "a_lettrage")
         ajouter("Calque", tr("Double exposition…"), self.double_exposition, "a_double_expo")
         ajouter("IA", tr("Retouche du visage (IA)…"), lambda: self.ia_visage(False), "a_ia_visage",
                 tr("Retouche portrait…"))
@@ -796,6 +797,29 @@ class CreationMixin(RetouchePlusMixin):
         self._persp_coller = None
         self._retouche_plus(ajouter)
         self._instantanes_ui()
+
+    # ---------------------------------------------------------- récupérer un lettrage
+    def recuperer_lettrage(self):
+        """Le titre ou le logo entouré par la sélection devient un calque SVG net, à la même place."""
+        if not self.doc:
+            return
+        from .lettrage_fenetre import DialogueLettrage, etat_pose, zone_de
+        titre = tr("Récupérer un lettrage")
+        z = None if self.doc.selection_vide() else zone_de(self.doc)
+        if z is None:
+            QMessageBox.information(self, titre, tr(
+                "Entourez d'abord le titre ou le logo avec une sélection (rectangle, lasso…), sans prendre trop d'autres "
+                "choses, puis relancez cette commande."))
+            return
+        rgb, dedans, x, y = z
+        if min(rgb.shape[:2]) < 8:
+            return
+        d = DialogueLettrage(rgb, dedans, self)
+        if d.exec() and d.resultat is not None:
+            from .fenetre import CommandeEtat
+            self.historique.push(CommandeEtat(self.doc, self.doc.etat(),
+                                              etat_pose(self.doc, d.resultat, x, y, tr("Lettrage")), titre))
+        d.deleteLater()
 
     # ---------------------------------------------------------- vectoriser
     def vectoriser(self):
