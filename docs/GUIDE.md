@@ -808,6 +808,9 @@ Deux cadres apparaissent sur la photo :
   par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée).
   Sans SAM 3.1 installé : pas de vérification.
+- **Pas d'autre image collée à côté** : il arrive que l'IA ne prolonge pas la photo et dessine une image sans rapport, avec
+  une coupure nette. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
+  « imparfaite, à vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
 - **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
@@ -877,8 +880,9 @@ l'image d'origine simplement agrandie, et les couleurs restent celles de l'origi
 **0,25**, car sur du texte Flux peut changer une lettre (vu en essai : « fig. 5 » devenu « ftp. 5 »). Pour un graphisme
 très simple, le mode **Rapide** suffit souvent.
 
-**Taches de couleur inventées** : si l'IA pose une petite tache d'une teinte que l'original n'a pas à cet endroit
-(miettes roses au bord d'une lèvre), sa couleur est ramenée toute seule à celle de l'original.
+**Taches de couleur inventées** : si l'IA pose une petite tache d'une teinte que l'original n'a pas à cet endroit,
+sa couleur est ramenée toute seule à celle de l'original. Un défaut déjà présent dans l'original (bloc JPEG au bord d'une
+lèvre) devient, lui, plus net avec le reste : *Part de l'original* l'adoucit.
 
 La fenêtre indique la taille finale avant de lancer ; pendant le calcul, la progression compte les morceaux.
 

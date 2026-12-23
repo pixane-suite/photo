@@ -21,7 +21,7 @@ Moteur.demarrer = lambda self, signaler=None: None
 Fenetre._moteur_en_echec = lambda self, *a: None
 lances = []
 Fenetre._lancer = lambda self, titre, sel, fab, apres=None, png=None, placer=None, **kw: lances.append(
-    dict(titre=titre, png=png, apres=apres, placer=placer))
+    dict(titre=titre, png=png, apres=apres, placer=placer, controler=kw.get("controler")))
 erreurs = []
 
 
@@ -133,6 +133,21 @@ f._installer_document(Document(calques=[Calque("Photo collée", qimage_rgba(flou
 f.ia_agrandir()
 verifier(tuple(c.abime) [2] >= 2 and tuple(c.abime)[3] >= 1, f"bord flou proposé d'office en bord abîmé {c.abime}")
 f._fin_agrandir()
+
+# 6. contrôle des propositions : une autre image collée à côté est refusée, un vrai prolongement est gardé
+from pixane import inventions, recettes
+recettes.sam_disponible = lambda: False
+inventions.nettoyer = lambda moteur, rgb, ajout, *a, **k: (rgb, True)
+lancer((0, 0, 150, 150))
+toile = np.asarray(Image.open(io.BytesIO(lances[-1]["png"])).convert("RGBA"))
+ajout_t = toile[:, :, 3] < 128
+collee = toile[:, :, :3].copy()
+collee[ajout_t] = [15, 20, 60]
+_i, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(collee)), None, lambda i: None)
+verifier(not bon, f"autre image collée à côté : refusée ({inventions.rupture(collee, ajout_t):.2f})")
+suite = toile[:, :, :3].copy()                             # la toile envoyée continue déjà les couleurs du bord
+_i, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(suite)), None, lambda i: None)
+verifier(bon, f"vrai prolongement : gardé ({inventions.rupture(suite, ajout_t):.2f})")
 
 # image sans vide : comportement d'avant (pas de message, bord abîmé utilisable)
 plein = np.full((200, 300, 3), 120, np.uint8)

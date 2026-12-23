@@ -777,6 +777,9 @@ Two frames appear on the photo:
   the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued). Without SAM 3.1 installed: no check.
+- **No other image stuck beside it**: sometimes the AI does not continue the photo and draws an unrelated image, with a
+  sharp cut. Such a proposal is discarded; if they are all like that, the first one is shown, marked as imperfect, to be
+  checked: then try *Extended background* if it is proposed, a description of the scenery, or a smaller addition.
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
@@ -842,6 +845,10 @@ enlarged, and the colours stay those of the original. Nothing to set: it is auto
 **Graphic image** (cover, logo, poster: mostly flat areas): Pixane Photo recognises it and suggests strength **0.25** right
 away, because on text Flux may change a letter (seen in a test: "fig. 5" became "ftp. 5"). For a very simple graphic,
 **Fast** mode is often enough.
+
+**Invented colour spots**: if the AI puts a small spot of a tint the original does not have at that place, its colour is
+brought back to that of the original by itself. A defect already in the original (a JPEG block at the edge of a lip) gets
+sharper with the rest: *Part of the original* softens it.
 
 The window shows the final size before starting; while computing, the progress counts the tiles.
 

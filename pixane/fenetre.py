@@ -4760,6 +4760,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 # pas mieux (Camélia Jordana « Facile », 11/12/2026)
                 if inventions.cadre_invente(rgb_sain[..., :3], propre):
                     bon = False
+                # une autre image collée à côté de la photo (montagne et faux titre, « Feet Don't Fail Me Now »)
+                if ajout.shape == propre.shape[:2] and inventions.autre_image(propre, ajout):
+                    bon = False
             except Annule:
                 raise
             except (ErreurMoteur, OSError):

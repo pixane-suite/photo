@@ -58,6 +58,9 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Agrandir** : une proposition où l'IA a collé une autre image à côté de la photo (au lieu de la prolonger) est écartée,
+  ou marquée « imparfaite, à vérifier » s'il n'y a pas mieux.
+
 - **Outil Déplacer** (souris, flèches, plusieurs calques) : un calque SVG, de forme, de pinceau ou un objet dynamique le
   reste (avant : il devenait une image et était flou à l'agrandissement suivant).
 - **Aligner, Répartir pendant un Ctrl+T pas encore validé** : la transformation est gardée, et le calque reste vectoriel.

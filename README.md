@@ -258,7 +258,9 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **Nouveaux panneaux** (menu Fenêtre) : **Navigateur** (toute la photo en vignette, le cadre rouge montre la partie
   visible : cliquez ou glissez pour vous y rendre, glissière de zoom) ; **Info** (sous la souris : position, couleur
   en RVB, TSV et hexadécimal ; taille de la sélection et de l'image) ; **Deuxième image** (une autre photo ouverte,
-  à côté, pour comparer ; *Même zoom* lui fait suivre le zoom de la photo).
+  à côté, pour comparer ; *Même zoom* lui fait suivre le zoom de la photo) ; **Aperçu en petit** (l'image à la taille
+  où elle sera vue : vignette d'une médiathèque comme Emby ou Plex, liste de vidéos, pochette, ou une autre taille ;
+  un nom d'artiste trop petit s'y voit tout de suite, et l'aperçu suit chaque changement).
 - **Écran d'accueil** : sans photo ouverte, *Nouvelle image*, *Ouvrir*, *Depuis le presse-papiers* et les fichiers
   récents en vignettes (un clic l'ouvre).
 - **Rechercher une commande** (Édition, **Ctrl+F**) : tapez quelques lettres (« flou », « pivoter droite »,
@@ -277,7 +279,8 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   Opacité, Dureté, Rayon…) se règle en glissant dessus à gauche ou à droite (Maj : plus vite, Ctrl : plus fin) ; le
   curseur devient une double flèche.
 - **Fichier changé ailleurs** : si un autre programme modifie le fichier d'une photo ouverte, Pixane propose de la
-  recharger (en prévenant si vos changements seraient perdus).
+  recharger (en prévenant si vos changements seraient perdus). Si vous gardez votre version, il vous prévient encore
+  avant de remplacer le fichier en enregistrant.
 
 ---
 
@@ -286,13 +289,22 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **Fichier > Ouvrir** (Ctrl+O) : JPG, PNG, TIFF, WebP, **AVIF**, **SVG**, BMP, les images **HDR** **.exr** (OpenEXR) et **.hdr**
   (Radiance), et les fichiers à calques **.piximg**, **.ora** et **.psd** (Photoshop).
   La photo est redressée selon son orientation d'appareil.
+- **Double-clic sur un fichier** (un .piximg dans l'Explorateur) quand Pixane Photo est déjà ouvert : il s'ouvre dans
+  un nouvel onglet de la fenêtre ouverte, qui passe au premier plan (pas de deuxième Pixane Photo).
+- **Ouvrir avec** : dans l'Explorateur, clic droit sur une image (JPG, PNG, SVG, PSD…) > Ouvrir avec > Pixane Photo
+  (case de l'installateur qui associe les .piximg ; Pixane Photo ne devient pas le programme par défaut des images).
 - **Fichiers RAW** des appareils photo (Canon .CR2 / .CR3, Nikon .NEF, Sony .ARW, .DNG, Fujifilm .RAF, Olympus
   .ORF, Panasonic .RW2, Pentax .PEF…) : ils s'ouvrent comme une photo, développés avec la balance des blancs de
   l'appareil (bibliothèque LibRaw) ; retouchez ensuite avec les réglages (Niveaux, Courbes, Balance…). Le RAW
   n'est jamais remplacé : **Enregistrer** propose un autre fichier (JPG, ou .piximg s'il y a des calques).
 - **SVG** (.svg, .svgz : logos, icônes) : c'est un dessin vectoriel, net à toutes les tailles ; Pixane Photo demande **à
-  quelle taille** l'ouvrir, puis il devient une image en pixels. Glissé sur une photo, il devient un calque dont le
-  grand côté fait la moitié de la photo. **Enregistrer** ne remplace jamais le dessin d'origine.
+  quelle taille** l'ouvrir, puis il devient une image en pixels. **Glissé sur une photo**, il devient un **calque SVG
+  vectoriel** dont le grand côté fait la moitié de la photo : le dessin est gardé tel quel dans le calque, et il est
+  redessiné **net à toutes les tailles** (Ctrl+T pour l'agrandir, le tourner, le déplacer ; l'aperçu est net
+  dès que la souris est lâchée, avant même de valider). On peut lui donner un style
+  de calque (contour, ombre, extrusion 3D…). Il reste vectoriel dans un projet **.piximg** et dans un enregistrement en
+  SVG ; *Pixelliser* en fait une image ordinaire (pour le peindre ou le gommer). **Enregistrer** ne remplace jamais le
+  dessin d'origine.
 - **Enregistrer** (Ctrl+S), **Enregistrer sous** (Ctrl+Maj+S) :
   - **.piximg** (projet Pixane Photo) : le format de Pixane Photo. Garde **tout** : calques (noms, ordre, visibilité, opacité,
     verrou), **textes modifiables** et **styles de calque modifiables**. Proposé d'office quand l'image a plusieurs calques ou un texte.
@@ -443,7 +455,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 
 | Action | Comment |
 |---|---|
-| Zoomer | Molette (autour du curseur), Ctrl++ / Ctrl+-, boutons loupe |
+| Zoomer (à l'endroit de la souris) | Molette, Ctrl++ / Ctrl+- ; boutons loupe : au milieu |
 | Ajuster à la fenêtre | Ctrl+0 |
 | Taille réelle (100 %) : un pixel de l'image = un pixel de l'écran | Ctrl+1 |
 | Déplacer la vue | Outil **Main** (H), ou maintenir **Espace** et glisser, ou glisser avec le **bouton du milieu** |
@@ -467,6 +479,10 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   et les écarts en x et y s'affichent dans la barre du haut. **Redresser** tourne la photo pour que cette ligne
   devienne horizontale (ou verticale si elle en est plus proche) et recadre les coins vides : tracez la règle le
   long d'un horizon penché, puis Redresser. Échap ou *Effacer* enlève la règle.
+- **Marque** (outil rangé avec la Pipette) : glissez un cadre autour d'un défaut pour le **montrer à l'assistant IA**.
+  Cliquez sur une marque pour écrire une note (« tache rose », « lettre abîmée ») ; Alt+clic l'enlève ; *Affichage >
+  Effacer les marques* les enlève toutes. L'assistant en reçoit la place exacte et la note. Les marques ne changent pas
+  l'image : elles ne sont ni exportées ni enregistrées dans le fichier.
 - **Magnétisme** (Ctrl+Maj+;, coché par défaut) : la sélection rectangle, le dégradé et les formes s'accrochent aux
   repères, aux bords de la photo et à la grille (si elle est affichée), à moins de 8 pixels d'écran.
 
@@ -771,6 +787,20 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   (montrée en violet : sinon une tache sombre resterait) ou un **bord de l'objet oublié** (en orange : l'IA le
   redessinerait), il les propose, cochés ; décochez ce que vous ne voulez pas, puis **Effacer**. La zone agrandie
   est une étape d'Annuler. « Ne plus analyser » : réglable dans Édition > Préférences > Intelligence artificielle.
+- **Fond granuleux** (papier aquarelle, pellicule, photo bruitée) : le grain d'à côté est remis dans chaque proposition
+  trop lisse, et une proposition **Texture d'à côté (sans IA)** est ajoutée (Effacer et Remplir) : les couleurs du
+  pourtour prolongées en douceur, et la texture prise juste à côté. Elle n'invente aucun objet. Sur une ligne de texte,
+  les lettres d'une ligne voisine très proche ne sont plus mordues.
+- **Aplat, dégradé, papier** (logo ou texte posé sur un fond lisse) : une proposition **Lisse (sans IA)** est ajoutée
+  (Effacer et Remplir). La zone est remplie par la surface la plus douce qui rejoint exactement le tour de la
+  sélection, puis le grain d'à côté est remis : ni tache, ni carré, ni marche de ton. C'est souvent la meilleure.
+- **Raccord de ton** : sur un tel fond, chaque proposition dont le ton ne rejoint pas celui d'à côté (zone un peu plus
+  sombre ou plus claire, qui dessine un trait au bord) est corrigée en douceur, sans perdre son détail. Pour un objet
+  lumineux (néon), prenez tout son halo dans la sélection. Là où l'IA déborde un peu de la sélection, le fond d'origine
+  est remis : pas de liseré autour de la zone.
+- **Halo d'un néon** : sur un fond sombre, le halo d'un objet lumineux qui dépasse de la sélection y est ajouté tout
+  seul avant le calcul (visible ; Ctrl+Z l'enlève). Seule la lueur douce est prise : un objet voisin (aile, main,
+  tissu) reste en dehors.
 
 ### Remplir (Maj+R)
 Redessine la zone peinte en rouge.
@@ -869,6 +899,9 @@ Deux cadres apparaissent sur la photo :
   par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée).
   Sans SAM 3.1 installé : pas de vérification.
+- **Pas d'autre image collée à côté** : il arrive que l'IA ne prolonge pas la photo et dessine une image sans rapport, avec
+  une coupure nette. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
+  « imparfaite, à vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
 - **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
@@ -879,7 +912,16 @@ Deux cadres apparaissent sur la photo :
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
-  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas.
+  si un objet touche le bord (il serait étiré) ; un titre, un cadre ou un disque **près** du bord ne l'empêche pas. Exception : sur un **bord
+  sombre** (pochette de nuit, fond noir granuleux) ou **presque uni** (papier d'une pochette scannée), elle est
+  proposée aussi (sauf si un objet touche ce bord) : l'IA y invente volontiers des objets ou un autre papier. La matière du bord (relief du papier, grain)
+  y est reprise **sans motif qui se répète**, le ton s'adoucit en s'éloignant de la photo (pas de traînée), et un bord assombri ou éclairci par le scan est ramené au ton pris un peu plus à l'intérieur.
+- **Photo très granuleuse** : l'IA reçoit la photo débruitée (sinon elle invente des formes dans le grain et laisse des
+  taches floues) ; la photo elle-même ne change pas, et le grain est remis dans la partie ajoutée.
+- **Description** : décrivez seulement le **décor** à prolonger (couleurs, matière, lumière). Ne nommez jamais une
+  personne ou un objet déjà sur la photo : l'IA en ajoute des copies sur les côtés. Laisser vide est souvent le mieux.
+- **Description** : décrivez seulement ce qui doit être là. Une négation (« sans personne », « no people ») est retirée
+  avant le calcul : l'IA ne sait pas la lire et y voyait une demande de personnages.
 - **Texte de la photo** (titre, nom d'une pochette) : il est caché à l'IA pendant le calcul, puis remis tel quel.
   L'IA ne le prolonge plus en faux mots dans l'ajout ; si elle en écrit quand même dans l'ajout, ils sont repérés et
   refaits (comme pour Effacer). Une proposition où l'IA a posé la photo dans un cadre (bord noir ou blanc) au lieu de
@@ -908,6 +950,7 @@ Augmente la définition (nombre de pixels) de la photo.
 | **Rapide** | | RealESRGAN seul : quelques secondes, mais peut donner un aspect lissé (« plastique ») |
 | **Facteur** | ×1,5 à ×4 (×2 par défaut) | Combien de fois plus grand |
 | **Force** (mode Net) | 0,10 à 0,60 (0,35 par défaut) | Liberté laissée à Flux : bas = fidèle à l'original, haut = plus de détails inventés |
+| **Part de l'original** | 0 à 100 (0 par défaut) | L'original simplement agrandi est mêlé au résultat de l'IA : 20 à 40 donne un rendu plus naturel, avec moins de petits détails inventés (visages) |
 
 **Comment régler la force** (mode Net) : RealESRGAN agrandit d'abord (fidèle mais un peu lisse), puis Flux repasse
 dessus pour redessiner les détails ; la force règle l'importance de ce 2e passage.
@@ -928,6 +971,10 @@ l'image d'origine simplement agrandie, et les couleurs restent celles de l'origi
 **0,25**, car sur du texte Flux peut changer une lettre (vu en essai : « fig. 5 » devenu « ftp. 5 »). Pour un graphisme
 très simple, le mode **Rapide** suffit souvent.
 
+**Taches de couleur inventées** : si l'IA pose une petite tache d'une teinte que l'original n'a pas à cet endroit,
+sa couleur est ramenée toute seule à celle de l'original. Un défaut déjà présent dans l'original (bloc JPEG au bord d'une
+lèvre) devient, lui, plus net avec le reste : *Part de l'original* l'adoucit.
+
 La fenêtre indique la taille finale avant de lancer ; pendant le calcul, la progression compte les morceaux.
 
 **Que faut-il traiter ?** (en haut de la fenêtre ; le dernier choix est retenu)
@@ -943,6 +990,12 @@ La fenêtre indique la taille finale avant de lancer ; pendant le calcul, la pro
 
 Pour le calque choisi : seul son contenu est envoyé à l'IA, et autour, le calque reste transparent. Avec l'option
 *nouveau calque*, le résultat arrive dans un calque au-dessus et l'original reste. Un calque verrouillé est refusé.
+
+**Petits textes et grain** : les petites lignes de texte (moins de 28 px de haut) sont agrandies nettement, sans être
+redessinées par l'IA, qui pouvait les rendre illisibles. Une image très granuleuse est d'abord débruitée, puis un grain de
+même force est remis sur le résultat : l'IA ne grossit plus le grain en taches (toute l'image ou un calque, aussi dans
+les Actions et le traitement par lot). Agrandir l'image remet aussi le grain
+de la photo dans la partie ajoutée.
 
 ### Sujet et arrière-plan
 Modèle **BiRefNet** (MIT, 444 Mo, installé avec le moteur IA ; s'il manque, menu **IA > Installer le moteur IA…**
@@ -1143,6 +1196,8 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
 
 - **Le plus simple : IA > Ouvrir Claude Code (piloter Pixane Photo)**. Claude Code s'ouvre dans un terminal, déjà branché :
   décrivez la retouche voulue. S'il n'est pas installé, Pixane Photo propose sa page d'installation.
+  Il s'ouvre toujours dans le même dossier, quelle que soit l'image ouverte, et y retrouve sa mémoire et ses conversations :
+  *Documents\Pixane Photo*, ou celui choisi dans **Préférences > Intelligence artificielle > Dossier de Claude Code**.
 - **Brancher une fois pour toutes** : **Préférences > Intelligence artificielle**, boutons **Brancher à Claude Code** et
   **Brancher à Claude Desktop** (puis relancez l'assistant). La case **Laisser un assistant IA piloter Pixane Photo** se
   coche en même temps ; décochez-la pour tout couper. L'installateur le propose aussi (case *Brancher Pixane Photo aux
@@ -1156,7 +1211,40 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   sélectionner (tout, rectangle, ellipse, inverser), recadrer, changer la taille, tourner, retourner, appliquer les
   **réglages** et les **filtres**, ajouter et régler des calques, ajouter un **texte**, utiliser les outils IA sans
   fenêtre (sélectionner le sujet, supprimer l'arrière-plan, Upscale, réduire le bruit), annuler et exporter une
-  copie. Pour **Effacer** et **Récupérer le fond**, la fenêtre des propositions s'ouvre : c'est vous qui choisissez.
+  copie. Pour **Effacer**, **Récupérer le fond**, **Remplir**, **Agrandir l'image**, **Modifier avec une consigne**,
+  **Coloriser**, **Netteté** et l'**Upscale d'un calque**, la fenêtre des propositions s'ouvre et **l'assistant choisit lui-même** : il regarde
+  toutes les propositions, vérifie les détails à 100 %, garde la plus propre, ou en demande d'autres (ou des variantes
+  d'une proposition). Si vous lui dites « c'est moi qui choisis », il vous laisse choisir dans la fenêtre.
+- **Sa façon de travailler** : il utilise **d'abord les outils de Pixane Photo** et regarde le résultat. Si ce n'est
+  toujours pas assez propre, il peut faire mieux par ses propres moyens sur votre PC (Claude Code, par exemple, avec un
+  petit programme), puis il remet le résultat dans l'image **comme un calque** : il reste annulable (Ctrl+Z) et il vous
+  dit ce qu'il a fait. Il ne touche jamais à vos fichiers d'origine.
+- **Pour une série d'images** (un dossier de pochettes, par exemple), il peut **enregistrer chaque résultat en projet**
+  Pixane Photo (.piximg : calques et textes gardés modifiables) puis **fermer l'image** avant de passer à la suivante.
+  Il ne remplace jamais un fichier qui existe déjà sans que vous le lui demandiez.
+- Pendant qu'un calcul de l'IA tourne, il peut toujours **regarder** l'image et son état. La fenêtre des propositions
+  n'apparaît qu'une fois toutes les propositions prêtes, avec « l'assistant IA choisit » dans son titre : vous n'avez
+  rien à y faire.
+- **Montrez-lui un défaut** avec l'outil **Marque** : il en lit la place et votre note, le corrige, puis enlève la marque.
+- Il peut **récupérer un titre** de l'image en calque vectoriel, et regarder l'image **à la taille d'une vignette**.
+- Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
+  programme. Il n'enregistre jamais par-dessus un tel fichier sans vous le demander ou l'avoir rechargé.
+- Si la police demandée n'a pas la graisse voulue sur votre PC (par exemple Montserrat installée sans fichier
+  « Bold »), il en est prévenu et choisit une graisse qui existe.
+- **Titres nets à toutes les tailles** : il peut donner au texte un contour, une ombre, un fond arrondi (bandeau), le
+  courber ou le poser sur une ligne (diagonale, vague) ; poser un **style de calque** sur n'importe quel calque
+  (contour, ombre, **extrusion 3D**, lueur, biseau, dégradé, styles tout prêts) ; dessiner un **rectangle arrondi**
+  avec un remplissage et un contour de couleurs différentes, une étoile ou un polygone ; importer un **SVG en calque
+  vectoriel**. Tout reste modifiable, et vous pouvez ensuite agrandir ces calques (Ctrl+T) sans perdre de netteté.
+- Pour les textes, il connaît les **graisses** de chaque police (Light, Regular, Medium, Bold…) et peut viser une
+  **hauteur des capitales** précise. Pour une pochette carrée posée dans une image 16:9, il peut **prolonger le calque
+  jusqu'aux bords** sans changer la taille de l'image.
+- Il travaille aussi **calque par calque** : transformer un calque (taille, place, rotation, miroir, comme Ctrl+T ;
+  « tout visible » ou « remplir l'image »), faire un **Upscale d'un seul calque** puis le remettre aux proportions de
+  l'image, changer la **taille de la zone de travail** sans étirer, **modifier un texte** existant (police, taille,
+  couleur, espacement des lettres, interligne, alignement), supprimer, monter, descendre ou renommer un calque,
+  **importer une image** comme calque, **copier un calque** vers une autre image ouverte, dessiner une ligne, un
+  rectangle ou une ellipse, voir une **zone à 100 %** ou un calque seul. Il connaît la liste de vos polices.
 - **Tout reste sous votre contrôle** : chaque changement va dans l'historique (Ctrl+Z) et dans le panneau
   **Changements de l'assistant**. **Garder** les accepte tous ; **Tout refuser** remet l'image comme elle était
   avant le premier changement (Ctrl+Y les retrouve si vous changez d'avis).
@@ -1326,10 +1414,11 @@ calque…**. La photo montre le résultat en direct ; **OK** garde le style (une
 | **Incrustation dégradé** | Recouvre le calque d'un dégradé linéaire ou radial, angle et échelle au choix ; un clic sur le dégradé ouvre l'éditeur de dégradé (plusieurs couleurs, opacité) |
 | **Incrustation de motif** | Recouvre le calque d'un motif de la bibliothèque, répété (mode, opacité, échelle de 10 à 1000 %) |
 | **Ombre au sol** | Pour un objet détouré : ombre couchée sur le sol, en perspective, nette au pied et floue au bout. **Tirez le point rond sur la photo** pour choisir sa direction et sa longueur |
+| **Extrusion 3D** | Volume plein derrière le calque, pour les titres « 3D » de dessin animé : profondeur, direction, couleur près des lettres et couleur au fond (dégradé de l'une à l'autre). Case **Partir du contour** : le volume suit aussi le contour extérieur |
 
 - **Styles tout prêts** (en haut) : Ombre douce, Ombre réaliste, Ombre au sol, Autocollant, Contour noir, Contour
   seul, Néon, Or, Chrome, Relief, Gravé, Feu, Bonbon, Verre, Ombre longue, Contour double, Arc-en-ciel, Glitch,
-  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré. Les vignettes sont calculées **sur votre calque**. Un
+  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré, Titre 3D (contour, extrusion et ombre). Les vignettes sont calculées **sur votre calque**. Un
   clic l'essaie, puis chaque effet reste réglable.
 - **Dernier style retenu** : sur un calque sans style, la fenêtre s'ouvre avec le dernier style validé par OK (**Tout
   enlever** : repartir de zéro ; **Annuler** : rien ne change). Un effet ajouté reprend ses derniers réglages.
@@ -1809,6 +1898,13 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
 - **Image > Vectoriser…** : le calque (un logo, un dessin, un texte scanné) devient des formes vectorielles, en
   couleurs ou en noir et blanc, plus ou moins détaillées, avec un aperçu. OK le pose dans un nouveau calque ;
   *Enregistrer le SVG…* garde le fichier vectoriel (il s'agrandit sans flou, pour une découpe ou une impression).
+- **Calque > Récupérer un lettrage…** : entourez un titre ou un logo de l'image avec une sélection (en gardant un peu de
+  fond autour) : ses lettres deviennent un **calque vectoriel**, à la même place, net à toutes les tailles (Ctrl+T), que
+  l'on peut recolorer ou habiller d'un style de calque. Sans IA : le tracé est celui de l'image, rien n'est inventé.
+  Réglages, avec aperçu : couleur des lettres (trouvée toute seule), teintes acceptées (lettres usées ou en dégradé),
+  épaisseur, lissage (image très compressée), taches à enlever. Idéal pour des lettres d'une seule couleur ; un contour
+  ou une ombre d'une autre couleur se récupère à part, en choisissant sa couleur. L'image dessous ne change pas : pour
+  enlever l'ancien titre, utilisez *Effacer*.
 - **Édition > Coller en perspective…** (point de fuite) : copiez une image (Ctrl+C), puis tirez ses 4 coins sur une
   surface vue de biais (mur, écran, affiche, façade) ; Entrée : l'image s'y pose en suivant la perspective, dans un
   nouveau calque.
@@ -1925,7 +2021,10 @@ direct, calque choisi, dans la sélection s'il y en a une, une étape dans Annul
   points, angle), **Cassette VHS** (couleurs décalées, lignes de balayage, bruit), **Pellicule ancienne** (couleurs
   passées vers le sépia, grain, rayures et poussières), **Pixel art** (taille des pixels, nombre de couleurs).
 - **Peinture** : **Aquarelle** (aplats doux, grain du papier), **Peinture à l'huile** (taille de la touche, relief),
-  **Croquis au crayon** (gris ou crayons de couleur), **Bande dessinée** (quelques teintes et contours noirs).
+  **Croquis au crayon** (gris ou crayons de couleur), **Bande dessinée** (quelques teintes et contours noirs),
+  **Bord de bombe ou de fusain** (sur un calque transparent : texte, logo, forme : le contour devient irrégulier, avec
+  des gouttelettes autour ; largeur du bord, quantité et distance des gouttelettes ; *Variante* change le hasard. Un
+  texte ou un SVG devient alors une image : dupliquez d'abord le calque pour garder l'original modifiable).
 - **Lumière** : **Reflet d'objectif** (place de la source en %, taille, force), **Rayons de soleil** (les parties
   claires sont étirées depuis la source ; seuil, longueur), **Fuites de lumière** (taches de couleur venues d'un bord ;
   couleur, côté, variante).
