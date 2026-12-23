@@ -47,6 +47,14 @@ Prochain installateur : **numéro supérieur à 0.36.0**, sinon la mise à jour 
 - **Assistant IA : titres** : contour, ombre, fond arrondi, texte courbé ou sur une ligne (add_text / edit_text) ;
   nouvel outil layer_style (tous les styles de calque) ; draw_shape : rectangle arrondi (rayon), étoile, polygone,
   flèche, remplissage et contour de couleurs différentes ; import_layer d'un SVG en calque vectoriel.
+- **Récupérer un lettrage…** (menu Calque, et outil de l'assistant IA) : un titre ou un logo de l'image devient un calque
+  SVG net à toutes les tailles, à la même place ; sans IA, rien d'inventé.
+- **Outil Marque** : entourer un défaut, avec une note, pour le montrer à l'assistant IA (rien n'est ajouté à l'image).
+- **Aperçu en petit** (menu Fenêtre) : l'image à la taille d'une vignette (Emby, Plex, liste de vidéos, pochette).
+- **Upscale : Part de l'original** (mélange avec l'agrandissement simple) ; taches de couleur inventées retirées.
+- **Bord de bombe ou de fusain** (Filtres > Peinture) : contour irrégulier et gouttelettes pour un texte, un logo, un SVG.
+- **Fond prolongé** proposé bien plus souvent (titre, cadre ou disque près du bord), grain sans motif répété, ni traînée
+  ni lueur.
 
 ## Corrections
 

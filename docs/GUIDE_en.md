@@ -158,7 +158,9 @@ left, the chosen page on the right (the window opens again on the last section s
 - **New panels** (Window menu): **Navigator** (the whole photo as a thumbnail, the red frame shows the visible part:
   click or drag to go there, zoom slider); **Info** (under the mouse: position, colour in RGB, HSV and hex; size of
   the selection and of the image); **Second image** (another open photo, side by side, to compare; *Same zoom* makes
-  it follow the photo's zoom).
+  it follow the photo's zoom); **Small preview** (the image at the size it will be seen: thumbnail of a media library
+  such as Emby or Plex, video list, cover, or another size; an artist name that is too small shows at once, and the
+  preview follows every change).
 - **Start screen**: with no photo open, *New image*, *Open*, *From the clipboard* and the recent files as thumbnails
   (one click opens it).
 - **Search a command** (Edit, **Ctrl+F**): type a few letters ("blur", "rotate right", "lasso"); all the matching
@@ -368,6 +370,10 @@ left, the chosen page on the right (the window opens again on the last section s
   the angle and the x and y distances are shown in the top bar. **Straighten** rotates the photo so that this line
   becomes horizontal (or vertical if it is closer to it) and crops the empty corners: draw the ruler along a tilted
   horizon, then Straighten. Esc or *Clear* removes the ruler.
+- **Mark** (tool grouped with the Eyedropper): drag a box around a defect to **show it to the AI assistant**. Click a
+  mark to write a note ("pink stain", "damaged letter"); Alt+click removes it; *View > Clear the marks* removes them
+  all. The assistant gets the exact place and the note. The marks do not change the image: they are neither exported nor
+  saved in the file.
 - **Snap** (Ctrl+Shift+;, on by default): rectangle selection, gradient and shapes snap to guides, to the photo's
   edges and to the grid (when shown), within 8 screen pixels.
 
@@ -780,9 +786,10 @@ Two frames appear on the photo:
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
   option, made **without AI**, is added to the others: Pixane Photo itself continues the photo's background, row by row,
   with the same grain. No visible join or swirl, and it is instant. It does not appear if an object touches the
-  edge (it would be stretched); a title near the edge does not prevent it. Exception: on a **dark edge** (night cover,
+  edge (it would be stretched); a title, a frame or a disc **near** the edge does not prevent it. Exception: on a **dark edge** (night cover,
   grainy black background) or **nearly plain** (paper of a scanned cover), it is offered too (unless an object touches that edge): the AI tends to invent
-  objects or another paper there. The texture of the edge (paper relief, grain) is carried on, and an edge darkened or
+  objects or another paper there. The texture of the edge (paper relief, grain) is carried on **without a repeating
+  pattern**, the tone softens away from the photo (no streak), and an edge darkened or
   lightened by the scan is brought back to the tone taken a little further in.
 - **Very grainy photo**: the AI receives the photo denoised (otherwise it invents shapes in the grain and leaves blurry
   patches); the photo itself does not change, and the grain is put back into the added part.
@@ -816,6 +823,7 @@ Increases the resolution (number of pixels) of the photo.
 | **Fast** | | RealESRGAN only: a few seconds, but may look smoothed ("plastic") |
 | **Scale** | ×1.5 to ×4 (×2 by default) | How many times larger |
 | **Strength** (Sharp mode) | 0.10 to 0.60 (0.35 by default) | Freedom given to Flux: low = faithful to the original, high = more invented detail |
+| **Part of the original** | 0 to 100 (0 by default) | The original, simply enlarged, is mixed into the AI result: 20 to 40 looks more natural, with fewer small invented details (faces) |
 
 **How to set the strength** (Sharp mode): RealESRGAN first enlarges (faithful but a little smooth), then Flux goes
 over it to redraw the details; the strength sets how much this 2nd pass does.
@@ -1069,6 +1077,8 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   file unless you ask it to.
 - While an AI computation runs, it can still **look** at the image and its state. The proposals window only appears
   once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
+- **Show it a defect** with the **Mark** tool: it reads the place and your note, fixes it, then removes the mark.
+- It can **recover a title** of the image as a vector layer, and look at the image **at the size of a thumbnail**.
 - It can **stop an AI computation** in progress, and **reload** an image whose file was rewritten by another program. It
   never saves over such a file without asking you or reloading it first.
 - If the font asked for does not have the wanted weight on your PC (for example Montserrat installed without a "Bold"
@@ -1712,6 +1722,12 @@ Groups and adjustment layers have no pixels: a message asks you to choose an ima
 - **Image > Vectorize…**: the layer (a logo, a drawing, a scanned text) becomes vector shapes, in colour or black and
   white, more or less detailed, with a preview. OK puts it in a new layer; *Save the SVG…* keeps the vector file (it
   can be enlarged without blur, for cutting or printing).
+- **Layer > Recover a lettering…**: select a title or a logo of the image (keeping a little background around it): its
+  letters become a **vector layer**, at the same place, sharp at any size (Ctrl+T), which can be recoloured or given a
+  layer style. No AI: the outline is the one of the image, nothing is invented. Settings, with a preview: colour of the
+  letters (found automatically), accepted shades (worn or graded letters), thickness, smoothing (very compressed image),
+  specks to remove. Best for letters of one colour; an outline or a shadow of another colour is recovered separately,
+  by choosing its colour. The image below does not change: to remove the old title, use *Erase*.
 - **Edit > Paste in perspective…** (vanishing point): copy an image (Ctrl+C), then drag its 4 corners onto a surface
   seen at an angle (wall, screen, poster, façade); Enter: the image is placed there following the perspective, in a
   new layer.
@@ -1826,7 +1842,10 @@ selection if there is one, one step in Undo. They also work on a mask.
   (shifted colours, scan lines, noise), **Old film** (colours faded towards sepia, grain, scratches and dust),
   **Pixel art** (pixel size, number of colours).
 - **Painting**: **Watercolour** (soft flat areas, paper grain), **Oil painting** (brush stroke size, relief),
-  **Pencil sketch** (graphite or coloured pencils), **Comic book** (a few tones and black outlines).
+  **Pencil sketch** (graphite or coloured pencils), **Comic book** (a few tones and black outlines),
+  **Spray or charcoal edge** (on a transparent layer: text, logo, shape: the outline becomes irregular, with droplets
+  around it; edge width, amount and distance of the droplets; *Variant* changes the randomness. A text or an SVG then
+  becomes an image: duplicate the layer first to keep an editable original).
 - **Light**: **Lens flare** (source position in %, size, strength), **Sun rays** (bright areas are stretched from the
   source; threshold, length), **Light leaks** (colour patches coming from an edge; colour, side, variant).
 - **Miniature effect**: a sharp band (adjustable height and width), the rest blurred and the colours more vivid: the

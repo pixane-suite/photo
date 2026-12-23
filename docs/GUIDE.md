@@ -167,7 +167,9 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 - **Nouveaux panneaux** (menu Fenêtre) : **Navigateur** (toute la photo en vignette, le cadre rouge montre la partie
   visible : cliquez ou glissez pour vous y rendre, glissière de zoom) ; **Info** (sous la souris : position, couleur
   en RVB, TSV et hexadécimal ; taille de la sélection et de l'image) ; **Deuxième image** (une autre photo ouverte,
-  à côté, pour comparer ; *Même zoom* lui fait suivre le zoom de la photo).
+  à côté, pour comparer ; *Même zoom* lui fait suivre le zoom de la photo) ; **Aperçu en petit** (l'image à la taille
+  où elle sera vue : vignette d'une médiathèque comme Emby ou Plex, liste de vidéos, pochette, ou une autre taille ;
+  un nom d'artiste trop petit s'y voit tout de suite, et l'aperçu suit chaque changement).
 - **Écran d'accueil** : sans photo ouverte, *Nouvelle image*, *Ouvrir*, *Depuis le presse-papiers* et les fichiers
   récents en vignettes (un clic l'ouvre).
 - **Rechercher une commande** (Édition, **Ctrl+F**) : tapez quelques lettres (« flou », « pivoter droite »,
@@ -386,6 +388,10 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   et les écarts en x et y s'affichent dans la barre du haut. **Redresser** tourne la photo pour que cette ligne
   devienne horizontale (ou verticale si elle en est plus proche) et recadre les coins vides : tracez la règle le
   long d'un horizon penché, puis Redresser. Échap ou *Effacer* enlève la règle.
+- **Marque** (outil rangé avec la Pipette) : glissez un cadre autour d'un défaut pour le **montrer à l'assistant IA**.
+  Cliquez sur une marque pour écrire une note (« tache rose », « lettre abîmée ») ; Alt+clic l'enlève ; *Affichage >
+  Effacer les marques* les enlève toutes. L'assistant en reçoit la place exacte et la note. Les marques ne changent pas
+  l'image : elles ne sont ni exportées ni enregistrées dans le fichier.
 - **Magnétisme** (Ctrl+Maj+;, coché par défaut) : la sélection rectangle, le dégradé et les formes s'accrochent aux
   repères, aux bords de la photo et à la grille (si elle est affichée), à moins de 8 pixels d'écran.
 
@@ -812,10 +818,10 @@ Deux cadres apparaissent sur la photo :
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
   proposition de plus, faite **sans IA**, s'ajoute aux autres : Pixane Photo continue lui-même le fond de la photo,
   ligne par ligne, avec le même grain. Aucun raccord ni tourbillon visible, et c'est instantané. Elle n'apparaît pas
-  si un objet touche le bord (il serait étiré) ; un titre près du bord ne l'empêche pas. Exception : sur un **bord
+  si un objet touche le bord (il serait étiré) ; un titre, un cadre ou un disque **près** du bord ne l'empêche pas. Exception : sur un **bord
   sombre** (pochette de nuit, fond noir granuleux) ou **presque uni** (papier d'une pochette scannée), elle est
   proposée aussi (sauf si un objet touche ce bord) : l'IA y invente volontiers des objets ou un autre papier. La matière du bord (relief du papier, grain)
-  y est reprise, et un bord assombri ou éclairci par le scan est ramené au ton pris un peu plus à l'intérieur.
+  y est reprise **sans motif qui se répète**, le ton s'adoucit en s'éloignant de la photo (pas de traînée), et un bord assombri ou éclairci par le scan est ramené au ton pris un peu plus à l'intérieur.
 - **Photo très granuleuse** : l'IA reçoit la photo débruitée (sinon elle invente des formes dans le grain et laisse des
   taches floues) ; la photo elle-même ne change pas, et le grain est remis dans la partie ajoutée.
 - **Description** : décrivez seulement le **décor** à prolonger (couleurs, matière, lumière). Ne nommez jamais une
@@ -850,6 +856,7 @@ Augmente la définition (nombre de pixels) de la photo.
 | **Rapide** | | RealESRGAN seul : quelques secondes, mais peut donner un aspect lissé (« plastique ») |
 | **Facteur** | ×1,5 à ×4 (×2 par défaut) | Combien de fois plus grand |
 | **Force** (mode Net) | 0,10 à 0,60 (0,35 par défaut) | Liberté laissée à Flux : bas = fidèle à l'original, haut = plus de détails inventés |
+| **Part de l'original** | 0 à 100 (0 par défaut) | L'original simplement agrandi est mêlé au résultat de l'IA : 20 à 40 donne un rendu plus naturel, avec moins de petits détails inventés (visages) |
 
 **Comment régler la force** (mode Net) : RealESRGAN agrandit d'abord (fidèle mais un peu lisse), puis Flux repasse
 dessus pour redessiner les détails ; la force règle l'importance de ce 2e passage.
@@ -869,6 +876,9 @@ l'image d'origine simplement agrandie, et les couleurs restent celles de l'origi
 **Image graphique** (pochette, logo, affiche : surtout des aplats) : Pixane Photo le reconnaît et propose d'office la force
 **0,25**, car sur du texte Flux peut changer une lettre (vu en essai : « fig. 5 » devenu « ftp. 5 »). Pour un graphisme
 très simple, le mode **Rapide** suffit souvent.
+
+**Taches de couleur inventées** : si l'IA pose une petite tache d'une teinte que l'original n'a pas à cet endroit
+(miettes roses au bord d'une lèvre), sa couleur est ramenée toute seule à celle de l'original.
 
 La fenêtre indique la taille finale avant de lancer ; pendant le calcul, la progression compte les morceaux.
 
@@ -1120,6 +1130,8 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
 - Pendant qu'un calcul de l'IA tourne, il peut toujours **regarder** l'image et son état. La fenêtre des propositions
   n'apparaît qu'une fois toutes les propositions prêtes, avec « l'assistant IA choisit » dans son titre : vous n'avez
   rien à y faire.
+- **Montrez-lui un défaut** avec l'outil **Marque** : il en lit la place et votre note, le corrige, puis enlève la marque.
+- Il peut **récupérer un titre** de l'image en calque vectoriel, et regarder l'image **à la taille d'une vignette**.
 - Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
   programme. Il n'enregistre jamais par-dessus un tel fichier sans vous le demander ou l'avoir rechargé.
 - Si la police demandée n'a pas la graisse voulue sur votre PC (par exemple Montserrat installée sans fichier
@@ -1791,6 +1803,13 @@ Les groupes et calques de réglage n'ont pas de pixels : un message invite à ch
 - **Image > Vectoriser…** : le calque (un logo, un dessin, un texte scanné) devient des formes vectorielles, en
   couleurs ou en noir et blanc, plus ou moins détaillées, avec un aperçu. OK le pose dans un nouveau calque ;
   *Enregistrer le SVG…* garde le fichier vectoriel (il s'agrandit sans flou, pour une découpe ou une impression).
+- **Calque > Récupérer un lettrage…** : entourez un titre ou un logo de l'image avec une sélection (en gardant un peu de
+  fond autour) : ses lettres deviennent un **calque vectoriel**, à la même place, net à toutes les tailles (Ctrl+T), que
+  l'on peut recolorer ou habiller d'un style de calque. Sans IA : le tracé est celui de l'image, rien n'est inventé.
+  Réglages, avec aperçu : couleur des lettres (trouvée toute seule), teintes acceptées (lettres usées ou en dégradé),
+  épaisseur, lissage (image très compressée), taches à enlever. Idéal pour des lettres d'une seule couleur ; un contour
+  ou une ombre d'une autre couleur se récupère à part, en choisissant sa couleur. L'image dessous ne change pas : pour
+  enlever l'ancien titre, utilisez *Effacer*.
 - **Édition > Coller en perspective…** (point de fuite) : copiez une image (Ctrl+C), puis tirez ses 4 coins sur une
   surface vue de biais (mur, écran, affiche, façade) ; Entrée : l'image s'y pose en suivant la perspective, dans un
   nouveau calque.
@@ -1907,7 +1926,10 @@ direct, calque choisi, dans la sélection s'il y en a une, une étape dans Annul
   points, angle), **Cassette VHS** (couleurs décalées, lignes de balayage, bruit), **Pellicule ancienne** (couleurs
   passées vers le sépia, grain, rayures et poussières), **Pixel art** (taille des pixels, nombre de couleurs).
 - **Peinture** : **Aquarelle** (aplats doux, grain du papier), **Peinture à l'huile** (taille de la touche, relief),
-  **Croquis au crayon** (gris ou crayons de couleur), **Bande dessinée** (quelques teintes et contours noirs).
+  **Croquis au crayon** (gris ou crayons de couleur), **Bande dessinée** (quelques teintes et contours noirs),
+  **Bord de bombe ou de fusain** (sur un calque transparent : texte, logo, forme : le contour devient irrégulier, avec
+  des gouttelettes autour ; largeur du bord, quantité et distance des gouttelettes ; *Variante* change le hasard. Un
+  texte ou un SVG devient alors une image : dupliquez d'abord le calque pour garder l'original modifiable).
 - **Lumière** : **Reflet d'objectif** (place de la source en %, taille, force), **Rayons de soleil** (les parties
   claires sont étirées depuis la source ; seuil, longueur), **Fuites de lumière** (taches de couleur venues d'un bord ;
   couleur, côté, variante).
