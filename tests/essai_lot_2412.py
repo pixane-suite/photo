@@ -1,0 +1,301 @@
+"""Notes de l'assistant de Photo du 24/12/2026 : mélange de propositions, LaMa sur un morceau, question « Fichier modifié »
+pas posée pendant que l'assistant travaille, deux fenêtres de Pixane Photo (liaison reprise). Sans moteur IA.
+Usage : essai_lot_2412.py dossier_sortie"""
+import io
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sortie = Path(sys.argv[1])
+sortie.mkdir(parents=True, exist_ok=True)
+os.environ["PIXANE_REGLAGES"] = "Pixane-essais-lot2412"
+os.environ["LOCALAPPDATA"] = str(sortie / "localappdata")
+RACINE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RACINE))
+import cv2
+import numpy as np
+from PIL import Image
+from PySide6.QtCore import QBuffer, QIODevice, QSettings, QTimer
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from pixane import assistant, inventions, melange, recettes
+from pixane.document import FORMAT_IMAGE, pil_vers_qimage, tableau
+from pixane.fenetre import Fenetre
+from pixane.moteur import Moteur
+
+erreurs = []
+
+
+def ok(cond, texte):
+    print(("ok  " if cond else "ÉCHEC ") + str(texte), flush=True)
+    if not cond:
+        erreurs.append(texte)
+
+
+# ------------------------------------------------------------ LaMa : petit morceau, pas l'image entière
+class FauxLama:
+    """Comme l'extension : réduit à 256 x 256, remplit, agrandit ; hors de la zone rien ne change."""
+    tailles = []
+
+    def envoyer_image(self, png):
+        self.png = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
+        return "x"
+
+    def executer(self, prompt, sorties, annuler, progres=None, nb=1):
+        rgb, z = self.png[..., :3], self.png[..., 3] < 128
+        self.tailles.append(rgb.shape[:2])
+        p = cv2.resize(VRAI[ORIGINE[0]:ORIGINE[0] + rgb.shape[0], ORIGINE[1]:ORIGINE[1] + rgb.shape[1]]
+                       if rgb.shape != VRAI.shape else VRAI, (256, 256), interpolation=cv2.INTER_AREA)
+        g = cv2.resize(p, (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_CUBIC)
+        t = io.BytesIO()
+        Image.fromarray(np.where(z[..., None], g, rgb)).save(t, "PNG")
+        return [("LaMa", t.getvalue())]
+
+
+H, W = 1024, 1820
+yy, xx = np.mgrid[:H, :W]
+VRAI = np.dstack([128 + 90 * np.sin(xx / 2.5), 128 + 90 * np.sin(yy / 3), np.full((H, W), 100.0)]).astype(np.uint8)
+zone = np.zeros((H, W), bool)
+zone[500:620, 60:150] = True
+ORIGINE = inventions.morceaux(zone)[0][0::2]
+sale = VRAI.copy()
+sale[zone] = 0
+m = FauxLama()
+r = inventions._lama(m, sale, zone, threading.Event(), None)
+entier = m.executer  # l'image entière, comme avant
+m.png = np.dstack([sale, np.where(zone, 0, 255).astype(np.uint8)])
+avant = np.asarray(Image.open(io.BytesIO(m.executer(None, None, None)[0][1])))
+e_avant = np.abs(avant[zone].astype(int) - VRAI[zone]).mean()
+e_apres = np.abs(r[zone].astype(int) - VRAI[zone]).mean()
+ok(m.tailles[0] == (256, 256) and e_apres < e_avant / 10, f"LaMa sur un morceau de {m.tailles[0]} : écart {e_avant:.1f} -> {e_apres:.1f}")
+ok((r[~zone] == sale[~zone]).all(), "hors de la zone : rien ne change")
+deux = zone.copy()
+deux[20:60, 1700:1810] = True
+ms = inventions.morceaux(deux)
+couvert = np.zeros_like(deux)
+for y0, y1, x0, x1 in ms:
+    couvert[y0:y1, x0:x1] = True
+ok(len(ms) == 2 and couvert[deux].all(), "deux endroits éloignés : deux morceaux, tout est couvert")
+grand = np.zeros((H, W), bool)
+grand[100:900, 100:900] = True
+ok(inventions.trop_grand(grand) and not inventions.trop_grand(zone), "grande zone : signalée (LaMa y serait flou)")
+poussiere = np.zeros((H, W), bool)
+poussiere[np.random.default_rng(1).integers(0, H, 300), np.random.default_rng(2).integers(0, W, 300)] = True
+c = np.zeros_like(poussiere)
+for y0, y1, x0, x1 in inventions.morceaux(poussiere):
+    c[y0:y1, x0:x1] = True
+ok(c[poussiere].all(), "beaucoup de petits endroits : tous couverts")
+
+# ------------------------------------------------------------ mélange
+rouge, vert = QImage(400, 200, FORMAT_IMAGE), QImage(400, 200, FORMAT_IMAGE)
+rouge.fill(QColor(200, 0, 0))
+vert.fill(QColor(0, 200, 0))
+g = tableau(melange.melanger(rouge, vert, melange.masque_cote(400, 200, "right")))
+ok(tuple(g[100, 150, :3]) == (200, 0, 0) and tuple(g[100, 250, :3]) == (0, 200, 0) and 80 < g[100, 200, 0] < 120, "moitié droite, fondu au milieu")
+g = tableau(melange.melanger(rouge, vert, melange.masque_zone(400, 200, 0, 50, 120, 80)))
+ok(tuple(g[90, 0, :3]) == (0, 200, 0) and tuple(g[90, 121, :3]) == (200, 0, 0) and tuple(g[49, 5, :3]) == (200, 0, 0), "zone : jusqu'au bord de l'image, rien en dehors")
+clair = QImage(400, 200, FORMAT_IMAGE)
+clair.fill(QColor(0, 0, 0, 0))
+g = tableau(melange.melanger(rouge, clair, melange.masque_cote(400, 200, "right")))
+ok(g[100, 200, 0] > 195 and 100 < g[100, 200, 3] < 156 and g[100, 390, 3] == 0, "transparence : pas de bord sombre")
+
+# ------------------------------------------------------------ matière 3D
+from pixane import matiere, styles
+bloc = np.zeros((300, 500, 4), np.uint8)
+bloc[80:200, 100:380] = 255
+q = pil_vers_qimage(Image.fromarray(bloc, "RGBA"))
+rendu = lambda **k: tableau(styles.rendre_style(q, styles.Style((styles.Effet.nouveau("matiere", **k),))).convertToFormat(FORMAT_IMAGE)).copy()
+for nom in matiere.MATIERES:
+    r = rendu(matiere=nom, usure=0)
+    ok(r[90:190, 110:370, 3].min() == 255 and r[205, 385, 3] == 255 and r[60, 90, 3] == 0 and r[90:190, 110:370, :3].std() > 2,
+       f"{nom} : face pleine, épaisseur en bas à droite, matière visible")
+a, b = rendu(), rendu(variante=2)
+ok((a == rendu()).all() and (a != b).any(), "même résultat à chaque fois ; une autre variante est différente")
+bouge = np.roll(bloc, (13, 21), (0, 1))
+r = tableau(styles.rendre_style(pil_vers_qimage(Image.fromarray(bouge, "RGBA")), styles.Style((styles.Effet.nouveau("matiere"),))).convertToFormat(FORMAT_IMAGE))
+ok(np.abs(r[113:200, 141:380].astype(int) - a[100:187, 120:359]).max() <= 2, "la matière suit le calque quand il bouge")
+r = rendu(usure=100, bord=20)
+ok((r[80:200, 100:380, 3] < 128).any() and rendu(teinter=100, couleur="#0000ff")[140, 240, 2] > 100, "usure : bords ébréchés ; teinte")
+bord = np.zeros((300, 500, 4), np.float32)
+bord[80:200, 100:380] = 255
+bord = np.dstack([np.zeros((300, 500, 1)), np.full((300, 500, 1), 255), np.zeros((300, 500, 1)), cv2.GaussianBlur(bord[..., 3], (0, 0), 1)]).astype(np.uint8)
+r = tableau(styles.rendre_style(pil_vers_qimage(Image.fromarray(bord, "RGBA")), styles.Style((styles.Effet.nouveau("matiere", profondeur=0),))).convertToFormat(FORMAT_IMAGE)).astype(int)
+ok((r[..., 1] - r[..., 0])[r[..., 3] > 20].max() < 25, "pas de liseré de la couleur du calque")
+s2 = styles.Style.depuis_json(styles.Style((styles.Effet.nouveau("matiere", grain=50),)).vers_json()).mis_a_l_echelle(2)
+ok(s2.effets[0].r("grain") == 100 and s2.effets[0].r("usure") == 25, "enregistré ; les tailles suivent l'agrandissement")
+
+# ------------------------------------------------------------ dans Pixane Photo, piloté
+Moteur.demarrer = lambda self, signaler=None: (_ for _ in ()).throw(Exception("moteur désactivé pour l'essai"))
+Fenetre._moteur_en_echec = lambda self, *a: None
+QSettings("Pixane", "Pixane-essais-lot2412").setValue(assistant.CLE, True)
+app = QApplication(sys.argv)
+f = Fenetre()
+f.resize(1300, 850)
+f.show()
+app.processEvents()
+srv = f.assistant.serveur
+
+
+def outil(nom, **a):
+    r = srv.traiter({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": nom, "arguments": a}})["result"]
+    return r["content"][0]["text"], r.get("isError", False)
+
+
+def tourner(s):
+    fin = time.time() + s
+    while time.time() < fin:
+        app.processEvents()
+        time.sleep(0.01)
+
+
+f.moteur.etat = "prêt"
+f.moteur.envoyer_image = lambda d: "essai.png"
+couleurs = [(30, 160, 30), (20, 180, 180), (220, 90, 40)]
+
+
+def executer(prompt, sorties, annuler, progres=None, morceaux=1):
+    for k, c in enumerate(couleurs):
+        b = QBuffer()
+        b.open(QIODevice.WriteOnly)
+        i = QImage(320, 200, QImage.Format_RGB32)
+        i.fill(QColor(*c))
+        i.save(b, "PNG")
+        yield f"Essai {k + 1}", bytes(b.data())
+
+
+f.moteur.executer = executer
+f.ia_nettete = lambda: f._lancer("Essai", False, lambda nom: ({}, ["x"]))
+outil("new_image", width=320, height=200, color="#808080")
+outil("add_text", text="ROC", x=160, y=100, size=90)
+t, e = outil("layer_style", effects=[{"type": "material", "material": "stone", "depth": 8, "wear": 40, "detail_size": 30, "angle": 120}, {"type": "drop_shadow", "distance": 10, "size": 8}])
+ok(not e and "matiere" in t, t[:90])
+t, e = outil("layer_style", effects=[{"type": "material", "material": "velvet"}])
+ok(e and "velvet" in t, "matière inconnue : refusée")
+outil("layer", action="flatten")
+t, e = outil("mix_proposals", left=1, right=2)
+ok(e and "No proposals" in t, "mélange sans fenêtre : message clair")
+outil("ai_sharpen")
+choix = f.choix_ouvert
+t, e = outil("mix_proposals", left=1, right=2, areas=[{"from": 3, "x": 100, "y": 50, "width": 60, "height": 60}])
+ok(not e and "proposal 4" in t and len(choix.images) == 4 and choix.vignettes.count() == 4, t[:110])
+t, e = outil("mix_proposals", left=1, right=9)
+ok(e and "from 1 to 4" in t, "numéro faux : refusé")
+t, e = outil("mix_proposals", base=1, areas=[{"from": 2, "x": 900, "y": 0, "width": 9, "height": 9}])
+ok(e and "outside" in t, "zone hors de l'image : refusée")
+
+# fenêtre Mélanger… de l'utilisateur
+d = melange.DialogueMelange(choix, choix)
+d.show()
+d.base.setCurrentIndex(0)
+d.autre.setCurrentIndex(1)
+ok(not d.b_ok.isEnabled(), "rien de pris : bouton éteint")
+d.ajouter_zone(200, 20, 80, 100)
+app.processEvents()
+d.grab().save(str(sortie / "melanger.png"))
+ok(d.b_ok.isEnabled() and d.vue.image.pixelColor(240, 70).red() == 20 and d.vue.image.pixelColor(20, 70).red() == 30, "cadre tiré : aperçu juste")
+d.ajouter_moitie("left")
+ok(d.vue.image.pixelColor(20, 70).red() == 20, "moitié gauche")
+d.vider()
+ok(not d.b_ok.isEnabled(), "Tout enlever")
+d.reject()
+choix.grab().save(str(sortie / "choix.png"))
+
+# fichier réécrit pendant que l'assistant travaille : pas de question, et rien n'est bloqué
+fichier = sortie / "base.png"
+Image.new("RGB", (320, 200), (10, 10, 200)).save(fichier)
+t, e = outil("pick_proposal", n=4)
+px = [f.doc.image.pixelColor(x, 80).getRgb()[:3] for x in (20, 130, 300)]
+ok(not e and px == [(30, 160, 30), (220, 90, 40), (20, 180, 180)], f"mélange appliqué : {px}")
+outil("open_image", file=str(fichier))
+demandes = []
+vraie = QMessageBox.question
+QMessageBox.question = staticmethod(lambda *a, **k: (demandes.append(a[2]), QMessageBox.No)[1])
+os.utime(fichier, (time.time() + 50, time.time() + 50))
+for _ in range(3):
+    f._fichiers_changes()
+ok(not demandes, "fichier réécrit, assistant au travail : pas de question")
+ok("changed_on_disk" in outil("read_state")[0], "l'assistant le voit (changed_on_disk)")
+f.assistant._dernier_outil = float("-inf")
+f._fichiers_changes()
+f._fichiers_changes()
+ok(len(demandes) == 1, "assistant parti : la question est posée")
+
+# question déjà à l'écran quand l'assistant arrive : fermée, puis reposée
+QMessageBox.question = vraie
+os.utime(fichier, (time.time() + 90, time.time() + 90))
+f.assistant._dernier_outil = float("-inf")
+vu = []
+QTimer.singleShot(400, lambda: vu.append((QApplication.activeModalWidget() is not None, outil("adjust", type="luminosite"), QApplication.activeModalWidget() is None)))
+f._fichiers_changes()
+f._fichiers_changes()
+ok(vu and vu[0][0] and vu[0][2] and f.doc in f.documents, "question ouverte : l'outil la ferme et passe")
+f.assistant._dernier_outil = float("-inf")
+QMessageBox.question = staticmethod(lambda *a, **k: (demandes.append(a[2]), QMessageBox.No)[1])
+f._fichiers_changes()
+f._fichiers_changes()
+ok(len(demandes) == 2, "elle est reposée après")
+QMessageBox.question = vraie
+
+# message simple / vraie question
+r = []
+QTimer.singleShot(300, lambda: r.append(outil("close_message")))
+QMessageBox.information(f, "Essai", "Rien à faire ici")
+ok(r and not r[0][1] and "Rien à faire ici" in r[0][0], f"close_message : {r}")
+
+
+def refuse():
+    r.append(outil("close_message"))
+    QApplication.activeModalWidget().done(int(QMessageBox.No.value))
+
+
+QTimer.singleShot(300, refuse)
+QMessageBox.question(f, "Essai", "Tout effacer ?")
+ok(r[1][1] and "Tout effacer" in r[1][0], "vraie question : laissée à l'utilisateur")
+
+# ------------------------------------------------------------ deux fenêtres de Pixane Photo
+fc = assistant.fichier_connexion()
+mien = json.loads(fc.read_text())
+autre = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+vivant = [autre.pid]
+fc.write_text(json.dumps({"port": 1, "jeton": "x", "pid": vivant[0]}))
+ok(assistant.processus_vivant(vivant[0]) and not assistant.processus_vivant(999999), "processus vivant / absent")
+tourner(2.6)
+ok(json.loads(fc.read_text())["pid"] == vivant[0], "autre fenêtre ouverte : elle garde la liaison")
+fini = {}
+
+
+def relais():
+    p = subprocess.Popen([sys.executable, str(RACINE / "pixane" / "relais_mcp.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    p.stdin.write(b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"read_state","arguments":{}}}\n')
+    p.stdin.flush()
+    fini["r"] = json.loads(p.stdout.readline())
+    p.stdin.close()
+    p.wait(10)
+
+
+autre.kill()
+autre.wait()
+fc.unlink()                                                  # comme une fenêtre qui se ferme
+th = threading.Thread(target=relais)
+th.start()
+fin = time.time() + 12
+while th.is_alive() and time.time() < fin:
+    tourner(0.05)
+ok(json.loads(fc.read_text())["port"] == mien["port"], "l'autre s'est fermée : liaison reprise")
+ok("open_images" in str(fini.get("r", {}).get("result")), "l'assistant n'a rien vu : sa demande a attendu la reprise")
+fc.write_text(json.dumps({"port": 1, "jeton": "x", "pid": os.getppid()}))
+srv.arreter()
+ok(fc.is_file(), "en se fermant, une fenêtre ne coupe pas l'autre")
+for d_ in f.documents:
+    d_.modifie = False
+f.close()
+QSettings("Pixane", "Pixane-essais-lot2412").clear()
+print("ERREURS :", erreurs or "aucune")
+sys.stdout.flush()
+from fin_essai import sortir
+sortir(1 if erreurs else 0)

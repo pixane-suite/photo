@@ -50,6 +50,13 @@ foule = [bloc(200, 260, 10 + 40 * i, 40 + 40 * i) for i in range(6)]
 verifier(p.a_retirer(foule + [bloc(200, 265, 400, 430), bloc(200, 250, 450, 480)], photo) is None, "foule continuée")
 z = p.a_retirer(foule + [bloc(200, 265, 400, 430), bloc(20, 380, 480, 580)], photo)
 verifier(z is not None and z[300, 500] and not z[230, 410], "foule : un grand personnage de plus est retiré")
+verifier(not any(p.demandes(t) for t in ("dark forest, no people", "mer calme, sans personnage", "empty street without anybody or people")),
+         "« no people », « sans personnage » : pas une demande")
+z = p.a_retirer(foule + [bloc(200, 265, 400, 430)], photo, decor=True)
+verifier(z is not None and z[230, 410] and not z[230, 20], "décor seul demandé : la foule n'est pas continuée")
+groupe = [bloc(100, 380, 10 + 60 * i, 60 + 60 * i) for i in range(5)]
+z = p.a_retirer(groupe + [bloc(100, 380, 420, 480)], photo)
+verifier(z is not None and z[300, 450] and not z[300, 30], "groupe de 5 musiciens : pas de sixième")
 c = p.cadres(bloc(100, 350, 450, 520) | bloc(10, 60, 370, 390), photo)
 verifier(c[330, 540] and not c[:, :350].any() and not c[200, 400], "cadre autour de chacun, jamais dans la photo")
 
@@ -86,6 +93,7 @@ class FauxMoteur:
 
 
 recettes.personnages = lambda image: ({"k": "chercher", "image": image}, {})
+recettes.supprimer = lambda image: ({"k": "agrandir", "image": image}, {})
 recettes.agrandir = lambda image, nb=1, texte="": ({"k": "agrandir", "image": image}, {})
 png = p._png(fond, ~photo)
 ev = threading.Event()
@@ -100,9 +108,9 @@ m = FauxMoteur([avec_homme(), fond])
 r, bon = p.controler(m, avec_homme(), png, ev)
 verifier(bon and r.max() < 100 and len(m.redessins) == 2 and (m.redessins[1][:, 350:] == 0).all(),
          "revenu : tout l'ajout est refait")
-m = FauxMoteur([avec_homme(), avec_homme()])
+m = FauxMoteur([avec_homme(), avec_homme(), avec_homme()])
 r, bon = p.controler(m, avec_homme(), png, ev)
-verifier(not bon and len(m.redessins) == 2, "toujours là après deux reprises : proposition écartée")
+verifier(not bon and len(m.redessins) == 3, "toujours là après deux reprises : proposition écartée")
 
 # ------------------------------------------------------------ couture
 e = np.full((40, 300), 20.0, np.float32)

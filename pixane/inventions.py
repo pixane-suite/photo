@@ -69,7 +69,58 @@ def personnes_dans(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading
     return (cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0) & zone
 
 
+LAMA = 256               # LaMa travaille toujours en 256 x 256 (extension comfyui-inpaint-nodes)
+FLOU_LAMA = 3.0          # morceau réduit plus que cela avant LaMa : la réparation se voit (carrés flous)
+
+
+def morceaux(zone: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Rectangles (y0, y1, x0, x1) à donner à LaMa, un par endroit à refaire (les voisins ensemble). Avant, il recevait
+    l'image entière : une petite réparation revenait en carrés flous de 4 à 8 pixels (manche de « Throne », bord de
+    « Can You Feel My Heart », 24/12/2026)."""
+    H, W = zone.shape
+    z = zone.astype(np.uint8)
+    for pas in (24, 48, 96, 192):
+        n, _e, stats, _c = cv2.connectedComponentsWithStats(cv2.dilate(z, np.ones((pas + 1, pas + 1), np.uint8)))
+        if n <= 9:
+            break
+    res = []
+    for x, y, w, h, _a in stats[1:]:
+        ys, xs = np.nonzero(z[y:y + h, x:x + w])
+        if not len(ys):
+            continue
+        y0, y1, x0, x1 = y + ys.min(), y + ys.max() + 1, x + xs.min(), x + xs.max() + 1
+        cote = max(y1 - y0, x1 - x0)
+        c = max(LAMA, cote + 2 * max(32, round(0.3 * cote)))      # carré, avec assez d'alentours
+
+        def place(a, b, n):
+            t = min(c, n)
+            d = min(max(0, (a + b - t) // 2), n - t)
+            return int(d), int(d + t)
+        res.append((*place(y0, y1, H), *place(x0, x1, W)))
+    return res
+
+
+def trop_grand(zone: np.ndarray) -> bool:
+    """LaMa y ferait une tache floue : la proposition passe après les autres."""
+    return any(max(y1 - y0, x1 - x0) > FLOU_LAMA * LAMA for y0, y1, x0, x1 in morceaux(zone))
+
+
 def _lama(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event, progres) -> np.ndarray | None:
+    """La zone refaite par LaMa, morceau par morceau ; rien ne change en dehors."""
+    out, reste = np.array(rgb[..., :3]), zone.copy()
+    for y0, y1, x0, x1 in morceaux(zone):
+        c = (slice(y0, y1), slice(x0, x1))
+        if not reste[c].any():
+            continue
+        r = _lama_un(moteur, np.ascontiguousarray(out[c]), reste[c], annuler, progres)
+        if r is None:
+            return None
+        out[c] = np.where(reste[c][..., None], r, out[c])
+        reste[c] = False
+    return out
+
+
+def _lama_un(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event, progres) -> np.ndarray | None:
     t = io.BytesIO()
     Image.fromarray(np.dstack([rgb, np.where(zone, 0, 255).astype(np.uint8)])).save(t, "PNG", compress_level=1)
     p, sorties = recettes.supprimer(moteur.envoyer_image(t.getvalue()))
@@ -97,6 +148,7 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     for m in (lt, pers):
         if m is not None:
             a_refaire |= m
+    bon = not trop_grand(a_refaire)
     out = rgb
     for _tour in range(TOURS):
         refait = _lama(moteur, out, a_refaire, annuler, progres)
@@ -110,7 +162,7 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
     reste = lettres_dans(out, zone)
     if reste is not None:
         out = fond_choix.boucher(out, reste)
-    return np.ascontiguousarray(out), True
+    return np.ascontiguousarray(out), bon
 
 
 FAUX_MOTS_MINI = 0.005   # part de l'image : moins, c'est un détail lu comme une lettre (bord d'un panneau vide)

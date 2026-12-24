@@ -662,6 +662,10 @@ avant de lancer.
   défaut, puis votre dernier réglage). Les variantes s'ajoutent aux vignettes (« Variante de 2 »…) : on peut
   toujours revenir à une proposition d'avant, ou repartir d'une variante. Même durée qu'une proposition (environ
   1 min chacune). Un gros défaut de forme (objet mal placé) ne se corrige qu'en poussant vers **Libre**.
+- **Mélanger…** : quand une proposition est réussie à gauche et une autre à droite, ou qu'un seul endroit est raté. Choisissez
+  **Partir de** et **Prendre dans**, puis une **moitié**, ou tirez un **cadre** sur l'image. Le mélange devient une
+  proposition de plus, tout de suite, sans nouveau calcul. Après *Agrandir l'image*, mélanger la gauche et la droite ne laisse
+  aucun raccord : la photo d'origine, au milieu, est la même partout. **Fondu** règle la douceur du passage.
 - **Garder ce résultat** : applique la version choisie (annulable par Ctrl+Z). La sélection (pinceau, lasso,
   rectangle) disparaît alors ; Ctrl+Z la fait revenir avec la photo d'avant.
 
@@ -806,7 +810,8 @@ Deux cadres apparaissent sur la photo :
 - **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
   a ajouté quelqu'un, l'endroit est redessiné sans lui, puis tout l'ajout si quelqu'un revient (environ une minute
   par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
-  de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée).
+  de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
+  **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
 - **Pas d'autre image collée à côté** : il arrive que l'IA ne prolonge pas la photo et dessine une image sans rapport, avec
   une coupure nette. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
@@ -1134,6 +1139,10 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
 - Pendant qu'un calcul de l'IA tourne, il peut toujours **regarder** l'image et son état. La fenêtre des propositions
   n'apparaît qu'une fois toutes les propositions prêtes, avec « l'assistant IA choisit » dans son titre : vous n'avez
   rien à y faire.
+- Pendant qu'il travaille (et 10 minutes après), la question « Fichier modifié… Le recharger ? » attend : elle ne le
+  bloque plus en votre absence. Avec deux fenêtres de Pixane Photo, il pilote la dernière ouverte ; si vous la fermez, il
+  retrouve l'autre tout seul.
+- Il peut **mélanger** plusieurs propositions (la gauche de l'une, la droite de l'autre, une zone d'une troisième).
 - **Montrez-lui un défaut** avec l'outil **Marque** : il en lit la place et votre note, le corrige, puis enlève la marque.
 - Il peut **récupérer un titre** de l'image en calque vectoriel, et regarder l'image **à la taille d'une vignette**.
 - Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
@@ -1324,10 +1333,11 @@ calque…**. La photo montre le résultat en direct ; **OK** garde le style (une
 | **Incrustation de motif** | Recouvre le calque d'un motif de la bibliothèque, répété (mode, opacité, échelle de 10 à 1000 %) |
 | **Ombre au sol** | Pour un objet détouré : ombre couchée sur le sol, en perspective, nette au pied et floue au bout. **Tirez le point rond sur la photo** pour choisir sa direction et sa longueur |
 | **Extrusion 3D** | Volume plein derrière le calque, pour les titres « 3D » de dessin animé : profondeur, direction, couleur près des lettres et couleur au fond (dégradé de l'une à l'autre). Case **Partir du contour** : le volume suit aussi le contour extérieur |
+| **Matière 3D** | Lettres ou formes en **pierre, marbre, métal brossé, or, bois, rouille** ou **sang** : relief, bord arrondi, usure des bords, épaisseur, lumière. Calculé par Pixane Photo, sans IA. **Taille des détails** : environ un tiers de la hauteur des lettres. **Variante** : un autre dessin de la même matière. **Teinte** : une autre couleur, avec les mêmes détails |
 
 - **Styles tout prêts** (en haut) : Ombre douce, Ombre réaliste, Ombre au sol, Autocollant, Contour noir, Contour
   seul, Néon, Or, Chrome, Relief, Gravé, Feu, Bonbon, Verre, Ombre longue, Contour double, Arc-en-ciel, Glitch,
-  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré, Titre 3D (contour, extrusion et ombre). Les vignettes sont calculées **sur votre calque**. Un
+  Rétro 80, Argent, Glace, Bande dessinée, Texte 3D, Texte 3D doré, Pierre, Marbre, Métal, Or massif, Bois, Rouille, Sang, Titre 3D (contour, extrusion et ombre). Les vignettes sont calculées **sur votre calque**. Un
   clic l'essaie, puis chaque effet reste réglable.
 - **Dernier style retenu** : sur un calque sans style, la fenêtre s'ouvre avec le dernier style validé par OK (**Tout
   enlever** : repartir de zéro ; **Annuler** : rien ne change). Un effet ajouté reprend ses derniers réglages.

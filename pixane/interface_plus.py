@@ -1061,6 +1061,10 @@ class InterfacePlusMixin:
     def _fichiers_changes(self):
         if self._question_fichier or self._taches or QApplication.activeModalWidget() is not None:
             return                                    # pas par-dessus un calcul ou une autre fenêtre : plus tard
+        # l'assistant IA travaille (et l'utilisateur est peut-être absent) : la fenêtre le bloquait (24/12/2026)
+        assistant = getattr(self, "assistant", None)
+        if assistant is not None and assistant.travaille():
+            return
         for doc in list(self.documents):
             if doc.chemin is None:
                 continue
@@ -1078,7 +1082,7 @@ class InterfacePlusMixin:
                 doc._mtime_vu = mt
                 continue
             doc._mtime_connu = mt
-            self._question_fichier = True
+            self._question_fichier, self._question_reportee = True, False
             try:
                 texte = tr("Le fichier « {nom} » a été modifié par un autre programme. Le recharger ?",
                            nom=Path(doc.chemin).name)
@@ -1088,6 +1092,9 @@ class InterfacePlusMixin:
                                          QMessageBox.No if doc.modifie else QMessageBox.Yes)
             finally:
                 self._question_fichier = False
+            if self._question_reportee:               # fermée par l'assistant qui se met au travail : reposée après
+                doc._mtime_connu = connu
+                return
             if r == QMessageBox.Yes and doc in self.documents:    # (déjà rechargé ou fermé par l'assistant ?)
                 self.recharger(doc)
             return

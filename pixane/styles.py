@@ -26,6 +26,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 
 from .degrades import table
 from .langue import tr
+from .matiere import MATIERES
 
 # ------------------------------------------------------------------ description des effets
 # Pour chaque type : nom affiché et réglages (clé, libellé, genre, valeur par défaut, minimum, maximum).
@@ -44,6 +45,7 @@ TYPES = {
     "motif": "Incrustation de motif",
     "ombre_sol": "Ombre au sol",
     "extrusion": "Extrusion 3D",
+    "matiere": "Matière 3D",
 }
 
 REGLAGES = {
@@ -142,10 +144,26 @@ REGLAGES = {
         ("profondeur", "Profondeur", "px", 12, 1, 400),
         ("avec_contour", "Partir du contour (si le calque en a un à l'extérieur)", "case", True),
     ],
+    "matiere": [
+        ("matiere", "Matière", "choix", "pierre", MATIERES),
+        ("opacite", "Opacité", "pourcent", 100),
+        ("grain", "Taille des détails", "px", 60, 4, 1000),
+        ("relief", "Relief de la surface", "pourcent", 100, 0, 300),
+        ("bord", "Bord arrondi", "px", 10, 0, 150),
+        ("usure", "Usure des bords", "pourcent", 25),
+        ("profondeur", "Épaisseur", "px", 16, 0, 200),
+        ("direction", "Direction de l'épaisseur", "angle", 315),
+        ("angle", "Angle de la lumière", "angle", 120),
+        ("global", "Lumière commune à tous les calques", "case", True),
+        ("altitude", "Hauteur de la lumière", "nombre", 40, 5, 90),
+        ("couleur", "Teinte", "couleur", "#4f7cff"),
+        ("teinter", "Force de la teinte", "pourcent", 0),
+        ("variante", "Variante", "nombre", 1, 1, 200),
+    ],
 }
 
 # ordre d'empilement (comme Photoshop) : sous le calque, puis dessus
-ORDRE = ["ombre_sol", "ombre", "lueur", "extrusion", "couleur", "degrade", "motif", "ombre_interne", "lueur_interne", "biseau", "contour"]
+ORDRE = ["ombre_sol", "ombre", "lueur", "extrusion", "couleur", "degrade", "motif", "matiere", "ombre_interne", "lueur_interne", "biseau", "contour"]
 SOUS = {"ombre_sol", "ombre", "lueur", "extrusion"}
 
 
@@ -570,6 +588,8 @@ def marge(style: Style) -> int:
             m = max(m, e.r("distance") + 2.2 * t + e.r("etendue") / 100 * t + 4)
         elif e.type in ("lueur", "contour", "biseau"):
             m = max(m, 1.6 * t + 4)
+        elif e.type == "matiere":
+            m = max(m, e.r("profondeur") + 4)
         elif e.type == "extrusion":
             m = max(m, e.r("profondeur") + max([c.r("taille") or 0 for c in style.effets if c.type == "contour"]
                                                + [0]) * 1.6 + 4)
@@ -604,9 +624,11 @@ def rendre_style(image: QImage, style: Style) -> QImage:
     actifs = [e for e in style.effets if e.actif]
     effets = sorted(actifs, key=lambda e: (ORDRE.index(e.type), -actifs.index(e)))
     contenu_pose = False
+    # matière 3D opaque : elle remplace les pixels du calque (sinon : liseré de leur couleur au bord des lettres)
+    remplace = any(e.type == "matiere" and e.r("opacite") >= 100 for e in actifs)
 
     def contenu():
-        a = A * style.remplissage
+        a = A * (0 if remplace else style.remplissage)
         acc[..., :3] = morceau[..., :3] * a[..., None] + acc[..., :3] * (1 - a[..., None])
         acc[..., 3] = a + acc[..., 3] * (1 - a)
 
@@ -614,6 +636,8 @@ def rendre_style(image: QImage, style: Style) -> QImage:
         if e.type not in SOUS and not contenu_pose:
             contenu()
             contenu_pose = True
+        if remplace and e.type in ("couleur", "degrade", "motif"):
+            continue
         op = (e.r("opacite") if e.r("opacite") is not None else 100) / 100
         if e.type == "ombre":
             poser(acc, _rgb(e.r("couleur")), _ombre(A, e) * op, e.r("mode"))
@@ -635,6 +659,12 @@ def rendre_style(image: QImage, style: Style) -> QImage:
             if tu is not None:        # motif répété depuis le coin de l'image (raccord entre calques)
                 pv = pavage(tu, A.shape[1], A.shape[0], int(X0), int(Y0)).astype(np.float32) / 255
                 poser(acc, pv[..., :3], A * op * pv[..., 3], e.r("mode"))
+        elif e.type == "matiere":
+            from .matiere import rendre
+            c_rgb, c_a, f_rgb, f_a = rendre(A, e, (float(x0 - X0), float(y0 - Y0)))
+            sous = c_a * (1 - f_a) * op
+            poser(acc, c_rgb, sous, "normal")
+            poser(acc, f_rgb, f_a * op, "normal")
         elif e.type == "ombre_interne":
             poser(acc, _rgb(e.r("couleur")), _ombre_interne(A, e) * op, e.r("mode"))
         elif e.type == "lueur_interne":
@@ -692,6 +722,13 @@ def styles_prets() -> list[tuple[str, Style]]:
         ("Titre 3D", _s(("contour", dict(couleur="#e8590c", taille=6)),
                         ("extrusion", dict(couleur="#e8590c", couleur_fin="#9c3600", profondeur=14)),
                         ("ombre", dict(distance=10, taille=16, opacite=45)))),
+        ("Pierre", _s(("matiere", dict(matiere="pierre")), ("ombre", dict(distance=22, taille=20, opacite=60)))),
+        ("Marbre", _s(("matiere", dict(matiere="marbre", grain=90, usure=8)), ("ombre", dict(distance=22, taille=20, opacite=55)))),
+        ("Métal", _s(("matiere", dict(matiere="metal", grain=80, usure=0, bord=7)), ("ombre", dict(distance=20, taille=16, opacite=60)))),
+        ("Or massif", _s(("matiere", dict(matiere="or", grain=80, usure=0, bord=9)), ("ombre", dict(distance=20, taille=16, opacite=60)))),
+        ("Bois", _s(("matiere", dict(matiere="bois", grain=70, usure=10, bord=6)), ("ombre", dict(distance=20, taille=16, opacite=55)))),
+        ("Rouille", _s(("matiere", dict(matiere="rouille", grain=60, usure=35, bord=7)), ("ombre", dict(distance=20, taille=16, opacite=60)))),
+        ("Sang", _s(("matiere", dict(matiere="sang", grain=70, usure=0, bord=16, profondeur=0, altitude=50)), ("ombre", dict(distance=4, taille=6, opacite=55)))),
         ("Contour seul", _s(("contour", dict(couleur="#ffffff", taille=3, position="centre")), remplissage=0.0)),
         ("Néon", _s(("couleur", dict(couleur="#ffffff")),
                     ("lueur_interne", dict(couleur="#00e5ff", taille=6, mode="normal", opacite=90)),

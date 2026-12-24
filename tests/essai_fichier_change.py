@@ -120,6 +120,7 @@ f.enregistrer()
 ok(textes and "autre programme" in textes[-1][0], "Ctrl+S : la question prévient")
 outil("add_text", text="essai", x=50, y=50)
 ok(f.doc.modifie, "changement pas enregistré")
+f.assistant._dernier_outil = float("-inf")        # l'assistant ne travaille plus : la question est permise
 f._fichiers_changes()
 ok(len(textes) == 1, "pas de question au premier tour (fichier peut-être en cours d'écriture)")
 f._fichiers_changes()
@@ -139,6 +140,7 @@ ok(e and len(f.documents) == 2 and couleur() == "#0000ff", "fichier illisible : 
 # vraie question à l'écran pendant que l'assistant recharge
 QMessageBox.question = vraie_question
 projet(a, "#ffff00")
+f.assistant._dernier_outil = float("-inf")
 f._fichiers_changes()
 QTimer.singleShot(500, lambda: textes.append(outil("reload_image")))
 f._fichiers_changes()

@@ -4737,6 +4737,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             m = affinage.masque_ajout(geo.taille, geo.marges, orig.shape[:2], max(geo.bande) * 1.5)
             affiner = lambda img, fin: self._affiner_agrandir(img, m, fin, lambda a: reaccorder(orig, a, geo))
         voulus = self.barre_agrandir.personnages.isChecked()
+        # description écrite qui ne parle que du décor : même la foule de la photo n'est pas continuée (24/12/2026)
+        decor = bool(texte) and texte != getattr(self, "_description_auto", None) and not voulus
 
         def sans_personnage(img: QImage, annuler, progres) -> tuple[QImage, bool]:
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
@@ -4747,15 +4749,16 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 if not voulus and recettes.sam_disponible():
                     propre, bon = personnages.controler(
                         self.moteur, rgb, png, annuler,
-                        lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide())
+                        lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide(),
+                        decor=decor)
                 # faux mots écrits dans l'ajout (« SRATTLE ROU3E » à côté d'un titre coupé par le bord, 10/12/2026)
                 from . import inventions
                 ajout = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[:, :, 3] < 128
                 if ajout.shape == propre.shape[:2]:
-                    propre2, _ok = inventions.nettoyer(
+                    propre2, net = inventions.nettoyer(
                         self.moteur, propre, ajout, annuler,
                         lambda i: progres(dict(i, etape=tr("Vérification : pas de faux mots"))), personnes=False)
-                    propre = propre2
+                    propre, bon = propre2, bon and net
                 # photo posée dans un cadre (noir, blanc) au lieu d'être prolongée : montrée seulement s'il n'y a
                 # pas mieux (Camélia Jordana « Facile », 11/12/2026)
                 if inventions.cadre_invente(rgb_sain[..., :3], propre):
@@ -5271,6 +5274,14 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             t2.progres.connect(choix.progression)
             t2.lancer()
 
+        def melange(i, parties):                 # avant l'ajout de la vignette : bruts reste dans le même ordre
+            from .melange import melanger
+            a = bruts[i]
+            for j, poids in parties:
+                b = bruts[j]
+                a = None if a is None or b is None or a.size() != b.size() else melanger(a, b, poids)
+            bruts.append(a)
+        choix.melange_fait.connect(melange)
         choix.autres_demandees.connect(autres)
         choix.variante_demandee.connect(variantes)
         # clé du travail (durée entière mesurée) : indépendante de la langue

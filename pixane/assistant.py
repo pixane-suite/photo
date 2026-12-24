@@ -41,6 +41,30 @@ def fichier_connexion() -> Path:
     return Path(base) / "Pixane" / "assistant" / f"{NOM_SERVEUR}.json"
 
 
+def processus_vivant(pid: int) -> bool:
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5      # accès refusé : il existe
+    try:
+        code = wintypes.DWORD()
+        return bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259    # STILL_ACTIVE
+    finally:
+        k.CloseHandle(h)
+
+
 def relais() -> tuple[str, str]:
     """(python en mode console, script du relais) : la commande que l'assistant lance. Le Python de Pixane Photo
     (python.exe à côté de Pixane.exe) ; relais_mcp.py n'utilise que la bibliothèque standard."""
@@ -415,7 +439,7 @@ def _rpc_erreur(id_, code: int, message: str) -> dict:
 # outils qui ne font que lire : permis pendant le calcul d'un autre outil (Christophe, 21/12/2026 : tout répondait
 # « occupé » pendant 2 à 8 minutes, même regarder l'image)
 LIBRES_PENDANT_CALCUL = {"clear_marks", "read_state", "view_image", "list_fonts", "list_adjustments", "view_proposal",
-                         "cancel_proposals"}
+                         "cancel_proposals", "close_message"}
 
 
 class Serveur(QObject):
@@ -437,6 +461,9 @@ class Serveur(QObject):
         self.port = 0
         self.jeton = ""
         self.client = ""
+        self._veille = QTimer(self)              # deux Pixane Photo ouverts : voir _reprendre
+        self._veille.setInterval(2000)
+        self._veille.timeout.connect(self._reprendre)
 
     # ------------------------------------------------------------------ marche / arrêt
     def presents(self) -> int:
@@ -460,6 +487,12 @@ class Serveur(QObject):
             return False
         self.jeton = secrets.token_hex(24)
         self._serveur.newConnection.connect(self._nouvelle)
+        self._ecrire_connexion()
+        self._veille.start()
+        journal_bord.info(f"assistant : serveur en marche sur 127.0.0.1:{self.port}", "Assistant")
+        return True
+
+    def _ecrire_connexion(self):
         f = fichier_connexion()                  # lu par relais_mcp.py : seulement dans le profil de l'utilisateur
         try:
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -469,12 +502,29 @@ class Serveur(QObject):
             os.replace(tmp, f)
         except OSError as e:
             journal_bord.erreur(f"assistant : fichier de connexion pas écrit ({e})", "Assistant")
-        journal_bord.info(f"assistant : serveur en marche sur 127.0.0.1:{self.port}", "Assistant")
-        return True
+
+    @staticmethod
+    def _proprietaire() -> int:
+        """Numéro du Pixane Photo que l'assistant pilote (fichier de connexion) ; 0 : aucun."""
+        try:
+            return int(json.loads(fichier_connexion().read_text(encoding="utf-8"))["pid"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0
+
+    def _reprendre(self):
+        """Deux Pixane Photo ouverts : le dernier lancé reçoit l'assistant. S'il se ferme (ou plante), celui-ci reprend la
+        liaison : avant, l'assistant ne trouvait plus personne (24/12/2026)."""
+        if not self.en_marche():
+            return
+        pid = self._proprietaire()
+        if pid != os.getpid() and not (pid and processus_vivant(pid)):
+            self._ecrire_connexion()
+            journal_bord.info("assistant : liaison reprise (l'autre fenêtre de Pixane Photo est fermée)", "Assistant")
 
     def arreter(self):
         if self._serveur is None:
             return
+        self._veille.stop()
         self._serveur.close()
         for s in list(self._tampons):
             s.abort()
@@ -484,10 +534,11 @@ class Serveur(QObject):
             self.presence.emit(0)
         self._serveur.deleteLater()
         self._serveur = None
-        try:
-            fichier_connexion().unlink()
-        except OSError:
-            pass
+        if self._proprietaire() in (0, os.getpid()):     # celui d'une autre fenêtre ouverte reste
+            try:
+                fichier_connexion().unlink()
+            except OSError:
+                pass
         journal_bord.info("assistant : serveur arrêté", "Assistant")
 
     def _nouvelle(self):
@@ -643,7 +694,10 @@ class Serveur(QObject):
                 autre, debut = self._en_cours
                 from PySide6.QtWidgets import QApplication
                 fen = QApplication.activeModalWidget()
-                fen = f' A window is open in Pixane Photo: "{fen.windowTitle()}".' if fen is not None else ""
+                texte_fen = getattr(fen, "text", None)       # message d'information ou question : son texte aussi
+                fen = (f' A window is open in Pixane Photo: "{fen.windowTitle()}"'
+                       + (f' ({texte_fen()[:300]}; close_message closes a simple message)' if callable(texte_fen) else "")
+                       + "." if fen is not None else "")
                 return resultat({"content": [{"type": "text", "text":
                                   f"Pixane Photo is still busy with {autre} (started {int(time.monotonic() - debut)} s "
                                   f"ago).{fen}{self._avancement()} Nothing was done: wait a little and call {nom} "

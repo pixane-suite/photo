@@ -1,7 +1,8 @@
 """Agrandir : pas de personnage inventé. L'IA en ajoute parfois dans l'ajout ; Pixane les cherche (SAM 3.1) dans chaque
 proposition et fait redessiner l'endroit (un grand cadre, puis tout l'ajout si quelqu'un revient). Gardés :
 - les personnages de la photo, et ceux que le bord de la photo coupait (l'ajout les continue) ;
-- une foule que la photo contient déjà (l'ajout la continue), sans personnage nettement plus grand que les siens ;
+- une foule que la photo contient déjà (l'ajout la continue), sans personnage nettement plus grand que les siens ; pas
+  si la description écrite ne parle que du décor, ni si ces gens sont grands (un groupe de musiciens) ;
 - tout, si la description demande des personnages.
 
 Les fonctions d'analyse sont pures (numpy) ; controler() fait travailler le moteur."""
@@ -11,12 +12,14 @@ import io
 import re
 import threading
 
+import cv2
 import numpy as np
 from PIL import Image, ImageFilter
 
 from . import recettes
 
 FOULE = 5                # à partir de ce nombre de personnes dans la photo : une foule
+GROUPE = 0.33            # gens plus grands que ce tiers de l'image : un groupe qui pose, pas une foule à continuer
 PLUS_GRAND = 1.6         # dans une foule : au plus 1,6 fois la taille habituelle de ses personnes
 PART_PHOTO = 0.05        # part du personnage dans la photo à partir de laquelle il vient de la photo
 HAUTEUR_MINI = 0.02      # plus petit que 2 % de l'image : pas un personnage (silhouette floue, tache)
@@ -34,13 +37,15 @@ _MOTS = re.compile(
 
 def demandes(texte: str, auto: str | None = "") -> bool:
     """La description demande-t-elle des personnages ? Les mots écrits par « Décrire » (auto) ne comptent pas : ils
-    décrivent la photo."""
+    décrivent la photo. « sans personnage », « no people » : pas une demande (la vérification s'arrêtait, 24/12/2026)."""
+    texte = recettes.sans_negations(texte or "")
     deja = {m.lower() for m in _MOTS.findall(auto or "")}
     return any(m.lower() not in deja for m in _MOTS.findall(texte or ""))
 
 
-def a_retirer(masques: list[np.ndarray], photo: np.ndarray) -> np.ndarray | None:
-    """masques : un par personnage (H, W bool) ; photo : pixels gardés de la photo (H, W bool).
+def a_retirer(masques: list[np.ndarray], photo: np.ndarray, decor: bool = False) -> np.ndarray | None:
+    """masques : un par personnage (H, W bool) ; photo : pixels gardés de la photo (H, W bool). decor : la description
+    ne demande que du décor (même une foule de la photo ne continue pas).
     -> zone des personnages inventés, ou None."""
     H = photo.shape[0]
     dedans, inventes = [], []
@@ -56,7 +61,7 @@ def a_retirer(masques: list[np.ndarray], photo: np.ndarray) -> np.ndarray | None
         elif haut >= HAUTEUR_MINI * H:
             inventes.append((haut, m))
     foule = [h for h, part in dedans if part > 0.5]
-    if len(foule) >= FOULE:
+    if len(foule) >= FOULE and not decor and float(np.median(foule)) < GROUPE * H:
         limite = PLUS_GRAND * float(np.percentile(foule, 75))
         inventes = [(h, m) for h, m in inventes if h > limite]
     if not inventes:
@@ -108,11 +113,11 @@ def chercher(moteur, rgb: np.ndarray, annuler: threading.Event, progres) -> list
 
 
 def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, progres=lambda i: None,
-              texte: str = ""):
+              texte: str = "", decor: bool = False):
     """rgb : proposition (H, W, 3) ; png : image envoyée à Flux (opaque : photo gardée) ; texte : description (anglais).
     -> (proposition sans personnage inventé, True), ou (la moins mauvaise, False) si l'IA en redessine toujours."""
     photo = np.asarray(Image.open(io.BytesIO(png)))[:, :, 3] > 127
-    zone = a_retirer(chercher(moteur, rgb, annuler, progres), photo)
+    zone = a_retirer(chercher(moteur, rgb, annuler, progres), photo, decor)
     if zone is None:
         return rgb, True
     meilleur, reste = rgb, int(zone.sum())
@@ -124,7 +129,7 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
 
     def juger(e):
         nonlocal meilleur, reste
-        z = a_retirer(chercher(moteur, e, annuler, progres), photo)
+        z = a_retirer(chercher(moteur, e, annuler, progres), photo, decor)
         n = 0 if z is None else int(z.sum())
         if n < reste:
             meilleur, reste = np.ascontiguousarray(e), n
@@ -139,4 +144,14 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
     e = essai(png)                                           # 2. tout l'ajout, autrement
     if e.shape == rgb.shape and juger(e):
         return meilleur, True
+    # 3. petit personnage qui revient toujours : effacé par LaMa, qui n'invente personne (grand : ce serait flou)
+    from . import inventions
+    z = a_retirer(chercher(moteur, meilleur, annuler, progres), photo, decor)
+    if z is not None:
+        r = max(4, round(0.01 * max(z.shape)))
+        z = (cv2.dilate(z.astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) > 0) & ~photo
+        if not inventions.trop_grand(z):
+            e = inventions._lama(moteur, meilleur, z, annuler, progres)
+            if e is not None and juger(e):
+                return meilleur, True
     return meilleur, False

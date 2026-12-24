@@ -64,7 +64,8 @@ Moteur.envoyer_image, Moteur.executer = envoyer, executer
 recettes.agrandir = lambda image, nb=3, texte="", **k: ({"k": "agrandir", "image": image, "nb": nb}, {})
 recettes.personnages = lambda image: ({"k": "chercher", "image": image}, {})
 recettes.sam_disponible = lambda: True
-fe.fond_prolonge = lambda *a: None
+fe.fond_prolonge = lambda *a, **k: None
+recettes.supprimer = lambda image: ({"k": "agrandir", "image": image, "nb": 1}, {})      # LaMa, en dernier recours
 app = QApplication(sys.argv)
 f = Fenetre()
 f.show()
@@ -106,7 +107,16 @@ n = lancer("")
 verifier(n == 3 and faits.count("agrandir") == 2, f"un personnage : proposition refaite, 3 proposées ({n}, {faits})")
 executer.tetu = True
 n = lancer("")
-verifier(n == 2 and faits.count("agrandir") == 3, f"il revient toujours : proposition écartée ({n}, {faits})")
+verifier(n == 2 and faits.count("agrandir") >= 3, f"il revient toujours : proposition écartée ({n}, {faits})")
+executer.tetu = False
+decors, vrai = [], personnages.controler
+personnages.controler = lambda *a, **k: (decors.append(k.get("decor")), vrai(*a, **k))[1]
+n = lancer("une mer calme, sans personnage, no people")
+verifier(n == 3 and "chercher" in faits and all(decors), f"« sans personnage » : vérifié, et décor seul ({n}, {faits}, {decors})")
+decors.clear()
+n = lancer("")
+verifier(n == 3 and decors and not any(decors), "sans description : une foule de la photo peut continuer")
+executer.tetu = True
 n = lancer("un homme au loin")
 verifier(n == 3 and "chercher" not in faits, f"demandé dans la description : rien n'est vérifié ({n}, {faits})")
 n = lancer("case")

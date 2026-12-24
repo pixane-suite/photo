@@ -101,7 +101,8 @@ EFFETS_ANGLAIS = {"drop_shadow": "ombre", "shadow": "ombre", "inner_shadow": "om
                   "glow": "lueur", "inner_glow": "lueur_interne", "stroke": "contour", "outline": "contour",
                   "bevel": "biseau", "bevel_emboss": "biseau", "color_overlay": "couleur",
                   "gradient_overlay": "degrade", "gradient": "degrade", "pattern_overlay": "motif",
-                  "ground_shadow": "ombre_sol", "extrusion": "extrusion", "3d": "extrusion"}
+                  "ground_shadow": "ombre_sol", "extrusion": "extrusion", "3d": "extrusion",
+                  "material": "matiere", "3d_material": "matiere"}
 REGLAGES_ANGLAIS = {"color": "couleur", "opacity": "opacite", "size": "taille", "blur": "taille",
                     "width": "taille", "thickness": "taille", "spread": "etendue", "choke": "etendue",
                     "blend_mode": "mode", "global_light": "global", "realistic": "realiste", "depth": "profondeur",
@@ -110,10 +111,14 @@ REGLAGES_ANGLAIS = {"color": "couleur", "opacity": "opacite", "size": "taille", 
                     "highlight_color": "clair", "highlight_opacity": "opacite_clair", "shade_color": "sombre",
                     "shade_opacity": "opacite_sombre", "scale": "echelle", "reverse": "inverser",
                     "gradient_type": "forme", "bevel_style": "forme", "source": "source",
-                    "x": "tx", "length": "ty", "near_blur": "flou", "far_blur": "flou_loin", "fade": "estompe"}
+                    "x": "tx", "length": "ty", "near_blur": "flou", "far_blur": "flou_loin", "fade": "estompe",
+                    "material": "matiere", "detail_size": "grain", "roughness": "relief", "edge": "bord",
+                    "wear": "usure", "depth_direction": "direction", "tint_amount": "teinter", "variant": "variante"}
 VALEURS_ANGLAIS = {"outside": "exterieur", "center": "centre", "centre": "centre", "inside": "interieur",
                    "inner": "interne", "outer": "externe", "emboss": "estampage", "up": "haut", "down": "bas",
-                   "linear": "lineaire", "radial": "radial", "edge": "bord", "multiply": "produit", "screen": "ecran"}
+                   "linear": "lineaire", "radial": "radial", "edge": "bord", "multiply": "produit", "screen": "ecran",
+                   "stone": "pierre", "marble": "marbre", "gold": "or", "wood": "bois", "rust": "rouille",
+                   "blood": "sang"}
 
 
 def outils_calques() -> list[Outil]:
@@ -149,7 +154,11 @@ def outils_calques() -> list[Outil]:
               "distance, size}; bevel {bevel_style inner|outer|emboss, size, depth (%), angle, altitude, soften}; "
               "color_overlay {color, opacity, blend_mode}; gradient_overlay {colors [#RRGGBB, …] from start to end, "
               "angle (90 = bottom to top), gradient_type linear|radial, scale, reverse}; ground_shadow {opacity, "
-              "x, length, near_blur, far_blur}. "
+              "x, length, near_blur, far_blur}; material {material stone|marble|metal|gold|wood|rust|blood, detail_size "
+              "(px, about a third of the letter height), roughness (%), edge (px, rounded border), wear (0-100, "
+              "chipped edges), depth (px, thickness), depth_direction, angle and altitude of the light, color + "
+              "tint_amount (0-100), variant (another pattern)}: realistic 3D letters without AI; add a drop_shadow "
+              "with distance a little larger than depth. "
               "Example of a 3D cartoon title (yellow letters, orange outline and depth): add_text color #FFD43B, "
               "then layer_style effects [{type stroke, color #E8590C, size 8}, {type extrusion, color #E8590C, "
               "end_color #9C3600, depth 16}, {type drop_shadow, distance 10, size 16, opacity 45}].",
@@ -282,6 +291,19 @@ def outils_calques() -> list[Outil]:
               _schema({"from": _i("Make variants of this proposal (only for tools that allow it: erase, fill, "
                                   "outpaint)"),
                        "closeness": _i("With from: 0 = very close to it, 100 = freer (default 50)")})),
+        Outil("mix_proposals", "Make one more proposal from the good parts of several, without any new computation: the "
+              "left side of one and the right side of another (perfect after ai_outpaint: the original picture between "
+              "them is the same in all), or rectangles taken from others (edges blended inside the rectangle). The "
+              "result is added at the end of the list; check it with view_proposal, then pick_proposal.",
+              _schema({"base": _i("Proposal to start from (default: the first one named in left, right, top, bottom)"),
+                       "left": _i("Take the left half from this proposal"),
+                       "right": _i("Take the right half from this proposal"),
+                       "top": _i("Take the top half from this proposal"),
+                       "bottom": _i("Take the bottom half from this proposal"),
+                       "areas": {"type": "array", "items": {"type": "object"},
+                                 "description": "Rectangles taken from other proposals: [{from, x, y, width, height}, …] "
+                                                "in pixels, same coordinates as view_proposal"},
+                       "blend": _i("Width of the soft edge in pixels (default 24)")})),
         Outil("cancel_proposals", "Close the open proposals window without changing anything. Also works while "
               "an AI tool is computing: it stops the computation.", {}),
     ]
@@ -1187,6 +1209,44 @@ class OutilsCalques:
         if len(c.images) == avant:
             return Reponse("No new proposal: " + (c.etat.text() or "cancelled or failed."), True)
         return self._planche(c, f"{len(c.images) - avant} new proposal(s) (numbers {avant + 1} to {len(c.images)}).")
+
+    def _mix_proposals(self, a: dict) -> Reponse:
+        from . import melange
+        c = self._choix_ouvert()
+        if c is None:
+            raise Echec("No proposals window is open.")
+        n = len(c.images)
+
+        def numero(v) -> int:
+            if not 1 <= int(v) <= n:
+                raise Echec(f"There are {n} proposal(s): give numbers from 1 to {n}.")
+            return int(v) - 1
+        cotes = [(k, numero(a[k])) for k in melange.COTES if a.get(k) is not None]
+        zones = a.get("areas") or []
+        if a.get("base") is None and not cotes:
+            raise Echec("Give base with areas, or left / right / top / bottom.")
+        i = numero(a["base"]) if a.get("base") is not None else cotes[0][1]
+        w, h = c.images[i].width(), c.images[i].height()
+        vu = self._vue_proposition(c, i + 1)
+        kx, ky = w / vu.width(), h / vu.height()
+        if abs(kx / ky - 1) > 0.02:
+            raise Echec("The proposals of this tool cannot be mixed.")
+        fondu = max(1, min(500, int(a.get("blend") or melange.FONDU)))
+        parties = [(j, melange.masque_cote(w, h, k, fondu * kx)) for k, j in cotes]
+        for z in zones:
+            m = melange.masque_zone(w, h, float(z["x"]) * kx, float(z["y"]) * ky, float(z["width"]) * kx,
+                                    float(z["height"]) * ky, fondu * kx)
+            if not m.any():
+                raise Echec(f"The area {z} is outside the image ({vu.width()} x {vu.height()} px).")
+            parties.append((numero(z["from"]), m))
+        parties = [(j, m) for j, m in parties if j != i]
+        if not parties:
+            raise Echec("Nothing to take from another proposal.")
+        if any(c.images[j].size() != c.images[i].size() for j, _m in parties):
+            raise Echec("These proposals have different sizes: they cannot be mixed.")
+        c.ajouter_melange(i, parties)
+        return self._planche(c, f"Mix ready: proposal {len(c.images)} (started from {i + 1}). Check it with "
+                                "view_proposal, then pick_proposal.")
 
     def _cancel_proposals(self, a: dict) -> Reponse:
         c = self._choix_ouvert()

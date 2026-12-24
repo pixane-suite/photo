@@ -168,6 +168,7 @@ class BoutonComparer(QPushButton):
 class ChoixResultat(DialogueTravail):
     """Montre les propositions en vignettes ; on en garde une (comme Photoshop)."""
     autres_demandees = Signal()
+    melange_fait = Signal(int, object)         # (partir de, [(prendre dans, poids), …]) : juste avant l'ajout du mélange
     variante_demandee = Signal(int, int)       # (proposition choisie, glissière Proche 0 .. Libre 100)
 
     def __init__(self, titre: str, original: QImage, parent=None):
@@ -189,6 +190,11 @@ class ChoixResultat(DialogueTravail):
         self.bouton_autres = QPushButton(tr("Autres propositions"))
         self.bouton_autres.clicked.connect(self._autres)
         self.bouton_autres.setToolTip(tr("Nouvelles propositions, calculées à partir de l'image d'origine"))
+        self.bouton_melange = QPushButton(tr("Mélanger…"))
+        self.bouton_melange.setToolTip(tr("Prendre une partie d'une autre proposition : une moitié, ou un cadre tiré sur "
+                                          "l'image"))
+        self.bouton_melange.clicked.connect(self._melanger)
+        self.bouton_melange.setEnabled(False)
         # « Partir de celle-ci » : variantes de la proposition choisie (montré par permettre_variantes)
         self.bouton_variante = QPushButton(tr("Partir de celle-ci"))
         self.bouton_variante.setToolTip(tr("Nouvelles propositions à partir de celle qui est choisie : l'IA garde sa "
@@ -239,6 +245,7 @@ class ChoixResultat(DialogueTravail):
         bas.addWidget(comparer)
         bas.addWidget(self.bouton_autres)
         bas.addWidget(self.zone_variante)
+        bas.addWidget(self.bouton_melange)
         bas.addWidget(self.bouton_ajuster)
         bas.addWidget(self.bouton_100)
         bas.addWidget(self.barre)
@@ -264,6 +271,28 @@ class ChoixResultat(DialogueTravail):
         if self.images:
             self.vignettes.setCurrentRow(premier if premier < len(self.images) else 0)
         self.occupe(False)
+        self._melangeable()
+
+    def _melangeable(self):
+        self.bouton_melange.setEnabled(len(self.images) > 1 and len({(i.width(), i.height()) for i in self.images}) == 1)
+
+    def ajouter_melange(self, i: int, parties: list, libelle: str = ""):
+        """Une proposition de plus : i, avec chaque j là où son poids vaut 1 (voir melange.py). Pendant un calcul aussi."""
+        from .melange import melanger
+        img = self.images[i]
+        for j, poids in parties:
+            img = melanger(img, self.images[j], poids)
+        occupe, texte = getattr(self, "_occupe", False), self.etat.text()
+        self.melange_fait.emit(i, parties)
+        self.ajouter([(libelle or tr("Mélange {n}", n=" + ".join(str(k + 1) for k in [i] + [j for j, _p in parties])), img)])
+        if occupe:
+            self.occupe(True, texte)
+
+    def _melanger(self):
+        from .melange import DialogueMelange
+        d = DialogueMelange(self, self)
+        if d.exec():
+            self.ajouter_melange(d.base.currentIndex(), [(d.autre.currentIndex(), d.poids)])
 
     def permettre_variantes(self, curseur: int = 50):
         """Montre « Partir de celle-ci » et la glissière Proche ↔ Libre (Effacer, Remplir, Agrandir)."""

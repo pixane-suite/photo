@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 ABSENT = ('Pixane Photo is not open, or the option "Let an AI assistant control Pixane Photo" is not ticked '
@@ -37,9 +38,11 @@ class Liaison:
     def __init__(self):
         self.conn = None
         self.port = 0
+        self.jamais_partie = False              # la dernière demande n'a atteint aucun Pixane Photo
 
     def envoyer(self, demande: bytes) -> tuple[bytes, str]:
         """-> (corps de la réponse, problème) ; corps vide et pas de problème : notification acceptée."""
+        self.jamais_partie = True
         try:
             c = json.loads(fichier().read_text(encoding="utf-8"))
             port, jeton = int(c["port"]), str(c["jeton"])
@@ -57,13 +60,17 @@ class Liaison:
                     "Authorization": f"Bearer {jeton}"})
                 r = self.conn.getresponse()
                 corps = r.read()
+                self.jamais_partie = False
             except TimeoutError:
+                self.jamais_partie = False
                 # jamais renvoyée : l'action tourne peut-être encore dans Pixane Photo (la refaire la lancerait 2 fois)
                 self.conn.close()
                 self.conn = None
                 return b"", ("Pixane Photo is still busy with this action (over 1 hour). Do not send it again: call "
                              "read_state in a while to see the result. / Pixane Photo travaille encore sur cette action.")
-            except (OSError, http.client.HTTPException):
+            except (OSError, http.client.HTTPException) as e:
+                if not isinstance(e, ConnectionRefusedError):
+                    self.jamais_partie = False   # peut-être reçue : ne pas la renvoyer à une autre fenêtre
                 self.conn.close()
                 self.conn = None
                 if essai == 0:
@@ -81,6 +88,12 @@ class Liaison:
 def traiter(liaison: Liaison, demande: bytes, o) -> None:
     notification = not isinstance(o, dict) or "id" not in o
     corps, probleme = liaison.envoyer(demande)
+    # deux fenêtres de Pixane Photo, celle qui répondait vient de se fermer : l'autre reprend la liaison en 2 s
+    fin = time.monotonic() + 6
+    while (probleme and not corps and liaison.jamais_partie and not notification and o.get("method") == "tools/call"
+           and time.monotonic() < fin):
+        time.sleep(0.5)
+        corps, probleme = liaison.envoyer(demande)
     if notification:
         return
     if probleme and not corps:

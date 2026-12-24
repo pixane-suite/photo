@@ -32,7 +32,8 @@ INSTRUCTIONS = (
     "object (ai_erase, ai_remove_object) needs a selection around it, a little larger than the object. The AI tools "
     "that make proposals (ai_erase, ai_remove_object, ai_fill, ai_outpaint, ai_edit, ai_colorize, ai_sharpen, "
     "ai_remove_people) return a picture of all the proposals: compare them, check the best ones with view_proposal "
-    "(region at 100 %), then pick_proposal, more_proposals (new ones, or variants of one) or cancel_proposals. "
+    "(region at 100 %), then pick_proposal, more_proposals (new ones, or variants of one), mix_proposals (the good "
+    "parts of several) or cancel_proposals. "
     "WAY OF WORKING: always use Pixane Photo's own tools first and check the result with view_image (region at "
     "100 %). Only if it is still not clean enough after more proposals or variants, you may do better with your own "
     "means on this computer (for example a Python script), save the result as a PNG file and bring it back with "
@@ -259,6 +260,9 @@ class PiloteAssistant(OutilsCalques):
         if outil is None:
             return Reponse(f"Unknown tool: {nom}", True)
         f = self.f
+        self._dernier_outil = time.monotonic()
+        if nom != "reload_image":
+            self._reporter_question()
         self.heure_action = time.strftime("%H:%M")
         self.maj_pastille()
         if outil.modifie and f.doc and f.canevas.transfo is not None:
@@ -302,6 +306,37 @@ class PiloteAssistant(OutilsCalques):
             self.dock.show()
             self.dock.raise_()
         return r
+
+    PAUSE = 600.0                    # secondes sans outil : l'assistant ne travaille plus
+
+    def travaille(self) -> bool:
+        """L'assistant est en train de travailler : pas de question à l'utilisateur, qui est peut-être absent."""
+        if self.serveur is None:
+            return False
+        c = self.f.choix_ouvert
+        return (self.serveur._en_cours is not None or (c is not None and not getattr(c, "_ferme", True))
+                or time.monotonic() - getattr(self, "_dernier_outil", float("-inf")) < self.PAUSE)
+
+    def _reporter_question(self):
+        """« Fichier modifié… Le recharger ? » était ouvert quand l'assistant arrive : fermé, et reposé plus tard."""
+        b = QApplication.activeModalWidget()
+        if self.f._question_fichier and isinstance(b, QMessageBox):
+            self.f._question_reportee = True
+            b.done(int(QMessageBox.No.value))
+
+    def _close_message(self, a: dict) -> Reponse:
+        b = QApplication.activeModalWidget()
+        if b is None:
+            return Reponse("No window is waiting in Pixane Photo.")
+        if not isinstance(b, QMessageBox):
+            raise _Echec(f"The window \"{b.windowTitle()}\" is for the user: ask them.")
+        boutons = [x.text().replace("&", "") for x in b.buttons()]
+        if len(boutons) > 1:
+            raise _Echec(f"This window asks the user a question, they must answer it: \"{b.text()[:600]}\" "
+                         f"(buttons: {', '.join(boutons)}).")
+        texte = b.text()[:600]
+        b.done(int(QMessageBox.Ok.value))
+        return Reponse(f"Closed. The message was: \"{texte}\"")
 
     def _doc(self):
         if not self.f.doc:
@@ -402,6 +437,8 @@ class PiloteAssistant(OutilsCalques):
                   _schema({"index": _i("Position in open_images of read_state (0 = first)"),
                            "name": _s("Or its name, as in open_images"),
                            "discard": _b("Reload even with unsaved changes (they are lost)")})),
+            Outil("close_message", "Close an information or error message shown by Pixane Photo (one button only) and read "
+                  "its text. Works while another tool waits behind it. A real question stays for the user."),
             Outil("undo", "Undo the last change (like Ctrl+Z).", _schema({"steps": _i("How many (default 1)")}), True),
             Outil("redo", "Redo the last undone change (like Ctrl+Y).", _schema({"steps": _i("How many (default 1)")}),
                   True),

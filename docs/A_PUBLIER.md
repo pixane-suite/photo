@@ -9,8 +9,17 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
 
 ## Nouveautés
 
-(rien pour l'instant)
+- **Mélanger…** (fenêtre des propositions) : la gauche d'une proposition et la droite d'une autre, ou un cadre repris dans une
+  autre, sans nouveau calcul. Assistant IA : outil mix_proposals.
+- Style de calque **Matière 3D** : pierre, marbre, métal brossé, or, bois, rouille, sang (relief, usure, épaisseur, lumière,
+  teinte), sans IA ; 7 styles tout prêts. Assistant IA : effet « material ».
+- Assistant IA : outil close_message (fermer un simple message ; les vraies questions restent pour l'utilisateur).
 
 ## Corrections
 
-(rien pour l'instant)
+- **Petits carrés flous** après Effacer, Remplir ou Agrandir : la réparation d'un faux mot ou d'un personnage inventé se
+  faisait sur l'image entière réduite à 256 px ; maintenant sur le morceau autour, à la vraie finesse.
+- Agrandir : écrire « no people » ou « sans personnage » **coupait** la vérification des personnages ; un groupe de musiciens
+  était pris pour une foule à continuer ; une description qui ne parle que du décor n'ajoute plus personne à une foule.
+- Assistant IA : la question « Fichier modifié » ne le bloque plus ; avec deux Pixane Photo ouverts, fermer l'un ne coupe
+  plus la liaison avec l'autre.
