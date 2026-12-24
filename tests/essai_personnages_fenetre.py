@@ -96,7 +96,7 @@ def lancer(texte):
     f.barre_agrandir.b_lancer.setEnabled(True)
     f._lancer_agrandir()
     f.barre_agrandir.valeurs_px = valeurs
-    fin = time.time() + 40
+    fin = time.time() + 75      # le vrai traducteur peut être long à démarrer
     while len(vus) == n and time.time() < fin:
         app.processEvents()
         time.sleep(0.01)
