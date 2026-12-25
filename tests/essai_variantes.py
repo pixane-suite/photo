@@ -91,6 +91,7 @@ def faux_exec(self):
     scenario["visible"] = self.zone_variante.isVisibleTo(self)
     n0 = len(self.images)
     scenario["n0"] = n0
+    scenario.setdefault("noms", [self.vignettes.item(i).text() for i in range(n0)])
     couleur_1 = tuple(int(v) for v in tableau(self.images[0])[100, 150, :3])
     scenario["couleur_1"] = couleur_1
     self.vignettes.setCurrentRow(0)
@@ -127,13 +128,17 @@ for _ in range(2000):
 for _ in range(50):
     app.processEvents()
 verifier(scenario.get("visible"), "Effacer : « Partir de celle-ci » montré")
-verifier(scenario.get("n0") == recettes.NB_EFFACER + 1, f"Effacer : {scenario.get('n0')} propositions au départ")
+# Flux, LaMa seul, puis les deux sans IA (fond uni : Texture d'à côté et Lisse, depuis le 22/12/2026)
+verifier(scenario.get("n0") == recettes.NB_EFFACER + 3 and scenario["noms"][recettes.NB_EFFACER].startswith("LaMa")
+         and all("sans IA" in n for n in scenario["noms"][-2:]),
+         f"Effacer : {scenario.get('n0')} propositions au départ")
 verifier(scenario.get("n1") == scenario.get("n0", 0) + recettes.NB_EFFACER,
          f"variantes ajoutées aux vignettes ({scenario.get('n1')})")
 envoi = np.asarray(envois[-1].convert("RGBA"))
 premier = np.asarray(envois[avant].convert("RGBA"))
 verifier(len(envois) == avant + 2, "deux envois : l'original, puis la proposition choisie")
-verifier(tuple(envoi[100, 150, :3]) == scenario.get("couleur_1"),
+# la version brute du moteur (rouge, la première rendue), pas l'image affichée dont le ton est accordé au fond
+verifier(tuple(envoi[100, 150, :3]) == (255, 0, 0),
          f"l'image envoyée est la proposition choisie ({tuple(envoi[100, 150, :3])})")
 verifier(np.array_equal(envoi[:, :, 3], premier[:, :, 3]), "avec la même zone à refaire (transparence)")
 verifier(tuple(envoi[10, 10, :3]) == (90, 90, 90), "le reste de l'image est inchangé")
