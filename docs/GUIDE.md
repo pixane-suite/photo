@@ -316,6 +316,9 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   - Les fichiers RAW du dossier sont traités aussi.
   - Sécurité : si les résultats iraient dans le même dossier sous le même nom, Pixane Photo refuse (les originaux
     seraient remplacés).
+- **Fichier > Photo suivante du dossier / Photo précédente du dossier** (Ctrl+Alt+Page suivante / Page précédente) : ouvre
+  la photo voisine dans le même dossier ; la photo actuelle est fermée si elle n'a pas changé. Pratique pour trier ou
+  retoucher une série.
 - **Fichier > Imprimer…** (Ctrl+P) : l'image visible (tous les calques), avec un **aperçu de la page**.
   - **Imprimante**, **Papier** (A4, A5, A3, Letter, 10 × 15, 13 × 18, 20 × 30 cm), **Orientation** (automatique :
     comme l'image), **Marges**, **Copies**.
@@ -2151,7 +2154,12 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 | Ctrl+\ | Peindre le masque / les pixels du calque |
 | Ctrl+Alt+R | Améliorer le contour |
 | Ctrl+R, Ctrl+', Ctrl+;, Ctrl+Maj+; | Règles, Grille, Repères, Magnétisme |
-| Ctrl+W, Ctrl+Tab, Ctrl+Maj+Tab | Fermer la photo, Photo suivante, Photo précédente |
+| Ctrl+W, Ctrl+Tab, Ctrl+Maj+Tab | Fermer la photo, Photo suivante, Photo précédente (parmi les photos ouvertes) |
+| Ctrl+Alt+Page suivante, Ctrl+Alt+Page précédente | Photo suivante, photo précédente **du dossier** |
+| Ctrl+F | Rechercher une commande |
+| Ctrl+Alt+K | Changer les raccourcis clavier |
+| Maj+H | Rotation de la vue |
+| Ctrl+Maj+X | Fluidité |
 | Ctrl+Alt+Maj+S, Ctrl+Alt+Maj+W | Exporter pour le web, Exporter sous |
 | Ctrl+P | Imprimer |
 | Flèches (Maj : x10) | Bouger la sélection (outils de sélection) |

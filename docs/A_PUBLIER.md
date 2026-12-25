@@ -21,6 +21,7 @@ Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié)
 
 ## Corrections
 
+- Guide FR / EN : Photo suivante / précédente du dossier expliquées, autres raccourcis ajoutés ; Nuancier complet en anglais.
 - Guide FR / EN, chapitre Raccourcis : raccourcis oubliés ajoutés (Ctrl+Q, Ctrl+Alt+← / →, Ctrl+E, Maj+M, Maj+Q, Ctrl+virgule…).
 - **Trouver une police semblable** (polices Google) : les épaisseurs rares (Light, ExtraBold…) sont mieux reconnues, sans rien
   télécharger de plus pour le tri (Exo 2 ExtraBold et Josefin Sans Light restaient souvent hors de la liste).

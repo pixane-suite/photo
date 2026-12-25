@@ -300,6 +300,8 @@ left, the chosen page on the right (the window opens again on the last section s
   - RAW files in the folder are processed too.
   - Safety: if the results would go into the same folder under the same name, Pixane Photo refuses (the originals
     would be replaced).
+- **File > Next photo in the folder / Previous photo in the folder** (Ctrl+Alt+Page Down / Page Up): opens the neighbouring
+  photo in the same folder; the current photo is closed if it has not changed. Handy to sort or retouch a series.
 - **File > Print…** (Ctrl+P): the visible image (all layers), with a **page preview**.
   - **Printer**, **Paper** (A4, A5, A3, Letter, 10 × 15, 13 × 18, 20 × 30 cm), **Orientation** (automatic: like
     the image), **Margins**, **Copies**.
@@ -1473,14 +1475,22 @@ touching the photo).
 - **Colour**: swatch in the top bar. **Alt+click** on the photo picks the colour at that spot (eyedropper).
 - **Size** (or `[` and `]`), **Opacity** (100% fully covers, less lets what is below show through) and **Hardness**
   (100% sharp edge, 0% very soft edge).
-- **Swatches**: the **SWATCHES** panel (tab next to History): **one click** on a colour makes it the paint colour.
-  At the top, a **colour wheel** (ring = hue, inner square = saturation and lightness) with **+ Add to swatches**;
-  then **Harmonies and shades** of the paint colour (9 shades, complementary, analogous, triad, split complementary,
-  square), the **Image colours** (main colours of the open photo, **Add all**), and **My colours**. Right-click a
-  colour of a group: **Add to “My colours”**; click a group title to fold it. In *My colours*, **+** adds the paint colour, **−** removes the chosen one, right-click: *Rename*, *Remove*;
-  **…**: **Import** Photoshop (.aco) or GIMP (.gpl) swatches, **Export** as .aco, **Restore the starting colours**.
-  The swatches also appear under "Custom colors" in the colour windows.
 - Going over the same spot during one stroke does not darken the colour; a new stroke does.
+
+#### Swatches
+The **SWATCHES** panel (tab next to History): **one click** on a colour makes it the paint colour. From top to bottom:
+- **Colour wheel**: the ring sets the hue, the square in the centre the saturation (left to right) and the lightness
+  (top to bottom). The code (#RRGGBB) is shown below; **+ Add to swatches** puts it in *My colours*.
+- **Harmonies and shades**: 9 shades of the paint colour (dark to light), its complementary, analogous, triad, split
+  complementary and square colours. They change with the chosen colour.
+- **Image colours**: the main colours of the open photo, updated when it changes. Handy to match a text with the cover.
+  **Add all** puts them in *My colours*.
+- Right-click a colour of a group: **Add to “My colours”**. Each group folds with a click on its title.
+- **My colours**: your saved colours. **+** adds the paint colour; **−** removes the chosen one; right-click: *Rename*,
+  *Remove*.
+- **…**: **Import** Photoshop (.aco) or GIMP (.gpl) swatches, **Export** as .aco (for Photoshop), **Restore the starting
+  colours**.
+- The swatches also appear under "Custom colors" in the colour windows.
 
 #### Editable brush layer
 **Editable layer** box in the top bar (unchecked at first). When checked, the first brush stroke creates a **brush
@@ -2056,7 +2066,12 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 | Ctrl+\ | Paint the layer's mask / pixels |
 | Ctrl+Alt+R | Refine edge |
 | Ctrl+R, Ctrl+', Ctrl+;, Ctrl+Shift+; | Rulers, Grid, Guides, Snap |
-| Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab | Close photo, Next photo, Previous photo |
+| Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab | Close photo, Next photo, Previous photo (among the open photos) |
+| Ctrl+Alt+Page Down, Ctrl+Alt+Page Up | Next photo, previous photo **in the folder** |
+| Ctrl+F | Search a command |
+| Ctrl+Alt+K | Change the keyboard shortcuts |
+| Shift+H | Rotate view |
+| Ctrl+Shift+X | Liquify |
 | Ctrl+Alt+Shift+S, Ctrl+Alt+Shift+W | Export for web, Export as |
 | Ctrl+P | Print |
 | Arrows (Shift: x10) | Move the selection (selection tools) |
