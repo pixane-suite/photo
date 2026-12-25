@@ -650,6 +650,8 @@ move it; the tools that change it wait until the end. The **Before / after** but
 photo as opened with the current photo: drag the white line, Esc to finish. It shows what is already done, not the result being
 computed; it is greyed out until the photo has changed.
 
+**The AI in Pixane Photo works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your photos stay with you. The more powerful your computer, above all the **graphics card** and its memory, the faster the work and the better the result can be (the AI can then use a higher-quality version).
+
 ### Erase (Shift+E)
 Removes what is painted in red and rebuilds the background.
 - **An object, a person, a vehicle**: if **Recover the background** is installed, Erase uses its method

@@ -678,6 +678,8 @@ le résultat en cours de calcul ; il est grisé tant que la photo n'a pas chang�
 changent toutes les 10 secondes, celles de l'action en cours d'abord. Pour ne plus les voir : Édition > Préférences >
 Intelligence artificielle, *Astuces pendant les calculs*.
 
+**L'IA de Pixane Photo travaille sur votre ordinateur, pas en ligne dans le cloud.** Un service payant, qui calcule sur de gros serveurs, sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos photos restent chez vous. Plus votre ordinateur est puissant, surtout la **carte graphique** et sa mémoire, plus le travail va vite et meilleur peut être le résultat (l'IA peut alors utiliser une version de meilleure qualité).
+
 ### Effacer (Maj+E)
 Enlève ce qui est peint en rouge et reconstruit le fond.
 - **Un objet, une personne, un véhicule** : si **Récupérer le fond** est installé, Effacer prend sa méthode

@@ -10,7 +10,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 
 > **No online AI.** Pixane Photo never sends your photos over the Internet: every AI action runs on your computer, with models installed on your disk. No account, no subscription, no limit. The Internet is only used to download the AI engine once; after that, Pixane Photo works even offline.
 >
-> **Speed depends on your PC**, above all on the **graphics card**: the more powerful it is (and the more memory it has), the faster the AI processing. See [System requirements](#system-requirements).
+> **The AI in Pixane Photo works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your photos stay with you. The more powerful your computer, above all the **graphics card** and its memory, the faster the work and the better the result can be (the AI can then use a higher-quality version). See [System requirements](#system-requirements).
 >
 > **AI is not magic**: a good result comes from one small edit after another.
 
@@ -448,7 +448,7 @@ left, the chosen page on the right (the window opens again on the last section s
 | Move **a layer** | **Move** tool (V): only the selected layer moves (the Hand only moves the view) |
 | **Zoom tool** | **Zoom** tool (Z, grouped with the Hand): click = zoom ×2, **Alt**+click = zoom ÷2; drag a frame to zoom exactly on it |
 | **Rotate the view** | **Rotate view** tool (Shift+H, grouped with the Hand): drag to turn the display like a sheet on a table (Shift: by 15°); double-click: straight view. Also **View > Rotate view left / right** (Ctrl+Alt+← / →) and **Straight view**. **The photo does not change**: only the display turns (handy to paint a stroke in the right direction) |
-| **Compare before / after** | **View > Compare before / after** (Ctrl+Alt+B): a divider on the photo, on the left the photo as opened, on the right the current photo; drag to move it. Nothing is changed. Esc or Ctrl+Alt+B to finish |
+| **Compare before / after** | **View > Compare before / after** (Ctrl+Alt+B): a divider on the photo, on the left the photo as opened, on the right the current photo; drag to move it. Nothing is changed. Esc or Ctrl+Alt+B to finish. Also works **while the AI is computing** (**Before / after** button in the waiting window) |
 
 ### Rulers, guides and grid (View menu)
 - **Rulers** (Ctrl+R): in image pixels, 0 at the top-left corner of the photo; a line follows the mouse.
@@ -728,6 +728,10 @@ only that one**, even if other layers are visible: so choose the photo's layer b
   are added to the thumbnails ("Variation of 2"…): you can always go back to an earlier option, or start again from
   a variation. Same time as an option (about 1 min each). A big shape flaw (misplaced object) is only fixed by
   moving towards **Free**.
+- **Mix…**: when one option is good on the left and another on the right, or when a single spot failed. Choose **Start from**
+  and **Take from**, then a **half**, or draw a **frame** on the image. The mix becomes one more option, at once, without any
+  new computation. After *Expand the image*, mixing the left and the right leaves no seam: the original photo in the middle is
+  the same everywhere. **Blend** sets how soft the transition is.
 - **Keep this result**: applies the chosen version (can be undone with Ctrl+Z). The selection (brush, lasso,
   rectangle) then disappears; Ctrl+Z brings it back with the previous photo.
 
@@ -737,7 +741,11 @@ A reminder is written there in small print (AI is not magic, you move forward by
 change every 10 seconds, those of the current action first. To hide them: Edit > Preferences > Artificial
 intelligence, *Tips during calculations*.
 **Cancel** stops the computation. **You can still look at the picture**: wheel (or Ctrl++ / Ctrl+-) to zoom, drag to
-move it; the tools that change it wait until the end.
+move it; the tools that change it wait until the end. The **Before / after** button in this window (or Ctrl+Alt+B) compares the
+photo as opened with the current photo: drag the white line, Esc to finish. It shows what is already done, not the result being
+computed; it is greyed out until the photo has changed.
+
+**The AI in Pixane Photo works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your photos stay with you. The more powerful your computer, above all the **graphics card** and its memory, the faster the work and the better the result can be (the AI can then use a higher-quality version).
 
 ### Erase (Shift+E)
 Removes what is painted in red and rebuilds the background.
@@ -767,7 +775,7 @@ Removes what is painted in red and rebuilds the background.
 - **Grainy background** (watercolour paper, film, noisy photo): the nearby grain is put back into each proposal that is
   too smooth, and a **Texture from nearby (no AI)** proposal is added (Erase and Fill): the colours around carried on
   smoothly, and the texture taken just next to it. It never invents an object. On a line of text, the letters of a
-  very close neighbouring line are no longer bitten.
+  very close neighbouring line are no longer bitten. Only the grain is taken: never a face, letters or an outline nearby.
 - **Flat colour, gradient, paper** (logo or text on a smooth background): a **Smooth (no AI)** proposal is added (Erase
   and Fill). The area is filled with the softest surface that exactly meets the edge of the selection, then the nearby
   grain is put back: no smudge, no squares, no step in tone. It is often the best one.
@@ -869,12 +877,22 @@ Two frames appear on the photo:
   The seam is not a straight line: it runs where the photo and the addition look most alike. The **texture** (grass,
   fabric, sand, wall…) of the addition is brought to the same strength as that of the photo.
 - **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
-  the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
+  the place is redrawn without them, then what is left (or the whole addition if almost everyone comes back; one to
+  three minutes each time, depending on the card); next to a crowd, the AI first paints the scenery without seeing the people of the
+  photo, then only finishes those cut by its edge; an
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
-  (they are continued), and a **crowd** already there (it is continued). Without SAM 3.1 installed: no check.
-- **No other image stuck beside it**: sometimes the AI does not continue the photo and draws an unrelated image, with a
-  sharp cut. Such a proposal is discarded; if they are all like that, the first one is shown, marked as imperfect, to be
-  checked: then try *Extended background* if it is proposed, a description of the scenery, or a smaller addition.
+  (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
+  **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.
+- **No other image stuck beside it**: with a cover (title, drawing), the AI sometimes does not continue the photo and draws an
+  unrelated image beside it, with a sharp cut. That side is then redone by itself (one to two minutes): the AI only sees the
+  photo near the edge, with your **Description** or, without one, the material of the edge described on your PC. Edges already
+  in the photo (flag, wall) and the outline of a person it continues do not count. If another image comes back, the proposal
+  is discarded; if they are all like that, the first one is shown, marked as imperfect, to be checked: then try *Extended
+  background* if it is proposed, a description of the scenery, or a smaller addition.
+- **Keep the edge tone** (box in the bar, unticked each time it opens): the light and colours of the addition stay close to
+  those of the edge of the photo, instead of getting darker or changing hue further away. Useful for a floor, a wall, paper or
+  smoke; leave it unticked for a sky or a scene whose colours change. A side redone because another image was stuck there is
+  always matched this way.
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
@@ -1199,6 +1217,9 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
   delete, move up, move down or rename a layer, **import an image** as a layer, **copy a layer** to another open
   image, draw a line, a rectangle or an ellipse, look at an **area at 100 %** or at one layer alone. It knows the list
   of your fonts.
+- While it works (and for 10 minutes after), the "File changed… Reload it?" question waits: it no longer blocks it when you are
+  away. With two Pixane Photo windows, it controls the last one opened; if you close it, it finds the other one by itself.
+- It can **mix** several proposals (the left of one, the right of another, an area of a third one).
 - **Everything stays under your control**: each change goes into the history (Ctrl+Z) and into the **Assistant
   changes** panel. **Keep** accepts them all; **Refuse all** puts the image back as it was before the first change
   (Ctrl+Y brings them back if you change your mind).
@@ -1363,10 +1384,11 @@ result live; **OK** keeps the style (a single step in Undo), **Cancel** puts eve
 | **Pattern overlay** | Covers the layer with a repeated pattern from the library (mode, opacity, scale 10 to 1000 %) |
 | **Ground shadow** | For a cut-out object: shadow lying on the ground, in perspective, sharp at the base and blurred at the end. **Drag the round dot on the photo** to choose its direction and length |
 | **3D extrusion** | Solid depth behind the layer, for cartoon "3D" titles: depth, direction, colour near the letters and colour at the back (a gradient from one to the other). **Start from the stroke** box: the depth also follows the outside outline |
+| **3D material** | Letters or shapes in **stone, marble, brushed metal, gold, wood, rust** or **blood**: relief, rounded edge, edge wear, thickness, light. Computed by Pixane Photo, without AI. **Size of the details**: about a third of the letter height. **Variant**: another pattern of the same material. **Tint**: another colour, with the same details |
 
 - **Ready-made styles** (at the top): Soft shadow, Realistic shadow, Ground shadow, Sticker, Black outline, Outline
   only, Neon, Gold, Chrome, Emboss, Engraved, Fire, Candy, Glass, Long shadow, Double outline, Rainbow, Glitch,
-  80s retro, Silver, Ice, Comic book, 3D text, Golden 3D text, 3D title (outline, extrusion and shadow). Thumbnails are computed **on your layer**. One
+  80s retro, Silver, Ice, Comic book, 3D text, Golden 3D text, Stone, Marble, Metal, Solid gold, Wood, Rust, Blood, 3D title (outline, extrusion and shadow). Thumbnails are computed **on your layer**. One
   click tries it, then every effect can still be adjusted.
 - **Last style remembered**: on a layer without a style, the window opens with the last style validated with OK
   (**Remove all**: start from scratch; **Cancel**: nothing changes). An added effect takes its last settings.

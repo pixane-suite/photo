@@ -9,6 +9,7 @@ Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié)
 
 ## Nouveautés
 
+- README, guide, À propos, astuce pendant les calculs : l'IA travaille sur l'ordinateur, pas en ligne ; plus lent qu'un service payant, mais gratuit et privé.
 - **Mélanger…** (fenêtre des propositions) : la gauche d'une proposition et la droite d'une autre, ou un cadre repris dans une
   autre, sans nouveau calcul. Assistant IA : outil mix_proposals.
 - Style de calque **Matière 3D** : pierre, marbre, métal brossé, or, bois, rouille, sang (relief, usure, épaisseur, lumière,

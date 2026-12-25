@@ -368,6 +368,12 @@ class APropos(QDialog):
         ia.setTextFormat(Qt.RichText)
         ia.setWordWrap(True)
         lay.addWidget(ia)
+        local = QLabel(tr("L'IA de Pixane travaille sur votre ordinateur, pas en ligne. Un service payant sur de "
+                          "gros serveurs sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane "
+                          "vous propose. En échange, c'est gratuit et vos photos restent chez vous. Plus votre "
+                          "ordinateur est puissant, plus c'est rapide, et meilleur peut être le résultat."))
+        local.setWordWrap(True)
+        lay.addWidget(local)
         from .aidants import texte_a_propos
         merci = QLabel(texte_a_propos())
         merci.setWordWrap(True)

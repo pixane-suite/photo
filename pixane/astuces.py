@@ -17,6 +17,7 @@ def generales() -> list[str]:
         tr("Proposition presque bonne ? « Partir de celle-ci » en fait des variantes (Effacer, Remplir, Agrandir)."),
         tr("L'IA écrit mal les textes : ajoute-les ensuite avec l'outil Texte."),
         tr("L'IA travaille sur le calque choisi, et lui seul."),
+        tr("L'IA travaille sur ton ordinateur, pas en ligne : c'est plus long, mais gratuit, et tes photos restent chez toi."),
         tr("Envie de Pixane Photo dans ta langue ? Préférences > Affichage > Traduire dans une autre langue."),
     ]
 

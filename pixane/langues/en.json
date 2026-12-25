@@ -2879,6 +2879,8 @@
  "Teintes acceptées": "Accepted shades",
  "Trouver": "Find",
  "{l} × {h} px, taille réelle": "{l} × {h} px, actual size",
+ "L'IA de Pixane travaille sur votre ordinateur, pas en ligne. Un service payant sur de gros serveurs sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos photos restent chez vous. Plus votre ordinateur est puissant, plus c'est rapide, et meilleur peut être le résultat.": "Pixane's AI works on your computer, not online. A paid service on large servers will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your photos stay with you. The more powerful your computer, the faster it is, and the better the result can be.",
+ "L'IA travaille sur ton ordinateur, pas en ligne : c'est plus long, mais gratuit, et tes photos restent chez toi.": "The AI works on your computer, not online: it takes longer, but it is free and your photos stay with you.",
  "« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »": "\"I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!\"",
  "Matière 3D": "3D material",
  "Matière": "Material",
