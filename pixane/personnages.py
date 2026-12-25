@@ -1,6 +1,7 @@
 """Agrandir : pas de personnage inventé. L'IA en ajoute parfois dans l'ajout ; Pixane les cherche (SAM 3.1) dans chaque
 proposition et fait redessiner l'endroit (un grand cadre, puis ce qui reste, ou tout l'ajout si
-presque tout le monde revient). Gardés :
+presque tout le monde revient). À côté d'une foule, l'IA en redessine toujours une : elle ne voit alors plus les gens de
+la photo, peint le décor, puis finit seulement ceux que le bord coupe (Kingslayer, 25/12/2026). Gardés :
 - les personnages de la photo, et ceux que le bord de la photo coupait (l'ajout les continue) ;
 - une foule que la photo contient déjà (l'ajout la continue), sans personnage nettement plus grand que les siens ; pas
   si la description écrite ne parle que du décor, ni si ces gens sont grands (un groupe de musiciens) ;
@@ -97,6 +98,22 @@ def cadres(zone: np.ndarray, photo: np.ndarray, n: int = ELARGIR) -> np.ndarray:
     return res & ~photo
 
 
+def bande_bord(vrais: list[np.ndarray], photo: np.ndarray) -> np.ndarray:
+    """Ajout à redessiner pour finir les personnes (masques, dans la photo) que son bord coupe : une bande à côté
+    d'elles, trop étroite pour quelqu'un de plus."""
+    H = photo.shape[0]
+    n = max(4, round(0.018 * H))
+    bord = cv2.dilate((~photo).astype(np.uint8), np.ones((2 * n + 1,) * 2, np.uint8)) > 0
+    res = np.zeros_like(photo)
+    for m in vrais:
+        b = m & bord
+        if b.any():
+            lignes = np.flatnonzero(m.any(axis=1))
+            r = round(max(0.10 * H, 0.2 * (lignes[-1] - lignes[0] + 1)))
+            res |= cv2.dilate(b.astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) > 0
+    return res & ~photo
+
+
 def petits(zone: np.ndarray) -> bool:
     """Chaque endroit est assez petit pour LaMa (deux personnages qui se touchent comptent pour un seul)."""
     n, _e, st, _c = cv2.connectedComponentsWithStats(cv2.dilate(zone.astype(np.uint8), np.ones((9, 9), np.uint8)))
@@ -128,9 +145,12 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
     -> (proposition sans personnage inventé, True), ou (la moins mauvaise, False) si l'IA en redessine toujours."""
     photo = np.asarray(Image.open(io.BytesIO(png)))[:, :, 3] > 127
 
+    def de_la_photo(masques):
+        return [m for m in masques if (m & photo).sum() >= PART_PHOTO * max(1, m.sum())]
+
     def noter(masques):
         if gens is not None:
-            gens[:] = [m for m in masques if (m & photo).sum() >= PART_PHOTO * max(1, m.sum())]
+            gens[:] = de_la_photo(masques)
     masques = chercher(moteur, rgb, annuler, progres)
     noter(masques)
     zone = a_retirer(masques, photo, decor)
@@ -153,26 +173,57 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
             noter(masques)
         return n == 0
 
+    def fondre(neuf, vieux, c):
+        """neuf dans la zone c, vieux ailleurs, bord adouci (pas du côté de la photo : un fantôme du décor y restait dans la
+        personne finie) ; la photo ne change pas."""
+        doux = np.asarray(Image.fromarray((c | photo).astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(4)), np.float32)
+        doux = np.where(photo, 0, doux / 255)[:, :, None]
+        return np.clip(doux * neuf + (1 - doux) * vieux + 0.5, 0, 255).astype(np.uint8)
+
     def autour(z):
         """Seulement un cadre autour des personnages de la meilleure image ; le reste ne change pas."""
         c, base = cadres(z, photo), meilleur
         e = essai(_png(base, c))
         if e.shape != rgb.shape:
             return False
-        doux = np.asarray(Image.fromarray(c.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(4)), np.float32)
-        doux = np.where(photo, 0, doux / 255)[:, :, None]
-        return juger(np.clip(doux * e + (1 - doux) * base + 0.5, 0, 255).astype(np.uint8))
+        return juger(fondre(e, base, c))
+
+    def decor_puis_bord():
+        """Flux ne voit pas les gens de la photo (il dessinait une foule à côté d'eux) et peint le décor ; la photo est
+        remise, puis seule une bande est refaite au bord, pour finir ceux qu'il coupe."""
+        envoyee = np.asarray(Image.open(io.BytesIO(png)))[:, :, :3]
+        r = max(4, round(0.013 * rgb.shape[0]))
+        caches = cv2.dilate(np.any(vrais, axis=0).astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) > 0
+        fond = essai(_png(envoyee, ~photo | caches))
+        if fond.shape != rgb.shape:
+            return False
+        fond = np.where(photo[:, :, None], envoyee, fond)
+        bande = bande_bord(vrais, photo)
+        if bande.any():
+            e = essai(_png(fond, bande))
+            if e.shape != rgb.shape:
+                return False
+            fond = fondre(e, fond, bande)
+        return juger(np.ascontiguousarray(fond))
 
     debut = reste
-    if autour(zone):                                         # 1. seulement autour des personnages
-        return meilleur, True
-    if reste <= BEAUCOUP_MOINS * debut:                      # 2. presque fini : seulement là où il en reste
-        if autour(zone_reste):
+    vrais = [m & photo for m in de_la_photo(masques)]
+    if len(vrais) >= FOULE:                                  # à côté d'une foule, l'IA en redessine toujours une
+        if decor_puis_bord() or (reste <= BEAUCOUP_MOINS * debut and autour(zone_reste)):
             return meilleur, True
-    else:                                                    #    sinon tout l'ajout, autrement
-        e = essai(png)
-        if e.shape == rgb.shape and juger(e):
+    else:
+        if autour(zone):                                     # 1. seulement autour des personnages
             return meilleur, True
+        if reste <= BEAUCOUP_MOINS * debut:                  # 2. presque fini : seulement là où il en reste
+            if autour(zone_reste):
+                return meilleur, True
+        elif vrais:                                          #    sinon tout l'ajout, autrement
+            if decor_puis_bord():
+                return meilleur, True
+        else:
+            e = essai(png)
+            if e.shape == rgb.shape and juger(e):
+                return meilleur, True
     # 3. petit personnage qui revient toujours : effacé par LaMa, qui n'invente personne. Pas un grand : LaMa laissait une
     #    bouillie floue, et la proposition passait pour bonne (Kingslayer, 25/12/2026)
     if petits(zone_reste):

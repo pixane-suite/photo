@@ -779,7 +779,8 @@ Two frames appear on the photo:
   fabric, sand, wall…) of the addition is brought to the same strength as that of the photo.
 - **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
   the place is redrawn without them, then what is left (or the whole addition if almost everyone comes back; one to
-  three minutes each time, depending on the card); an
+  three minutes each time, depending on the card); next to a crowd, the AI first paints the scenery without seeing the people of the
+  photo, then only finishes those cut by its edge; an
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
   **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.

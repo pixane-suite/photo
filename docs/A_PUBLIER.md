@@ -25,4 +25,5 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
   plus la liaison avec l'autre.
 - Agrandir : de **bonnes propositions étaient écartées** à tort (bord d'un drapeau ou épaule d'une personne pris pour une
   image collée) ; elles sont maintenant montrées.
-- Agrandir : quand l'IA dessine une foule, ce qui en reste est redessiné par l'IA au lieu d'être effacé en **taches floues**.
+- Agrandir à côté d'une **foule** ou d'un groupe : l'IA n'en dessine presque plus une deuxième (elle peint le décor sans voir les
+  gens, puis finit seulement ceux que le bord coupe) ; plus de **taches floues** à la place des personnages retirés.

@@ -125,6 +125,30 @@ r, bon = p.controler(m, avec_homme(), png, ev)
 verifier(bon and len(m.redessins) == 2 and m.redessins[1][200, 480] == 0 and m.redessins[1][20, 580] == 255
          and m.redessins[1][340, 480] == 255 and r[340, 480, 0] == 70 and r[200, 480, 0] == 50 and r[20, 580, 0] == 90,
          "il en reste moins de la moitié : seul cet endroit est refait, sur la meilleure image")
+# foule dans la photo : l'IA ne voit pas les gens (décor), puis seulement une bande au bord pour finir ceux qu'il coupe
+foule_photo = fond.copy()
+for i in range(6):
+    foule_photo = homme(foule_photo, 200, 260, 14 + 58 * i, 40 + 58 * i)           # le dernier : 304 à 330
+foule_photo = homme(foule_photo, 100, 160, 330, 350)                              # coupé par le bord de la photo
+png_f = p._png(foule_photo, ~photo)
+
+
+def separes(moteur, rgb, annuler, progres):                                        # un masque par personnage
+    n, e = __import__("cv2").connectedComponents((rgb[:, :, 0] > 200).astype(np.uint8))
+    return [e == i for i in range(1, n)]
+
+
+avant_chercher, p.chercher = p.chercher, separes
+m = FauxMoteur([np.full((H, W, 3), 60, np.uint8), homme(np.full((H, W, 3), 50, np.uint8), 100, 160, 350, 365)])
+gens = []
+r, bon = p.controler(m, homme(foule_photo, 100, 350, 450, 520), png_f, ev, decor=True, gens=gens)
+verifier(bon and len(m.redessins) == 2 and m.redessins[0][230, 20] == 0 and m.redessins[0][20, 20] == 255
+         and (m.redessins[0][:, 350:] == 0).all(), "foule : le décor est peint sans voir les gens de la photo")
+verifier(m.redessins[1][130, 370] == 0 and m.redessins[1][130, 450] == 255 and m.redessins[1][350, 370] == 255
+         and (m.redessins[1][:, :350] == 255).all(), "puis une bande étroite, seulement à côté de la personne coupée")
+verifier((r[:, :350] == foule_photo[:, :350]).all() and r[130, 358, 0] > 200 and r[20, 580, 0] == 60 and len(gens) == 7,
+         "la photo est intacte, la personne coupée est finie")
+p.chercher = avant_chercher
 petit = homme(fond, 200, 230, 450, 470)
 m = FauxMoteur([petit, petit, fond[:256, :256]])
 r, bon = p.controler(m, petit, png, ev)

@@ -809,7 +809,8 @@ Deux cadres apparaissent sur la photo :
   (herbe, tissu, sable, mur…) de l'ajout est amenée à la même force que celle de la photo.
 - **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
   a ajouté quelqu'un, l'endroit est redessiné sans lui, puis ce qui reste (ou tout l'ajout si presque tout le monde revient ;
-  une à trois minutes par reprise, selon la carte) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
+  une à trois minutes par reprise, selon la carte) ; à côté d'une foule, l'IA peint d'abord le décor sans voir les gens de la photo, puis finit
+  seulement ceux que le bord coupe ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
   **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
