@@ -16,6 +16,9 @@ import cv2
 import numpy as np
 
 
+CHOIX = 12               # blocs libres voisins entre lesquels la texture est tirée
+
+
 def _echelle(h: int, w: int) -> float:
     return max(0.5, max(h, w) / 1920.0)
 
@@ -23,6 +26,34 @@ def _echelle(h: int, w: int) -> float:
 def _detail(img: np.ndarray, sigma: float) -> np.ndarray:
     f = img.astype(np.float32)
     return f - cv2.GaussianBlur(f, (0, 0), sigma)
+
+
+def _contours(img: np.ndarray, ou: np.ndarray, k: float) -> np.ndarray:
+    """Dessin de l'image (visage, lettres, bord d'objet), à ne jamais prendre pour du grain : copié dans la zone, il y
+    gravait des contours fantômes (visage et lettres de Curiosity répétés quatre fois dans l'ajout d'Agrandir,
+    25/12/2026). Le grain disparaît dans un léger flou, un contour y reste ; une matière à gros relief (papier, herbe)
+    en a partout : seul compte ce qui dépasse nettement l'habitude. ou : pixels où l'habitude est mesurée."""
+    g = cv2.cvtColor(np.ascontiguousarray(img[..., :3]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    d = np.abs(cv2.GaussianBlur(g, (0, 0), 1.6 * k) - cv2.GaussianBlur(g, (0, 0), 5 * k))
+    habitude = float(np.median(d[ou])) if ou.any() else 0.0
+    r = max(1, int(round(2 * k)))
+    m = cv2.dilate((d > max(4.0, 6 * habitude)).astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8))
+    n, e, st, _c = cv2.connectedComponentsWithStats(m)
+    garde = np.maximum(st[:, cv2.CC_STAT_WIDTH], st[:, cv2.CC_STAT_HEIGHT]) >= 16 * k     # un point du grain : gardé
+    garde[0] = False
+    return garde[e]
+
+
+def _pose(source: np.ndarray, zone: np.ndarray, libre: np.ndarray, cote: int, mini: float, portee: int):
+    """_pris_a_cote, par morceaux de plus en plus petits s'il n'y a pas assez de place entre les contours."""
+    T = int(cote)
+    pose, pris = _pris_a_cote(source, zone, libre, T, portee)
+    while pris.sum() < 0.98 * zone.sum() and T > mini:
+        T = max(int(mini), T // 2)
+        pose2, pris2 = _pris_a_cote(source, zone & ~pris, libre, T, portee)
+        pose = np.where(pris[..., None], pose, pose2)
+        pris = pris | pris2
+    return pose, pris
 
 
 def _cadre(zone: np.ndarray, marge: int) -> tuple[slice, slice] | None:
@@ -58,7 +89,9 @@ def _pris_a_cote(source: np.ndarray, zone: np.ndarray, libre: np.ndarray, cote: 
         for k in range(n):
             a = 2 * np.pi * k / n
             essais.append((int(round(r * np.sin(a))), int(round(r * np.cos(a)))))
+    essais = np.array(essais, np.int64).reshape(-1, 2)
     dernier = None
+    hasard = np.random.default_rng(5)                       # toujours le même résultat pour la même image
     for y0 in range(max(0, ys.min() - T // 2), min(h - T, ys.max()) + 1, pas):
         for x0 in range(max(0, xs.min() - T // 2), min(w - T, xs.max()) + 1, pas):
             if not zone[y0:y0 + T, x0:x0 + T].any():
@@ -67,10 +100,13 @@ def _pris_a_cote(source: np.ndarray, zone: np.ndarray, libre: np.ndarray, cote: 
             if dernier is not None and libre_rect(y0 + dernier[0], x0 + dernier[1]):
                 choisi = dernier                           # même décalage que le voisin : texture continue
             else:
-                for dy, dx in essais:
-                    if libre_rect(y0 + dy, x0 + dx):
-                        choisi = (dy, dx)
-                        break
+                # un des blocs libres les plus proches, au hasard : toujours le premier, le même se répétait
+                y, x = essais[:, 0] + y0, essais[:, 1] + x0
+                bons = np.flatnonzero((y >= 0) & (x >= 0) & (y + T <= h) & (x + T <= w))
+                y, x = y[bons], x[bons]
+                bons = bons[integ[y + T, x + T] - integ[y, x + T] - integ[y + T, x] + integ[y, x] == 0][:CHOIX]
+                if bons.size:
+                    choisi = tuple(int(v) for v in essais[bons[hasard.integers(bons.size)]])
             if choisi is None:
                 continue
             dernier = choisi
@@ -107,6 +143,10 @@ def regrainer(resultat: np.ndarray, original: np.ndarray, zone: np.ndarray) -> n
     sigma = 1.6 * k
     fin_r, fin_o = _detail(r3, sigma), _detail(o3, sigma)
     anneau = _anneau(z, max(3, int(round(40 * k)))) & ~_anneau(z, max(1, int(round(4 * k)))) & ~z
+    libre = ~(cv2.dilate(z.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+    dessin = _contours(o3, anneau, k)
+    anneau &= ~dessin
+    libre &= ~dessin
     if anneau.sum() < 100:
         return resultat
     dedans = float(np.abs(fin_r[z]).mean())
@@ -116,8 +156,7 @@ def regrainer(resultat: np.ndarray, original: np.ndarray, zone: np.ndarray) -> n
     poids = float(np.clip((0.75 - dedans / autour) / 0.45, 0, 1))
     if poids < 0.05:
         return resultat
-    libre = ~(cv2.dilate(z.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
-    pose, pris = _pris_a_cote(fin_o, z, libre, int(np.clip(min(z.shape) / 4, 24 * k, 96 * k)), portee)
+    pose, pris = _pose(fin_o, z, libre, int(np.clip(min(z.shape) / 4, 24 * k, 96 * k)), 24 * k, portee)
     pose = np.clip(pose, -40, 40)
     p = (_fondu(z, 6 * k) * poids)[..., None] * pris[..., None]
     sortie = resultat.copy()
@@ -153,7 +192,9 @@ def texture_voisine(original: np.ndarray, zone: np.ndarray) -> np.ndarray | None
     sigma = max(2.0, f * 1.2)
     detail = rgb - cv2.GaussianBlur(rgb, (0, 0), sigma)
     libre = ~(cv2.dilate(z.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)
-    pose, pris = _pris_a_cote(detail, z, libre, int(np.clip(taille / 4, 32 * k, 128 * k)), portee)
+    libre &= ~_contours(original[c], libre & _anneau(z, max(8, int(round(60 * k)))), k)   # matière d'à côté
+    pose, pris = _pose(detail, z, libre, int(np.clip(taille / 4, 32 * k, 128 * k)),
+                       max(32 * k, taille / 8), portee)            # une seule réduction : plus petit, la matière se perd
     if pris.sum() < 0.9 * z.sum():
         return None
     pose = np.clip(pose, -60, 60)

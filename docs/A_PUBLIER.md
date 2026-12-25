@@ -29,5 +29,7 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
   image collée) ; elles sont maintenant montrées.
 - Agrandir à côté d'une **foule** ou d'un groupe : l'IA n'en dessine presque plus une deuxième (elle peint le décor sans voir les
   gens, puis finit seulement ceux que le bord coupe) ; plus de **taches floues** à la place des personnages retirés.
+- **Contours et visages fantômes** gravés dans la partie refaite (Agrandir, Effacer, Remplir) : en remettant le grain de la photo,
+  Pixane Photo recopiait aussi les contours voisins (visage, lettres, chaussure) ; seul le vrai grain est repris maintenant.
 - Agrandir une **pochette avec titre** : quand l'IA colle une autre image à côté au lieu de prolonger, ce côté est refait tout
   seul, l'IA ne voyant que la photo près du bord (sol, mur, papier vraiment continués).

@@ -676,7 +676,7 @@ Removes what is painted in red and rebuilds the background.
 - **Grainy background** (watercolour paper, film, noisy photo): the nearby grain is put back into each proposal that is
   too smooth, and a **Texture from nearby (no AI)** proposal is added (Erase and Fill): the colours around carried on
   smoothly, and the texture taken just next to it. It never invents an object. On a line of text, the letters of a
-  very close neighbouring line are no longer bitten.
+  very close neighbouring line are no longer bitten. Only the grain is taken: never a face, letters or an outline nearby.
 - **Flat colour, gradient, paper** (logo or text on a smooth background): a **Smooth (no AI)** proposal is added (Erase
   and Fill). The area is filled with the softest surface that exactly meets the edge of the selection, then the nearby
   grain is put back: no smudge, no squares, no step in tone. It is often the best one.

@@ -148,6 +148,29 @@ ok(len(ff.vues) == 1 and ff.vues[0].shape[1] % 16 == 0 and 240 < ff.vues[0].shap
    and ff.textes == [inventions.FOND_SEUL], "image collée : l'IA ne voit que la photo près du bord, avec une matière décrite")
 ok((r[:, 240:] == depart[:, 240:]).all() and (np.abs(r[:, 230:240].astype(int) - 90) < 12).all() and r[:, :100].std() < 60, "seul l'ajout de ce côté est refait")
 
+# ------------------------------------------------------------ grain remis : jamais les contours de la photo
+from pixane import texture_voisine as tv
+r5 = np.random.default_rng(6)
+papier = np.full((500, 1000, 3), 190, np.float32) + r5.normal(0, 7, (500, 1000, 1))
+papier = np.clip(papier, 0, 255).astype(np.uint8)
+lettres = papier.copy()
+for y in (120, 380):                          # un titre et un rond tout près de l'ajout
+    cv2.putText(lettres, "TITRE", (330, y), cv2.FONT_HERSHEY_DUPLEX, 3.0, (30, 30, 60), 8, cv2.LINE_AA)
+cv2.circle(lettres, (520, 250), 50, (200, 40, 40), 6, cv2.LINE_AA)
+plus5 = np.zeros((500, 1000), bool)
+plus5[:, 640:] = True
+lettres[plus5] = 190                          # ajout tout lisse
+gris = lambda a: cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32)
+fantome = lambda a: float(np.abs(cv2.GaussianBlur(gris(a), (0, 0), 1.6) - cv2.GaussianBlur(gris(a), (0, 0), 5))[:, 660:].max())
+g5 = tv.regrainer(lettres, lettres, plus5)
+ok((g5[:, :640] == lettres[:, :640]).all() and g5[:, 660:].std() > 4, f"grain du papier remis ({g5[:, 660:].std():.1f} pour 7)")
+ok(fantome(g5) < 2 * fantome(papier) + 1, f"aucune lettre gravée dans l'ajout ({fantome(g5):.1f}, papier seul {fantome(papier):.1f})")
+trou5 = np.zeros((500, 1000), bool)
+trou5[150:330, 660:900] = True
+lettres[plus5] = papier[plus5]
+t5 = tv.texture_voisine(np.dstack([lettres, np.full((500, 1000), 255, np.uint8)]), trou5)
+ok(t5 is not None and fantome(t5[..., :3]) < 2 * fantome(papier) + 1, "« Texture d'à côté » : papier repris, sans les lettres")
+
 # ------------------------------------------------------------ Agrandir : garder la teinte du bord
 from pixane import ton
 sombre = np.full((400, 900, 3), 170, np.float32)

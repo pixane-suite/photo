@@ -703,7 +703,8 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
 - **Fond granuleux** (papier aquarelle, pellicule, photo bruitée) : le grain d'à côté est remis dans chaque proposition
   trop lisse, et une proposition **Texture d'à côté (sans IA)** est ajoutée (Effacer et Remplir) : les couleurs du
   pourtour prolongées en douceur, et la texture prise juste à côté. Elle n'invente aucun objet. Sur une ligne de texte,
-  les lettres d'une ligne voisine très proche ne sont plus mordues.
+  les lettres d'une ligne voisine très proche ne sont plus mordues. Seul le grain est repris : jamais un visage, des lettres
+  ou un contour voisins.
 - **Aplat, dégradé, papier** (logo ou texte posé sur un fond lisse) : une proposition **Lisse (sans IA)** est ajoutée
   (Effacer et Remplir). La zone est remplie par la surface la plus douce qui rejoint exactement le tour de la
   sélection, puis le grain d'à côté est remis : ni tache, ni carré, ni marche de ton. C'est souvent la meilleure.
