@@ -7,6 +7,9 @@ etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jo
 **Dernière publication : 0.37.0** (23/12/2026, GitHub pixane-suite/photo v0.37.0, version normale, signée : pixane-maj.json + .sig).
 Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié) : publication après les tests de Christophe.
 
+**À faire avec la 0.38.0 (rappel demandé par Christophe, 25/12/2026)** : ouvrir le wiki de Pixane Photo (l'activer, Christophe crée
+la 1re page, pages de `outils/wiki.py`, puis README court).
+
 ## Nouveautés
 
 - README, guide, À propos, astuce pendant les calculs : l'IA travaille sur l'ordinateur, pas en ligne ; plus lent qu'un service payant, mais gratuit et privé.
