@@ -4744,16 +4744,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
             if (rgb.shape[1], rgb.shape[0]) != geo.travail:
                 return img, True
-            propre, bon = rgb, True
+            propre, bon, gens = rgb, True, []
             try:
                 if not voulus and recettes.sam_disponible():
                     propre, bon = personnages.controler(
                         self.moteur, rgb, png, annuler,
                         lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide(),
-                        decor=decor)
+                        decor=decor, gens=gens)
                 # faux mots écrits dans l'ajout (« SRATTLE ROU3E » à côté d'un titre coupé par le bord, 10/12/2026)
                 from . import inventions
-                ajout = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[:, :, 3] < 128
+                envoyee = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
+                ajout = envoyee[:, :, 3] < 128
                 if ajout.shape == propre.shape[:2]:
                     propre2, net = inventions.nettoyer(
                         self.moteur, propre, ajout, annuler,
@@ -4764,7 +4765,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 if inventions.cadre_invente(rgb_sain[..., :3], propre):
                     bon = False
                 # une autre image collée à côté de la photo (montagne et faux titre, « Feet Don't Fail Me Now »)
-                if ajout.shape == propre.shape[:2] and inventions.autre_image(propre, ajout):
+                if ajout.shape == propre.shape[:2] and inventions.autre_image(propre, ajout, envoyee, gens):
                     bon = False
             except Annule:
                 raise

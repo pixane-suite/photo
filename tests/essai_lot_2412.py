@@ -91,6 +91,31 @@ for y0, y1, x0, x1 in inventions.morceaux(poussiere):
     c[y0:y1, x0:x1] = True
 ok(c[poussiere].all(), "beaucoup de petits endroits : tous couverts")
 
+# ------------------------------------------------------------ Agrandir : une vraie coupure, pas un bord déjà dans la photo
+depart = np.full((400, 700, 3), 60, np.uint8)               # photo : colonnes 200 à 700, un drapeau clair dès 250
+depart[:, 250:] = (200, 60, 50)
+aj = np.zeros((400, 700), bool)
+aj[:, :240] = True
+ok(inventions.autre_image(depart, aj) and not inventions.autre_image(depart, aj, depart),
+   "bord net déjà dans la photo : pas une image collée")
+collee = depart.copy()
+collee[:, :190] = (30, 60, 160)
+ok(inventions.autre_image(collee, aj, depart), "image collée à côté : toujours refusée")
+raye = depart.copy()                                         # rayures rouges et blanches continuées dans l'ajout
+raye[:, :250] = (200, 60, 50)
+raye[:, 170:210] = raye[:, 90:130] = raye[:, 10:50] = (240, 240, 240)
+uni = np.full((400, 700, 3), (200, 60, 50), np.uint8)
+ok(not inventions.autre_image(raye, aj, uni), "rayures continuées : pas une image collée")
+cadree = uni.copy()
+cadree[:, :215], cadree[:, :170] = (240, 240, 240), (30, 60, 160)
+ok(inventions.autre_image(cadree, aj, uni), "image collée avec un bord blanc : refusée")
+suite = depart.copy()                                        # épaule claire coupée par la photo, continuée à gauche
+suite[20:, 170:330] = (240, 240, 240)
+corps = np.zeros((400, 700), bool)
+corps[20:, 170:330] = True
+ok(inventions.autre_image(suite, aj, depart) and not inventions.autre_image(suite, aj, depart, [corps]),
+   "personne de la photo continuée : sa silhouette n'est pas une coupure")
+
 # ------------------------------------------------------------ mélange
 rouge, vert = QImage(400, 200, FORMAT_IMAGE), QImage(400, 200, FORMAT_IMAGE)
 rouge.fill(QColor(200, 0, 0))

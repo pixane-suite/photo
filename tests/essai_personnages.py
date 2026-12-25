@@ -110,7 +110,26 @@ verifier(bon and r.max() < 100 and len(m.redessins) == 2 and (m.redessins[1][:, 
          "revenu : tout l'ajout est refait")
 m = FauxMoteur([avec_homme(), avec_homme(), avec_homme()])
 r, bon = p.controler(m, avec_homme(), png, ev)
-verifier(not bon and len(m.redessins) == 3, "toujours là après deux reprises : proposition écartée")
+verifier(not bon and len(m.redessins) == 2, "toujours là après deux reprises : écartée, sans LaMa (il serait flou)")
+
+
+def homme(a, y0, y1, x0, x1):
+    a = a.copy()
+    a[y0:y1, x0:x1] = 250
+    return a
+
+
+reste1 = homme(np.full((H, W, 3), 70, np.uint8), 150, 250, 450, 500)          # reprise 1 : il en reste un tiers
+m = FauxMoteur([reste1, np.full((H, W, 3), 50, np.uint8)])
+r, bon = p.controler(m, avec_homme(), png, ev)
+verifier(bon and len(m.redessins) == 2 and m.redessins[1][200, 480] == 0 and m.redessins[1][20, 580] == 255
+         and m.redessins[1][340, 480] == 255 and r[340, 480, 0] == 70 and r[200, 480, 0] == 50 and r[20, 580, 0] == 90,
+         "il en reste moins de la moitié : seul cet endroit est refait, sur la meilleure image")
+petit = homme(fond, 200, 230, 450, 470)
+m = FauxMoteur([petit, petit, fond[:256, :256]])
+r, bon = p.controler(m, petit, png, ev)
+verifier(bon and r.max() < 100 and len(m.redessins) == 3, "tout petit personnage qui revient : effacé par LaMa")
+verifier(p.petits(bloc(200, 230, 450, 470)) and not p.petits(bloc(200, 260, 450, 470)), "taille limite pour LaMa")
 
 # ------------------------------------------------------------ couture
 e = np.full((40, 300), 20.0, np.float32)

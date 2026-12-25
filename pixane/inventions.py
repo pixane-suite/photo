@@ -283,52 +283,101 @@ def cadre_invente(original: np.ndarray, rgb: np.ndarray) -> bool:
     return cadre(rgb) and not cadre(original)
 
 
-# images collées par Flux (7 essais) : 20 à 40 ; vrais prolongements : 1 à 2
-RUPTURE_MAX = 18.0
+# images collées par Flux (7 essais) : 17 à 40 ; vrais prolongements : 1 à 15
+RUPTURE_MAX = 16.0
+BORD_CONNU = 0.8         # bord déjà dans la photo, avec au moins 80 % de cette force : pas une coupure de l'IA
+MEME_COULEUR = 15.0      # écart (Lab) sous lequel deux rayures ont la même couleur
 
 
-def _coupure(T: np.ndarray, a: int) -> float:
-    """T (Lab) : photo à gauche de la colonne a, ajout à droite. Cherche la coupure la plus nette qui traverse tout le côté
-    de haut en bas, même en zigzag (bord déchiré), près du raccord ; renvoie l'écart de couleur qu'elle a presque partout
-    (9 lignes sur 10)."""
-    import cv2
-    n, k = T.shape[1], 12
-    x = np.arange(max(k + 2, a - 24), min(n - k - 2, a + int((n - a) * 0.35)))
-    if n - a < 60 or len(x) < 8:                              # côté pas agrandi, ou presque
-        return 0.0
+def _ecarts(T: np.ndarray, x: np.ndarray, k: int) -> np.ndarray:
+    """Écart de couleur (Lab, 40 au plus) entre les k pixels à gauche et les k pixels à droite de chaque colonne x."""
     c = np.cumsum(np.pad(cv2.blur(T, (1, 5)).astype(np.float64), ((0, 0), (1, 0), (0, 0))), axis=1)
     gauche, droite = (c[:, x] - c[:, x - k]) / k, (c[:, x + k + 2] - c[:, x + 2]) / k
-    e = np.minimum(np.linalg.norm(gauche - droite, axis=2), 40.0)
+    return np.minimum(np.linalg.norm(gauche - droite, axis=2), 40.0)
+
+
+def _chemin(e: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Meilleur chemin de haut en bas (3 px de côté au plus par ligne) -> colonne et écart de chaque ligne."""
     p, retour = e[0].copy(), []
-    for ligne in e[1:]:                                       # meilleur chemin, 3 px de côté au plus par ligne
+    for ligne in e[1:]:
         q = np.pad(p, 3, constant_values=-1e9)
         w = np.stack([q[j:j + len(p)] for j in range(7)])
         retour.append(w.argmax(axis=0))
         p = w.max(axis=0) + ligne
-    j = int(p.argmax())
-    v = [e[-1, j]]
-    for y in range(len(e) - 2, -1, -1):
-        j = int(np.clip(j + retour[y][j] - 3, 0, len(p) - 1))
-        v.append(e[y, j])
-    return float(np.percentile(v, 10))
+    ou = [int(p.argmax())]
+    for r in reversed(retour):
+        ou.append(int(np.clip(ou[-1] + r[ou[-1]] - 3, 0, len(p) - 1)))
+    ou = np.array(ou[::-1])
+    return ou, e[np.arange(len(e)), ou]
 
 
-def rupture(rgb: np.ndarray, ajout: np.ndarray) -> float:
+def _rayures(T: np.ndarray, coupe: np.ndarray, k: int) -> bool:
+    """La coupure est le bord d'une rayure prolongée par l'IA (drapeau, rideau, colonnes), pas celui d'une autre image :
+    plus loin, une deuxième coupure aussi nette fait retrouver la couleur d'avant la première."""
+    x = np.arange(int(coupe.max()) + 2 * k, T.shape[1] - k - 2)
+    if len(x) < 8:
+        return False
+    ou, v = _chemin(_ecarts(T, x, k))
+    if np.percentile(v, 10) <= RUPTURE_MAX:
+        return False
+    y, deux = np.arange(len(T)), x[ou]
+    avant = np.mean([T[y, coupe - 8 - i] for i in range(k)], axis=0)
+    apres = np.mean([T[y, np.minimum(deux + 9 + i, T.shape[1] - 1)] for i in range(k)], axis=0)
+    return float(np.median(np.linalg.norm(avant - apres, axis=1))) < MEME_COULEUR
+
+
+def _coupure(T: np.ndarray, a: int, depart: np.ndarray | None = None, permis: np.ndarray | None = None) -> float:
+    """T (Lab) : photo à gauche de la colonne a, ajout à droite. Cherche la coupure la plus nette qui traverse tout le côté
+    de haut en bas, même en zigzag (bord déchiré), près du raccord ; renvoie l'écart de couleur qu'elle a presque partout
+    (9 lignes sur 10). depart (Lab) : image envoyée à l'IA, ses propres bords ne comptent pas ; permis (bool) : contours
+    qui ont le droit d'être nets (personne de la photo continuée dans l'ajout)."""
+    n, k = T.shape[1], 12
+    x = np.arange(max(k + 2, a - 24), min(n - k - 2, a + int((n - a) * 0.35)))
+    if n - a < 60 or len(x) < 8:                              # côté pas agrandi, ou presque
+        return 0.0
+    e = _ecarts(T, x, k)
+    if depart is not None:
+        e[cv2.dilate(_ecarts(depart, x, k), np.ones((5, 9))) >= BORD_CONNU * e] = 0
+    if permis is not None:
+        e[permis[:, x]] = 0
+    ou, v = _chemin(e)
+    force = float(np.percentile(v, 10))
+    return 0.0 if force > RUPTURE_MAX and _rayures(T, x[ou], k) else force
+
+
+def rupture(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> float:
     """Agrandir : force de la coupure entre la photo et l'ajout, sur le pire côté. Quand Flux ne prolonge pas et colle une
     deuxième image à côté (forêt, arbre, faux titre : Neoni « Feet Don't Fail Me Now », 23/12/2026), une ligne nette
-    traverse tout le côté."""
-    import cv2
+    traverse tout le côté. Le bord d'un drapeau déjà dans la photo ou l'épaule d'un musicien continuée par l'IA faisaient
+    écarter de bonnes propositions, comme ses rayures prolongées (« Drown », 25/12/2026) : depart = image envoyée à l'IA, gens = masques des personnes
+    de la photo."""
     dedans = ~ajout
     ys, xs = np.flatnonzero(dedans.any(axis=1)), np.flatnonzero(dedans.any(axis=0))
     if not ys.size:
         return 0.0
     y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
-    lab = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-    H, W = lab.shape[:2]
-    cote, haut = lab[y0:y1], lab[:, x0:x1].swapaxes(0, 1)
-    return max(_coupure(np.ascontiguousarray(T), int(a)) for T, a in (
-        (cote, x1), (cote[:, ::-1], W - x0), (haut, y1), (haut[:, ::-1], H - y0)))
+    H, W = ajout.shape
+
+    def en_lab(a):
+        return cv2.cvtColor(np.ascontiguousarray(a[..., :3]).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+    contours = None
+    if len(gens):
+        contours = np.zeros((H, W), np.uint8)
+        for m in gens:
+            contours |= cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
+        contours = cv2.dilate(contours, np.ones((29, 29), np.uint8)) > 0    # largeur sur laquelle _ecarts voit le contour
+    cartes = [en_lab(rgb), None if depart is None else en_lab(depart), contours]
+
+    def cote(sens: int, retourner: bool, a: int) -> float:
+        vues = []
+        for c in cartes:
+            if c is not None:
+                c = c[y0:y1] if sens == 0 else c[:, x0:x1].swapaxes(0, 1)
+                c = np.ascontiguousarray(c[:, ::-1] if retourner else c)
+            vues.append(c)
+        return _coupure(vues[0], int(a), vues[1], vues[2])
+    return max(cote(0, False, x1), cote(0, True, W - x0), cote(1, False, y1), cote(1, True, H - y0))
 
 
-def autre_image(rgb: np.ndarray, ajout: np.ndarray) -> bool:
-    return rupture(rgb, ajout) > RUPTURE_MAX
+def autre_image(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> bool:
+    return rupture(rgb, ajout, depart, gens) > RUPTURE_MAX

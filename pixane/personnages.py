@@ -1,5 +1,6 @@
 """Agrandir : pas de personnage inventé. L'IA en ajoute parfois dans l'ajout ; Pixane les cherche (SAM 3.1) dans chaque
-proposition et fait redessiner l'endroit (un grand cadre, puis tout l'ajout si quelqu'un revient). Gardés :
+proposition et fait redessiner l'endroit (un grand cadre, puis ce qui reste, ou tout l'ajout si
+presque tout le monde revient). Gardés :
 - les personnages de la photo, et ceux que le bord de la photo coupait (l'ajout les continue) ;
 - une foule que la photo contient déjà (l'ajout la continue), sans personnage nettement plus grand que les siens ; pas
   si la description écrite ne parle que du décor, ni si ces gens sont grands (un groupe de musiciens) ;
@@ -23,6 +24,8 @@ GROUPE = 0.33            # gens plus grands que ce tiers de l'image : un groupe 
 PLUS_GRAND = 1.6         # dans une foule : au plus 1,6 fois la taille habituelle de ses personnes
 PART_PHOTO = 0.05        # part du personnage dans la photo à partir de laquelle il vient de la photo
 HAUTEUR_MINI = 0.02      # plus petit que 2 % de l'image : pas un personnage (silhouette floue, tache)
+PETIT = 0.10             # LaMa : au plus 10 % de la hauteur de l'image ; plus grand, il laisse une bouillie floue
+BEAUCOUP_MOINS = 0.5     # la reprise en a enlevé au moins la moitié : on continue sur elle, là où il en reste
 ELARGIR = 28             # marge du cadre redessiné autour du personnage (px de travail)
 
 # un personnage demandé dans la description (français ou anglais)
@@ -94,6 +97,12 @@ def cadres(zone: np.ndarray, photo: np.ndarray, n: int = ELARGIR) -> np.ndarray:
     return res & ~photo
 
 
+def petits(zone: np.ndarray) -> bool:
+    """Chaque endroit est assez petit pour LaMa (deux personnages qui se touchent comptent pour un seul)."""
+    n, _e, st, _c = cv2.connectedComponentsWithStats(cv2.dilate(zone.astype(np.uint8), np.ones((9, 9), np.uint8)))
+    return n > 1 and int(st[1:, 2:4].max()) - 8 <= PETIT * zone.shape[0]
+
+
 def _png(rgb: np.ndarray, zone: np.ndarray | None = None) -> bytes:
     t = io.BytesIO()
     a = rgb if zone is None else np.dstack([rgb, np.where(zone, 0, 255).astype(np.uint8)])
@@ -113,14 +122,21 @@ def chercher(moteur, rgb: np.ndarray, annuler: threading.Event, progres) -> list
 
 
 def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, progres=lambda i: None,
-              texte: str = "", decor: bool = False):
-    """rgb : proposition (H, W, 3) ; png : image envoyée à Flux (opaque : photo gardée) ; texte : description (anglais).
+              texte: str = "", decor: bool = False, gens: list | None = None):
+    """rgb : proposition (H, W, 3) ; png : image envoyée à Flux (opaque : photo gardée) ; texte : description (anglais) ;
+    gens : liste remplie avec les masques des personnes de la photo, dans la proposition rendue.
     -> (proposition sans personnage inventé, True), ou (la moins mauvaise, False) si l'IA en redessine toujours."""
     photo = np.asarray(Image.open(io.BytesIO(png)))[:, :, 3] > 127
-    zone = a_retirer(chercher(moteur, rgb, annuler, progres), photo, decor)
+
+    def noter(masques):
+        if gens is not None:
+            gens[:] = [m for m in masques if (m & photo).sum() >= PART_PHOTO * max(1, m.sum())]
+    masques = chercher(moteur, rgb, annuler, progres)
+    noter(masques)
+    zone = a_retirer(masques, photo, decor)
     if zone is None:
         return rgb, True
-    meilleur, reste = rgb, int(zone.sum())
+    meilleur, reste, zone_reste = rgb, int(zone.sum()), zone
 
     def essai(donnees: bytes):
         prompt, sorties = recettes.agrandir(moteur.envoyer_image(donnees), nb=1, texte=texte)
@@ -128,30 +144,42 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
                           .convert("RGB"))
 
     def juger(e):
-        nonlocal meilleur, reste
-        z = a_retirer(chercher(moteur, e, annuler, progres), photo, decor)
+        nonlocal meilleur, reste, zone_reste
+        masques = chercher(moteur, e, annuler, progres)
+        z = a_retirer(masques, photo, decor)
         n = 0 if z is None else int(z.sum())
         if n < reste:
-            meilleur, reste = np.ascontiguousarray(e), n
+            meilleur, reste, zone_reste = np.ascontiguousarray(e), n, z
+            noter(masques)
         return n == 0
-    c = cadres(zone, photo)
-    e = essai(_png(rgb, c))                                  # 1. seulement autour du personnage
-    if e.shape == rgb.shape:
+
+    def autour(z):
+        """Seulement un cadre autour des personnages de la meilleure image ; le reste ne change pas."""
+        c, base = cadres(z, photo), meilleur
+        e = essai(_png(base, c))
+        if e.shape != rgb.shape:
+            return False
         doux = np.asarray(Image.fromarray(c.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(4)), np.float32)
         doux = np.where(photo, 0, doux / 255)[:, :, None]
-        if juger(np.clip(doux * e + (1 - doux) * rgb + 0.5, 0, 255).astype(np.uint8)):
-            return meilleur, True
-    e = essai(png)                                           # 2. tout l'ajout, autrement
-    if e.shape == rgb.shape and juger(e):
+        return juger(np.clip(doux * e + (1 - doux) * base + 0.5, 0, 255).astype(np.uint8))
+
+    debut = reste
+    if autour(zone):                                         # 1. seulement autour des personnages
         return meilleur, True
-    # 3. petit personnage qui revient toujours : effacé par LaMa, qui n'invente personne (grand : ce serait flou)
-    from . import inventions
-    z = a_retirer(chercher(moteur, meilleur, annuler, progres), photo, decor)
-    if z is not None:
-        r = max(4, round(0.01 * max(z.shape)))
-        z = (cv2.dilate(z.astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) > 0) & ~photo
-        if not inventions.trop_grand(z):
-            e = inventions._lama(moteur, meilleur, z, annuler, progres)
-            if e is not None and juger(e):
-                return meilleur, True
+    if reste <= BEAUCOUP_MOINS * debut:                      # 2. presque fini : seulement là où il en reste
+        if autour(zone_reste):
+            return meilleur, True
+    else:                                                    #    sinon tout l'ajout, autrement
+        e = essai(png)
+        if e.shape == rgb.shape and juger(e):
+            return meilleur, True
+    # 3. petit personnage qui revient toujours : effacé par LaMa, qui n'invente personne. Pas un grand : LaMa laissait une
+    #    bouillie floue, et la proposition passait pour bonne (Kingslayer, 25/12/2026)
+    if petits(zone_reste):
+        from . import inventions
+        n = max(4, round(0.01 * max(zone_reste.shape)))
+        z = (cv2.dilate(zone_reste.astype(np.uint8), np.ones((2 * n + 1,) * 2, np.uint8)) > 0) & ~photo
+        e = inventions._lama(moteur, meilleur, z, annuler, progres)
+        if e is not None and juger(e):
+            return meilleur, True
     return meilleur, False

@@ -23,3 +23,6 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
   était pris pour une foule à continuer ; une description qui ne parle que du décor n'ajoute plus personne à une foule.
 - Assistant IA : la question « Fichier modifié » ne le bloque plus ; avec deux Pixane Photo ouverts, fermer l'un ne coupe
   plus la liaison avec l'autre.
+- Agrandir : de **bonnes propositions étaient écartées** à tort (bord d'un drapeau ou épaule d'une personne pris pour une
+  image collée) ; elles sont maintenant montrées.
+- Agrandir : quand l'IA dessine une foule, ce qui en reste est redessiné par l'IA au lieu d'être effacé en **taches floues**.

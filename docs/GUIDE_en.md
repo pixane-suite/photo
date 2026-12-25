@@ -778,12 +778,13 @@ Two frames appear on the photo:
   The seam is not a straight line: it runs where the photo and the addition look most alike. The **texture** (grass,
   fabric, sand, wall…) of the addition is brought to the same strength as that of the photo.
 - **No invented character**: each option is checked (object selection SAM 3.1, a few seconds); if the AI added someone,
-  the place is redrawn without them, then the whole addition if someone comes back (about one minute each time); an
+  the place is redrawn without them, then what is left (or the whole addition if almost everyone comes back; one to
+  three minutes each time, depending on the card); an
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
   **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.
 - **No other image stuck beside it**: sometimes the AI does not continue the photo and draws an unrelated image, with a
-  sharp cut. Such a proposal is discarded; if they are all like that, the first one is shown, marked as imperfect, to be
+  sharp cut. Edges already in the photo (flag, wall) and the outline of a person it continues do not count. Such a proposal is discarded; if they are all like that, the first one is shown, marked as imperfect, to be
   checked: then try *Extended background* if it is proposed, a description of the scenery, or a smaller addition.
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can

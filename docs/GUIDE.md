@@ -808,13 +808,14 @@ Deux cadres apparaissent sur la photo :
   La couture ne suit pas une ligne droite : elle passe là où la photo et l'ajout se ressemblent le plus. La **matière**
   (herbe, tissu, sable, mur…) de l'ajout est amenée à la même force que celle de la photo.
 - **Pas de personnage inventé** : chaque proposition est vérifiée (sélection d'objet SAM 3.1, quelques secondes) ; si l'IA
-  a ajouté quelqu'un, l'endroit est redessiné sans lui, puis tout l'ajout si quelqu'un revient (environ une minute
-  par reprise) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
+  a ajouté quelqu'un, l'endroit est redessiné sans lui, puis ce qui reste (ou tout l'ajout si presque tout le monde revient ;
+  une à trois minutes par reprise, selon la carte) ; une proposition qui en garde quand même est écartée s'il y en a d'autres. Sont gardés : les personnages
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
   **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
 - **Pas d'autre image collée à côté** : il arrive que l'IA ne prolonge pas la photo et dessine une image sans rapport, avec
-  une coupure nette. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
+  une coupure nette. Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne
+  comptent pas. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
   « imparfaite, à vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
 - **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
