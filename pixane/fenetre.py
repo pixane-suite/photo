@@ -4744,17 +4744,27 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
             if (rgb.shape[1], rgb.shape[0]) != geo.travail:
                 return img, True
-            propre, bon, gens = rgb, True, []
+            recu, propre, bon, gens = rgb, rgb, True, []
+            from . import inventions
+            envoyee = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
+            ajout = envoyee[:, :, 3] < 128
             try:
+                # une autre image collée à côté de la photo : ce côté est refait, l'IA ne voyant que la photo près du bord
+                if inventions.autre_image(rgb, ajout, envoyee):
+                    suivi = lambda i: progres(dict(i, etape=tr("Vérification : pas d'autre image collée")))
+                    if recettes.sam_disponible():
+                        photo = ~ajout
+                        gens = [m for m in personnages.chercher(self.moteur, rgb, annuler, suivi)
+                                if (m & photo).sum() >= personnages.PART_PHOTO * max(1, m.sum())]
+                    automatique = texte == getattr(self, "_description_auto", None)     # décrit toute la photo
+                    rgb = propre = inventions.resserrer(self.moteur, rgb, png, "" if automatique else guide(), annuler,
+                                                        suivi, gens)
                 if not voulus and recettes.sam_disponible():
                     propre, bon = personnages.controler(
                         self.moteur, rgb, png, annuler,
                         lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide(),
                         decor=decor, gens=gens)
                 # faux mots écrits dans l'ajout (« SRATTLE ROU3E » à côté d'un titre coupé par le bord, 10/12/2026)
-                from . import inventions
-                envoyee = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
-                ajout = envoyee[:, :, 3] < 128
                 if ajout.shape == propre.shape[:2]:
                     propre2, net = inventions.nettoyer(
                         self.moteur, propre, ajout, annuler,
@@ -4771,7 +4781,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 raise
             except (ErreurMoteur, OSError):
                 pass                      # la vérification n'a pas pu se faire : la proposition telle quelle
-            return (img if propre is rgb else qimage_rgb(np.ascontiguousarray(propre))), bon
+            return (img if propre is recu else qimage_rgb(np.ascontiguousarray(propre))), bon
         anglais = {}
 
         def guide() -> str:              # traduit une seule fois, pendant le calcul

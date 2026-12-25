@@ -109,6 +109,52 @@ ok(not inventions.autre_image(raye, aj, uni), "rayures continuées : pas une ima
 cadree = uni.copy()
 cadree[:, :215], cadree[:, :170] = (240, 240, 240), (30, 60, 160)
 ok(inventions.autre_image(cadree, aj, uni), "image collée avec un bord blanc : refusée")
+entre = uni.copy()                                           # image variée collée entre deux morceaux du même fond
+entre[:, 100:200] = np.random.default_rng(1).integers(0, 90, (400, 10, 3), np.uint8).repeat(10, axis=1)
+ok(inventions.autre_image(entre, aj, uni), "image collée au milieu du même fond : refusée, ce n'est pas une rayure")
+
+alea = np.random.default_rng(2)                              # sol moucheté ; à côté, un gris qui lui ressemble par endroits
+sol = np.clip(150 + alea.normal(0, 8, (400, 700, 1)), 0, 255).repeat(3, axis=2).astype(np.uint8)
+sol[:120] = 100
+colle2 = sol.copy()
+colle2[:, :215] = (100, 100, 105)
+ok(inventions.autre_image(colle2, aj, sol), "coupure bien droite, couleurs proches par endroits : refusée")
+ok(not inventions.autre_image(sol, aj, sol), "le même sol moucheté : gardé")
+
+
+class FauxFlux:                                              # note ce que l'IA voit, rend un fond uni
+    def __init__(self):
+        self.vues, self.textes = [], []
+
+    def envoyer_image(self, png):
+        self.vues.append(np.asarray(Image.open(io.BytesIO(png))))
+        return "vue"
+
+    def executer(self, prompt, sorties, annuler, progres=None):
+        self.textes.append(prompt["24"]["inputs"]["text"])
+        t = io.BytesIO()
+        Image.new("RGB", self.vues[-1].shape[1::-1], (90, 90, 90)).save(t, "PNG")
+        return [("x", t.getvalue())]
+
+
+tampon = io.BytesIO()
+Image.fromarray(np.dstack([depart, np.where(aj, 0, 255).astype(np.uint8)])).save(tampon, "PNG")
+ff = FauxFlux()
+inventions.recettes.description_disponible = lambda: False
+ok(inventions.resserrer(ff, depart, tampon.getvalue(), "", threading.Event()) is depart and not ff.vues,
+   "rien de collé : rien n'est refait")
+r = inventions.resserrer(ff, collee, tampon.getvalue(), "", threading.Event())
+ok(len(ff.vues) == 1 and ff.vues[0].shape[1] % 16 == 0 and 240 < ff.vues[0].shape[1] <= 336
+   and ff.textes == [inventions.FOND_SEUL], "image collée : l'IA ne voit que la photo près du bord, avec une matière décrite")
+ok((r[:, 240:] == depart[:, 240:]).all() and (r[:, :240] == 90).all(), "seul l'ajout de ce côté est refait")
+inventions.resserrer(ff, collee, tampon.getvalue(), "old wall", threading.Event())
+ok(ff.textes[-1] == "old wall", "la description de l'utilisateur est gardée")
+inventions.recettes.description_disponible = lambda: True
+vrai_executer = ff.executer
+ff.executer = lambda prompt, *a, **k: ([("d", b"Red worn\n fabric.")] if any(n["class_type"] == "TextGenerate" for n in prompt.values())
+                                       else vrai_executer(prompt, *a, **k))
+inventions.resserrer(ff, collee, tampon.getvalue(), "", threading.Event())
+ok(ff.textes[-1] == "Red worn fabric." and ff.vues[-2].shape[1] < 160, "sans description : la matière du bord est décrite")
 suite = depart.copy()                                        # épaule claire coupée par la photo, continuée à gauche
 suite[20:, 170:330] = (240, 240, 240)
 corps = np.zeros((400, 700), bool)

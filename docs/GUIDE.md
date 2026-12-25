@@ -814,10 +814,12 @@ Deux cadres apparaissent sur la photo :
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
   **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
-- **Pas d'autre image collée à côté** : il arrive que l'IA ne prolonge pas la photo et dessine une image sans rapport, avec
-  une coupure nette. Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne
-  comptent pas. Une telle proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée
-  « imparfaite, à vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
+- **Pas d'autre image collée à côté** : devant une pochette (titre, dessin), il arrive que l'IA ne prolonge pas la photo et
+  dessine à côté une image sans rapport, avec une coupure nette. Ce côté est alors refait tout seul (une à deux minutes) :
+  l'IA ne voit plus que la photo près du bord, avec votre **Description** ou, sinon, la matière du bord décrite sur votre PC.
+  Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne comptent pas. Si une autre
+  image revient, la proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée « imparfaite, à
+  vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
 - **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui

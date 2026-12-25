@@ -277,6 +277,7 @@ c.repaint()
 c.grab().save(str(sortie / "taille_pinceau.png"))
 souris("r", p0 + QPointF(150, 0), Qt.RightButton, Qt.AltModifier)
 verifier(abs(c.taille_pinceau - 80) < 2, f"Alt + clic droit : taille doublée ({c.taille_pinceau})")
+f.opt_durete.setValue(80)                       # gardée d'un essai à l'autre : elle finissait à 0
 d0 = c.durete
 souris("p", p0, Qt.RightButton, Qt.AltModifier)
 souris("m", p0 + QPointF(0, 60), Qt.RightButton, Qt.AltModifier)

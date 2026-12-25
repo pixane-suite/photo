@@ -143,8 +143,13 @@ toile = np.asarray(Image.open(io.BytesIO(lances[-1]["png"])).convert("RGBA"))
 ajout_t = toile[:, :, 3] < 128
 collee = toile[:, :, :3].copy()
 collee[ajout_t] = [15, 20, 60]
+inventions.resserrer = lambda moteur, rgb, *a, **k: rgb       # refait (vue serrée), mais toujours collé
 _i, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(collee)), None, lambda i: None)
 verifier(not bon, f"autre image collée à côté : refusée ({inventions.rupture(collee, ajout_t):.2f})")
+refait = np.ascontiguousarray(toile[:, :, :3])
+inventions.resserrer = lambda moteur, rgb, *a, **k: refait
+i2, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(collee)), None, lambda i: None)
+verifier(bon and (tableau(i2)[:, :, :3] == refait).all(), "image collée, puis refaite avec la vue serrée : acceptée")
 suite = toile[:, :, :3].copy()                             # la toile envoyée continue déjà les couleurs du bord
 _i, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(suite)), None, lambda i: None)
 verifier(bon, f"vrai prolongement : gardé ({inventions.rupture(suite, ajout_t):.2f})")

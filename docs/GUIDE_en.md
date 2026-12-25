@@ -784,9 +784,12 @@ Two frames appear on the photo:
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
   **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.
-- **No other image stuck beside it**: sometimes the AI does not continue the photo and draws an unrelated image, with a
-  sharp cut. Edges already in the photo (flag, wall) and the outline of a person it continues do not count. Such a proposal is discarded; if they are all like that, the first one is shown, marked as imperfect, to be
-  checked: then try *Extended background* if it is proposed, a description of the scenery, or a smaller addition.
+- **No other image stuck beside it**: with a cover (title, drawing), the AI sometimes does not continue the photo and draws an
+  unrelated image beside it, with a sharp cut. That side is then redone by itself (one to two minutes): the AI only sees the
+  photo near the edge, with your **Description** or, without one, the material of the edge described on your PC. Edges already
+  in the photo (flag, wall) and the outline of a person it continues do not count. If another image comes back, the proposal
+  is discarded; if they are all like that, the first one is shown, marked as imperfect, to be checked: then try *Extended
+  background* if it is proposed, a description of the scenery, or a smaller addition.
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.

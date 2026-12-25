@@ -283,15 +283,40 @@ def cadre_invente(original: np.ndarray, rgb: np.ndarray) -> bool:
     return cadre(rgb) and not cadre(original)
 
 
-# images collées par Flux (7 essais) : 17 à 40 ; vrais prolongements : 1 à 15
-RUPTURE_MAX = 16.0
+# images collées par Flux, bord déchiré ou en zigzag : 14 à 40 ; vrais prolongements : 0 à 13
+RUPTURE_MAX = 14.0
+DROITE_MAX = 12.0        # coupure bien droite (médiane du saut de couleur) : images collées 15 à 60, bonnes 2 à 7
+DROITE_SEULE = 6.0       # et au moins 6 fois celui des colonnes voisines
 BORD_CONNU = 0.8         # bord déjà dans la photo, avec au moins 80 % de cette force : pas une coupure de l'IA
+TAILLE_MESURE = 768
+RAYURE_UNIE = 6.0        # écart type (Lab) dans une rayure, d'un bord à l'autre
 MEME_COULEUR = 15.0      # écart (Lab) sous lequel deux rayures ont la même couleur
 
 
-def _ecarts(T: np.ndarray, x: np.ndarray, k: int) -> np.ndarray:
-    """Écart de couleur (Lab, 40 au plus) entre les k pixels à gauche et les k pixels à droite de chaque colonne x."""
-    c = np.cumsum(np.pad(cv2.blur(T, (1, 5)).astype(np.float64), ((0, 0), (1, 0), (0, 0))), axis=1)
+def _droite(T: np.ndarray, a: int, depart: np.ndarray | None, permis: np.ndarray | None) -> float:
+    """Saut de couleur le long d'une seule colonne, au bord de la photo : une image collée y laisse une ligne droite de haut
+    en bas, même quand les couleurs se ressemblent par endroits (portrait sur fond brun à côté du sol, 25/12/2026).
+    0 si elle n'est pas nette, ou déjà dans la photo."""
+    x = np.arange(max(6, a - 8), min(T.shape[1] - 6, a + 44))
+    if len(x) < 20:
+        return 0.0
+
+    def saut(Q):
+        return np.linalg.norm((Q[:, x] + Q[:, x - 1] - Q[:, x + 2] - Q[:, x + 3]) / 2, axis=2)
+    s = saut(T) if depart is None else np.maximum(0, saut(T) - saut(depart))
+    if permis is not None:
+        s[permis[:, x]] = 0
+    m = np.median(s, axis=0)
+    force = float(m.max())
+    if force <= DROITE_MAX or force <= DROITE_SEULE * (float(np.median(m)) + 1):
+        return 0.0
+    return 0.0 if _rayures(T, np.full(len(T), x[int(m.argmax())]), 12) else force
+
+
+def _ecarts(T: np.ndarray, x: np.ndarray, k: int, haut: int = 5) -> np.ndarray:
+    """Écart de couleur (Lab, 40 au plus) entre les k pixels à gauche et les k pixels à droite de chaque colonne x, moyenne
+    sur `haut` lignes."""
+    c = np.cumsum(np.pad(cv2.blur(T, (1, haut)).astype(np.float64), ((0, 0), (1, 0), (0, 0))), axis=1)
     gauche, droite = (c[:, x] - c[:, x - k]) / k, (c[:, x + k + 2] - c[:, x + 2]) / k
     return np.minimum(np.linalg.norm(gauche - droite, axis=2), 40.0)
 
@@ -323,7 +348,11 @@ def _rayures(T: np.ndarray, coupe: np.ndarray, k: int) -> bool:
     y, deux = np.arange(len(T)), x[ou]
     avant = np.mean([T[y, coupe - 8 - i] for i in range(k)], axis=0)
     apres = np.mean([T[y, np.minimum(deux + 9 + i, T.shape[1] - 1)] for i in range(k)], axis=0)
-    return float(np.median(np.linalg.norm(avant - apres, axis=1))) < MEME_COULEUR
+    if float(np.median(np.linalg.norm(avant - apres, axis=1))) >= MEME_COULEUR:
+        return False
+    # une rayure est unie d'un bord à l'autre ; une image collée entre deux morceaux du même fond ne l'est pas
+    dedans = [T[r, a + 10:b - 6] for r, a, b in zip(y[::4], coupe[::4], deux[::4]) if b - a > 24]
+    return not dedans or float(np.median([d.std(axis=0).mean() for d in dedans])) < RAYURE_UNIE
 
 
 def _coupure(T: np.ndarray, a: int, depart: np.ndarray | None = None, permis: np.ndarray | None = None) -> float:
@@ -337,24 +366,36 @@ def _coupure(T: np.ndarray, a: int, depart: np.ndarray | None = None, permis: np
         return 0.0
     e = _ecarts(T, x, k)
     if depart is not None:
-        e[cv2.dilate(_ecarts(depart, x, k), np.ones((5, 9))) >= BORD_CONNU * e] = 0
+        # un vrai bord (drapeau, mur) se suit sur 31 lignes ; un sol moucheté, non : il effaçait la coupure
+        e[cv2.dilate(_ecarts(depart, x, k, 31), np.ones((5, 9))) >= BORD_CONNU * e] = 0
     if permis is not None:
         e[permis[:, x]] = 0
     ou, v = _chemin(e)
     force = float(np.percentile(v, 10))
-    return 0.0 if force > RUPTURE_MAX and _rayures(T, x[ou], k) else force
+    if force > RUPTURE_MAX and _rayures(T, x[ou], k):
+        force = 0.0
+    droite = _droite(T, a, depart, permis)
+    return max(force, RUPTURE_MAX + droite) if droite else force
 
 
-def rupture(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> float:
-    """Agrandir : force de la coupure entre la photo et l'ajout, sur le pire côté. Quand Flux ne prolonge pas et colle une
+def ruptures(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> dict[str, float]:
+    """Agrandir : force de la coupure entre la photo et l'ajout, côté par côté. Quand Flux ne prolonge pas et colle une
     deuxième image à côté (forêt, arbre, faux titre : Neoni « Feet Don't Fail Me Now », 23/12/2026), une ligne nette
     traverse tout le côté. Le bord d'un drapeau déjà dans la photo ou l'épaule d'un musicien continuée par l'IA faisaient
     écarter de bonnes propositions, comme ses rayures prolongées (« Drown », 25/12/2026) : depart = image envoyée à l'IA, gens = masques des personnes
-    de la photo."""
+    de la photo. Toujours mesuré à la même taille (petit côté de 768 px, celle des essais)."""
+    h, w = ajout.shape
+    if min(h, w) > 1.1 * TAILLE_MESURE:
+        t = (round(w * TAILLE_MESURE / min(h, w)), round(h * TAILLE_MESURE / min(h, w)))
+
+        def reduire(a, mode=cv2.INTER_AREA):
+            return cv2.resize(np.ascontiguousarray(a), t, interpolation=mode)
+        rgb, depart = reduire(rgb[..., :3]), None if depart is None else reduire(depart[..., :3])
+        ajout, *gens = [reduire(m.astype(np.uint8), cv2.INTER_NEAREST) > 0 for m in (ajout, *gens)]
     dedans = ~ajout
     ys, xs = np.flatnonzero(dedans.any(axis=1)), np.flatnonzero(dedans.any(axis=0))
     if not ys.size:
-        return 0.0
+        return {}
     y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
     H, W = ajout.shape
 
@@ -376,8 +417,74 @@ def rupture(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None
                 c = np.ascontiguousarray(c[:, ::-1] if retourner else c)
             vues.append(c)
         return _coupure(vues[0], int(a), vues[1], vues[2])
-    return max(cote(0, False, x1), cote(0, True, W - x0), cote(1, False, y1), cote(1, True, H - y0))
+    return {"droite": cote(0, False, x1), "gauche": cote(0, True, W - x0),
+            "bas": cote(1, False, y1), "haut": cote(1, True, H - y0)}
+
+
+def rupture(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> float:
+    """Le pire côté."""
+    return max(ruptures(rgb, ajout, depart, gens).values(), default=0.0)
 
 
 def autre_image(rgb: np.ndarray, ajout: np.ndarray, depart: np.ndarray | None = None, gens=()) -> bool:
     return rupture(rgb, ajout, depart, gens) > RUPTURE_MAX
+
+
+# Vue serrée : sans description, l'IA dessinait un portrait sur le sol (3 essais sur 3) ; avec la matière du bord décrite, 8 bons
+# sur 8. « Fond uni et vide » faisait un aplat lisse, avec un bord de papier déchiré.
+FOND_SEUL = ("Worn textured surface, natural stains, scratches and grain continue evenly over the whole image, same colors "
+             "and light")
+VUE_SERREE = 0.16        # part de la photo (petit côté) montrée à l'IA
+
+
+def _matiere(moteur, bord: np.ndarray, annuler: threading.Event, progres) -> str:
+    """La matière du bord de la photo, décrite sur ce PC (« Décrire ») ; phrase neutre si ce n'est pas installé."""
+    if not recettes.description_disponible():
+        return FOND_SEUL
+    from .moteur import ErreurMoteur
+    try:
+        t = io.BytesIO()
+        Image.fromarray(np.ascontiguousarray(bord)).save(t, "PNG", compress_level=1)
+        prompt, sorties = recettes.decrire(moteur.envoyer_image(t.getvalue()), recettes.CONSIGNE_MATIERE)
+        res = moteur.executer(prompt, sorties, annuler, progres)
+        return " ".join(res[0][1].decode("utf-8", "replace").split()) if res else FOND_SEUL
+    except (ErreurMoteur, OSError):
+        return FOND_SEUL
+
+
+def resserrer(moteur, rgb: np.ndarray, png: bytes, texte: str, annuler: threading.Event, progres=lambda i: None,
+              gens=()) -> np.ndarray:
+    """Agrandir : côté où l'IA a collé une autre image, refait en ne lui montrant que la photo près du bord. Devant la
+    pochette entière (titre, dessin, personne), elle voyait une affiche et mettait une deuxième image à côté, même avec
+    une description (Neoni « Feet Don't Fail Me Now », 25/12/2026). Même objet rendu s'il n'y a rien à refaire."""
+    envoyee = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
+    ajout = envoyee[:, :, 3] < 128
+    H, W = ajout.shape
+    if rgb.shape[:2] != (H, W):
+        return rgb
+    colles = [c for c, v in ruptures(rgb, ajout, envoyee, gens).items() if v > RUPTURE_MAX]
+    if not colles:
+        return rgb
+    ys, xs = np.flatnonzero(~ajout.all(axis=1)), np.flatnonzero(~ajout.all(axis=0))
+    y0, y1, x0, x1 = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1
+    vu = max(64, round(VUE_SERREE * min(y1 - y0, x1 - x0)))
+    out = np.array(rgb[..., :3])
+    for cote in colles:
+        horizontal = cote in ("droite", "gauche")
+        n = (W - x1 if cote == "droite" else x0 if cote == "gauche" else H - y1 if cote == "bas" else y0) + vu
+        n = min(-(-int(n) // 16) * 16, W if horizontal else H)            # Flux travaille par pas de 16 pixels
+        fin = slice(-n, None) if cote in ("droite", "bas") else slice(0, n)
+        c = (slice(None), fin) if horizontal else (fin, slice(None))
+        toile, trou = np.where(ajout[c][..., None], out[c], envoyee[c][..., :3]), ajout[c].copy()
+        dit = texte
+        if not dit:
+            gy, gx = np.flatnonzero(~trou.all(axis=1)), np.flatnonzero(~trou.all(axis=0))
+            dit = _matiere(moteur, toile[gy[0]:gy[-1] + 1, gx[0]:gx[-1] + 1], annuler, progres) or FOND_SEUL
+        t = io.BytesIO()
+        Image.fromarray(np.dstack([toile, np.where(trou, 0, 255).astype(np.uint8)])).save(t, "PNG", compress_level=1)
+        prompt, sorties = recettes.agrandir(moteur.envoyer_image(t.getvalue()), nb=1, texte=dit)
+        res = moteur.executer(prompt, sorties, annuler, progres)
+        r = np.asarray(Image.open(io.BytesIO(res[0][1])).convert("RGB")) if res else None
+        if r is not None and r.shape == toile.shape:
+            out[c] = np.where(trou[..., None], r, out[c])
+    return out

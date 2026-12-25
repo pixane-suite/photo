@@ -225,13 +225,20 @@ CONSIGNE_DESCRIPTION = (
     "introduction.")
 
 
-def decrire(image: str):
+# matière du bord seulement (Agrandir refait en vue serrée, inventions.resserrer)
+CONSIGNE_MATIERE = (
+    "Describe only the surface or background material visible in this image, for an image generator: material, texture, "
+    "colors, lighting, wear. One sentence of at most 25 words. No objects, no people, no text, no layout. Start "
+    "directly with the material.")
+
+
+def decrire(image: str, consigne: str = CONSIGNE_DESCRIPTION):
     """Description de l'image envoyée (anglais), pour guider Flux (Agrandir) : Qwen3.5 avec le nœud TextGenerate de
     ComfyUI. Sortie texte (PreviewAny)."""
     p = {"10": _n("LoadImage", image=image),
          "11": _n("CLIPLoader", clip_name=_description["fichier"] or DESCRIPTION, type="stable_diffusion",
                   device="default"),
-         "12": _n("TextGenerate", clip=["11", 0], prompt=CONSIGNE_DESCRIPTION, max_length=160,
+         "12": _n("TextGenerate", clip=["11", 0], prompt=consigne, max_length=160,
                   sampling_mode="off", image=["10", 0]),
          "13": _n("PreviewAny", source=["12", 0])}
     return p, {"13": tr("Description")}
