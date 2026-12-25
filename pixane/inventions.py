@@ -23,7 +23,25 @@ from . import recettes
 PART_MAXI = 0.5          # « lettres » sur plus de la moitié de la zone : sans doute une matière lue comme du texte
 BORD_MOT = 0.12          # bord refait autour des lettres : 12 % de la hauteur du texte
 TOURS = 2                # LaMa repasse une 2e fois si des lettres se lisent encore
+BLOC_COUPE = 0.2         # touche le bord de la zone sur 20 % du petit côté de l'image : pas une lettre
 MINI = 20                # moins de 20 pixels de lettres : rien
+
+
+def _blocs_coupes(lt: np.ndarray, zone: np.ndarray) -> np.ndarray:
+    """Dans les « lettres » trouvées, les grands blocs que le bord de la zone coupe sur toute leur hauteur : une photo ou un
+    cadre lu comme du texte, pas une lettre (elle ne touche le bord que par l'épaisseur de ses traits). Le bord droit de la
+    photo de Curiosity était repeint en tache floue par LaMa (25/12/2026)."""
+    long = BLOC_COUPE * min(zone.shape)
+    contact = lt & (cv2.dilate((~zone).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    res = np.zeros_like(lt)
+    if contact.sum() < long:
+        return res
+    _n, morceaux_ = cv2.connectedComponents(lt.astype(np.uint8))
+    _m, _e, st, _c = cv2.connectedComponentsWithStats(contact.astype(np.uint8))
+    for k in range(1, len(st)):
+        if max(st[k, cv2.CC_STAT_WIDTH], st[k, cv2.CC_STAT_HEIGHT]) >= long:
+            res |= np.isin(morceaux_, np.unique(morceaux_[_e == k]))
+    return res
 
 
 def lettres_dans(rgb: np.ndarray, zone: np.ndarray, mots_entiers: bool = False) -> np.ndarray | None:
@@ -42,6 +60,7 @@ def lettres_dans(rgb: np.ndarray, zone: np.ndarray, mots_entiers: bool = False) 
         lt = fond_auto.lettres(rgb, liste) & zone
     except Exception:                       # le repérage ne doit jamais empêcher l'outil de finir
         return None
+    lt &= ~_blocs_coupes(lt, zone)
     if lt.sum() < MINI or lt.sum() > PART_MAXI * zone.sum():
         return None
     H, W = zone.shape

@@ -171,6 +171,16 @@ lettres[plus5] = papier[plus5]
 t5 = tv.texture_voisine(np.dstack([lettres, np.full((500, 1000), 255, np.uint8)]), trou5)
 ok(t5 is not None and fantome(t5[..., :3]) < 2 * fantome(papier) + 1, "« Texture d'à côté » : papier repris, sans les lettres")
 
+# ------------------------------------------------------------ « faux mots » : une photo coupée par le bord n'en est pas un
+zone6 = np.zeros((400, 700), bool)
+zone6[:, 400:] = True
+lt6 = np.zeros((400, 700), bool)
+lt6[80:300, 400:440] = True                   # bord droit d'une photo, lu comme du texte
+lt6[330:380, 400:408] = True                  # trait d'une lettre coupée
+lt6[330:380, 450:458] = True                  # autre lettre
+b6 = inventions._blocs_coupes(lt6, zone6)
+ok(b6[80:300, 400:440].all() and not b6[330:380].any(), "bord d'une photo : pas des lettres ; vraies lettres gardées")
+
 # ------------------------------------------------------------ Agrandir : garder la teinte du bord
 from pixane import ton
 sombre = np.full((400, 900, 3), 170, np.float32)
