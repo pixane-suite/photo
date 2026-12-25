@@ -5,7 +5,7 @@ plusieurs modifications. Ce jour-là, tout ce qui est listé ici sert à mettre 
 etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jour).
 
 **Dernière publication : 0.37.0** (23/12/2026, GitHub pixane-suite/photo v0.37.0, version normale, signée : pixane-maj.json + .sig).
-Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour ne sera pas proposée.
+Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié) : publication après les tests de Christophe.
 
 ## Nouveautés
 
