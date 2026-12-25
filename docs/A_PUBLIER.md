@@ -16,6 +16,7 @@ Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié)
 - Assistant IA : outil close_message (fermer un simple message ; les vraies questions restent pour l'utilisateur).
 - Agrandir : case **Garder la teinte du bord** (sol, mur, papier, fumée : l'ajout ne s'assombrit plus en s'éloignant). Assistant IA :
   keep_edge_tone.
+- **Avant / après pendant un calcul** : bouton dans la fenêtre d'attente (ou Ctrl+Alt+B), sans attendre la fin.
 
 ## Corrections
 

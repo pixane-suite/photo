@@ -26,7 +26,7 @@ def verifier(ok, texte):
 
 from pixane.dialogues import Attente, ChoixResultat
 from pixane.document import FORMAT_IMAGE, tableau
-from pixane.fenetre import Fenetre
+from pixane.fenetre import CommandeEtat, Fenetre
 from pixane.moteur import Moteur
 Moteur.demarrer = lambda self, *a, **k: None
 app = QApplication(sys.argv)
@@ -83,6 +83,70 @@ QTest.mouseClick(f.b_effacer, Qt.LeftButton)
 verifier(not appuis, "boutons de la fenêtre : bloqués")
 f.close()
 verifier(f.isVisible(), "Pixane ne se ferme pas pendant le calcul")
+# ---- Avant / après pendant un calcul
+verifier(a.b_avant.isVisible() and not a.b_avant.isEnabled(), "Avant / après : grisé tant que la photo n'a pas changé")
+QTest.keyClick(a, Qt.Key_B, Qt.ControlModifier | Qt.AltModifier)
+verifier(not c.comparer, "rien à comparer : Ctrl+Alt+B ne fait rien")
+a.hide()
+f.canevas.definir_outil(outil)
+from PySide6.QtGui import QColor, QImage
+from pixane.document import FORMAT_CALQUE
+rouge = QImage(f.doc.image.size(), FORMAT_CALQUE)
+rouge.fill(QColor(200, 30, 30))
+f.historique.push(CommandeEtat(f.doc, f.doc.etat(), f.doc.etat_calque_modifie(f.doc.actif, image=rouge), "essai"))
+c.ajuster()
+a = Attente("Essai", f)
+a.show()
+app.processEvents()
+pile = f.historique.count()
+verifier(a.b_avant.isEnabled(), "photo changée : Avant / après possible")
+QTest.mouseClick(a.b_avant, Qt.LeftButton)
+app.processEvents()
+verifier(c.comparer and f.a_comparer.isChecked() and a.b_avant.isChecked(), "bouton : le rideau s'ouvre pendant le calcul")
+c.repaint()
+vue = c.grab().toImage()
+k = c.devicePixelRatioF()
+xr, yr = c._x_rideau(), c.height() * 0.3
+d_ = vue.pixelColor(int((xr + 120) * k), int(yr * k))
+gauche_ = [vue.pixelColor(int((xr - 120 - i) * k), int(yr * k)) for i in range(12)]
+verifier((d_.red(), d_.green()) == (200, 30) and any(abs(g.green() - 30) > 25 for g in gauche_),
+         "à gauche la photo d'avant, à droite la photo actuelle")
+f.grab().save(str(sortie / "avant_apres.png"))
+a.grab().save(str(sortie / "attente_avant.png"))
+dec = QPointF(c.decalage)
+p0 = QPoint(round(xr), milieu.y())
+QTest.mousePress(c, Qt.LeftButton, Qt.NoModifier, p0)
+QTest.mouseMove(c, p0 + QPoint(-90, 0))
+QTest.mouseRelease(c, Qt.LeftButton, Qt.NoModifier, p0 + QPoint(-90, 0))
+verifier(abs(c._x_rideau() - (xr - 90)) < 2 and c.decalage == dec, "tirer le trait : le rideau bouge, pas la photo")
+p1 = QPoint(round(c._x_rideau()) + 150, milieu.y())
+QTest.mousePress(c, Qt.LeftButton, Qt.NoModifier, p1)
+QTest.mouseMove(c, p1 + QPoint(40, 20))
+QTest.mouseRelease(c, Qt.LeftButton, Qt.NoModifier, p1 + QPoint(40, 20))
+verifier(c.decalage != dec, "tirer ailleurs : la photo se déplace")
+for _i in range(12):
+    roulette()
+verifier(0 <= c._x_rideau() <= c.width(), "zoom fort : le rideau reste à portée")
+QTest.keyClick(a, Qt.Key_Escape)
+verifier(not c.comparer and not a.b_avant.isChecked() and a.isVisible() and a.verrou is not None,
+         "Échap : finit Avant / après, le calcul continue")
+QTest.keyClick(a, Qt.Key_Escape)
+verifier(a.isVisible(), "Échap encore : la fenêtre d'attente reste")
+QTest.keyClick(c, Qt.Key_B, Qt.ControlModifier | Qt.AltModifier)
+verifier(c.comparer and a.b_avant.isChecked(), "Ctrl+Alt+B pendant le calcul")
+verifier(f.historique.count() == pile, "rien n'est modifié")
+a.hide()
+verifier(not c.comparer and not f.a_comparer.isChecked(), "fin du calcul : Avant / après se referme")
+f.a_comparer.setChecked(True)
+a = Attente("Essai", f)
+a.show()
+verifier(a.b_avant.isChecked() and c.comparer, "ouvert avant le calcul : reste ouvert")
+a.hide()
+verifier(c.comparer, "et encore ouvert après")
+f.a_comparer.setChecked(False)
+a = Attente("Essai", f)
+a.show()
+app.processEvents()
 annule = []
 a.annuler.connect(lambda: annule.append(1))
 QTest.mouseClick(a.bouton, Qt.LeftButton)

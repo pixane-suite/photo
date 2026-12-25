@@ -2143,6 +2143,23 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             p.drawText(r, Qt.AlignCenter, texte)
         p.setBrush(Qt.NoBrush)
 
+    def _x_rideau(self) -> float:
+        return self.decalage.x() + self.doc.image.width() * self.zoom * self.rideau
+
+    def _pres_du_rideau(self, pos: QPointF) -> bool:
+        """Pendant un calcul : le rideau se prend à la poignée ou à son trait ; ailleurs, la photo se déplace."""
+        return self.comparer and self.doc is not None and abs(pos.x() - self._x_rideau()) <= 16
+
+    def rideau_visible(self):
+        """Photo zoomée ou déplacée pendant un calcul : le rideau reste dans la fenêtre, sinon on ne pourrait plus le prendre."""
+        if not self.comparer or self.doc is None:
+            return
+        g, w = self.decalage.x(), self.doc.image.width() * self.zoom
+        gauche, droite = max(g, 24.0), min(g + w, self.width() - 24.0)
+        if w > 0 and gauche < droite:
+            self.rideau = min(1.0, max(0.0, (min(max(self._x_rideau(), gauche), droite) - g) / w))
+            self.update()
+
     def _placer_rideau(self, pos: QPointF):
         w = self.doc.image.width() * self.zoom
         if w > 0:
@@ -2463,12 +2480,16 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
         """Pendant un calcul : la souris ne fait que déplacer la photo (et la roulette zoomer)."""
         self.consulter = oui
         self._glisse = None
+        self._rideau_glisse = False
         self.setCursor(Qt.OpenHandCursor) if oui else self._curseur()
 
     def mousePressEvent(self, e):
         if not self.doc:
             return
         if self.consulter:
+            if e.button() == Qt.LeftButton and self._pres_du_rideau(e.position()):
+                self._rideau_glisse = True
+                return
             if e.button() in (Qt.LeftButton, Qt.MiddleButton):
                 self._glisse = e.position()
                 self.setCursor(Qt.ClosedHandCursor)
@@ -2610,11 +2631,16 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
     def mouseMoveEvent(self, e):
         pos = e.position()
         if self.consulter:
-            if self._glisse is not None:
+            if self._rideau_glisse:
+                self._placer_rideau(pos)
+            elif self._glisse is not None:
                 self.decalage += pos - self._glisse
                 self._glisse = pos
                 self._ajuste = False
+                self.rideau_visible()
                 self.update()
+            else:
+                self.setCursor(Qt.SplitHCursor if self._pres_du_rideau(pos) else Qt.OpenHandCursor)
             return
         if self.comparer:
             if self._rideau_glisse:
@@ -2768,7 +2794,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
     def mouseReleaseEvent(self, e):
         if self.consulter:
             self._glisse = None
-            self.setCursor(Qt.OpenHandCursor)
+            self._rideau_glisse = False
+            self.setCursor(Qt.SplitHCursor if self._pres_du_rideau(e.position()) else Qt.OpenHandCursor)
             return
         if self.comparer:
             self._rideau_glisse = False
@@ -2918,6 +2945,8 @@ class Canevas(CanevasPlusMixin, PlumeMixin, QWidget):
             return
         facteur = 1.2 if e.angleDelta().y() > 0 else 1 / 1.2
         self.definir_zoom(self.zoom * facteur, self.derotation(e.position()))
+        if self.consulter:
+            self.rideau_visible()
 
     # ---------------------------------------------------------- clavier
     def keyPressEvent(self, e):

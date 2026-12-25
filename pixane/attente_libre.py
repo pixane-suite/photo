@@ -1,4 +1,4 @@
-"""Pendant un calcul, l'image reste consultable : zoom (roulette, Ctrl++ / Ctrl+-), déplacement (glisser), ajuster.
+"""Pendant un calcul, l'image reste consultable : zoom (roulette, Ctrl++ / Ctrl+-), déplacement (glisser), ajuster, Avant / après.
 Tout le reste de la fenêtre est bloqué : le résultat est calculé pour l'image telle qu'elle était au lancement.
 (Avant, la fenêtre « calcul en cours » bloquait tout : demande de Christophe, 12/12/2026.)"""
 from __future__ import annotations
@@ -20,10 +20,12 @@ class Verrou(QObject):
         super().__init__(attente)
         self.fenetre, self.attente, self.canevas = fenetre, attente, fenetre.canevas
         self.actif = False
+        self.comparait = False                                # Avant / après déjà montré avant le calcul
 
     def poser(self):
         if not self.actif:
             self.actif = True
+            self.comparait = self.canevas.comparer
             self.canevas.consultation(True)
             QApplication.instance().installEventFilter(self)
 
@@ -32,11 +34,27 @@ class Verrou(QObject):
             self.actif = False
             QApplication.instance().removeEventFilter(self)
             self.canevas.consultation(False)
+            if self.canevas.comparer and not self.comparait:  # ouvert pendant le calcul : refermé avec lui
+                self.fenetre.a_comparer.setChecked(False)
+
+    def comparable(self) -> bool:
+        """La photo a changé depuis son ouverture : il y a quelque chose à comparer."""
+        return self.fenetre.historique.index() > 0 and self.canevas.image_avant() is not None
+
+    def comparer(self, oui: bool):
+        if not oui or self.comparable():
+            self.fenetre.a_comparer.setChecked(oui)
 
     def _clavier(self, e) -> bool:
         c, ctrl = self.canevas, bool(e.modifiers() & Qt.ControlModifier)
+        if e.key() == Qt.Key_Escape:                          # finit Avant / après ; n'arrête jamais le calcul
+            self.comparer(False)
+            return True
         if not ctrl:
             return False
+        if e.key() == Qt.Key_B and e.modifiers() & Qt.AltModifier:
+            self.comparer(not c.comparer)
+            return True
         if e.key() in (Qt.Key_Plus, Qt.Key_Equal):
             c.zoomer(1.25)
         elif e.key() == Qt.Key_Minus:

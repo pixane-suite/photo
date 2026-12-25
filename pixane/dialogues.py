@@ -782,7 +782,15 @@ class Attente(QDialog):
             lay.addWidget(self.astuce)
             self.defile = DefileAstuces(astuces.pour(titre))
             lay.addWidget(self.defile)
-        lay.addWidget(self.bouton, alignment=Qt.AlignRight)
+        self.b_avant = QPushButton(tr("Avant / après"))    # montré avec le verrou : la photo est visible derrière
+        self.b_avant.setCheckable(True)
+        self.b_avant.setAutoDefault(False)
+        self.b_avant.hide()
+        bas = QHBoxLayout()
+        bas.addWidget(self.b_avant)
+        bas.addStretch(1)
+        bas.addWidget(self.bouton)
+        lay.addLayout(bas)
         self.setFixedWidth(440)
         if self.defile is not None:          # place de la plus longue : la fenêtre ne bouge pas d'une astuce à l'autre
             m = lay.contentsMargins()
@@ -799,11 +807,24 @@ class Attente(QDialog):
             self.verrou = attente_libre.Verrou(f, self)
             self.verrou.poser()
             self.libre.show()
+            self._montrer_avant(f)
             attente_libre.placer(self, f)
         elif not visible and self.verrou is not None:
+            f.a_comparer.toggled.disconnect(self.b_avant.setChecked)
             self.verrou.enlever()
             self.verrou = None
         super().setVisible(visible)
+
+    def _montrer_avant(self, f):
+        """Avant / après sans attendre la fin : ce qui est déjà fait sur la photo, pas le résultat en cours de calcul."""
+        possible = self.verrou.comparable()
+        self.b_avant.setEnabled(possible or f.a_comparer.isChecked())
+        self.b_avant.setToolTip(tr("Comparer la photo à l'ouverture et la photo actuelle : tire le trait blanc (Ctrl+Alt+B)")
+                                if possible else tr("La photo n'a pas encore changé depuis son ouverture"))
+        self.b_avant.setChecked(f.a_comparer.isChecked())
+        self.b_avant.clicked.connect(self.verrou.comparer)
+        f.a_comparer.toggled.connect(self.b_avant.setChecked)
+        self.b_avant.show()
 
     def maj(self, info: dict):
         self.etape.setText(info["etape"])

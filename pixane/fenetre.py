@@ -1329,6 +1329,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         c._rideau_glisse = False
         if oui:
             c.rideau = 0.5
+            if c.consulter:                      # pendant un calcul : la photo se déplace aussi (attente_libre.py)
+                c.rideau_visible()
+                c.update()
+                return
             c.setCursor(Qt.SplitHCursor)
             c.setFocus()
             self.statusBar().showMessage(tr("Avant / après : glisse sur la photo pour déplacer le rideau ; Échap "

@@ -353,7 +353,7 @@ left, the chosen page on the right (the window opens again on the last section s
 | Move **a layer** | **Move** tool (V): only the selected layer moves (the Hand only moves the view) |
 | **Zoom tool** | **Zoom** tool (Z, grouped with the Hand): click = zoom ×2, **Alt**+click = zoom ÷2; drag a frame to zoom exactly on it |
 | **Rotate the view** | **Rotate view** tool (Shift+H, grouped with the Hand): drag to turn the display like a sheet on a table (Shift: by 15°); double-click: straight view. Also **View > Rotate view left / right** (Ctrl+Alt+← / →) and **Straight view**. **The photo does not change**: only the display turns (handy to paint a stroke in the right direction) |
-| **Compare before / after** | **View > Compare before / after** (Ctrl+Alt+B): a divider on the photo, on the left the photo as opened, on the right the current photo; drag to move it. Nothing is changed. Esc or Ctrl+Alt+B to finish |
+| **Compare before / after** | **View > Compare before / after** (Ctrl+Alt+B): a divider on the photo, on the left the photo as opened, on the right the current photo; drag to move it. Nothing is changed. Esc or Ctrl+Alt+B to finish. Also works **while the AI is computing** (**Before / after** button in the waiting window) |
 
 ### Rulers, guides and grid (View menu)
 - **Rulers** (Ctrl+R): in image pixels, 0 at the top-left corner of the photo; a line follows the mouse.
@@ -646,7 +646,9 @@ A reminder is written there in small print (AI is not magic, you move forward by
 change every 10 seconds, those of the current action first. To hide them: Edit > Preferences > Artificial
 intelligence, *Tips during calculations*.
 **Cancel** stops the computation. **You can still look at the picture**: wheel (or Ctrl++ / Ctrl+-) to zoom, drag to
-move it; the tools that change it wait until the end.
+move it; the tools that change it wait until the end. The **Before / after** button in this window (or Ctrl+Alt+B) compares the
+photo as opened with the current photo: drag the white line, Esc to finish. It shows what is already done, not the result being
+computed; it is greyed out until the photo has changed.
 
 ### Erase (Shift+E)
 Removes what is painted in red and rebuilds the background.

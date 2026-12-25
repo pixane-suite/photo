@@ -371,7 +371,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 | Déplacer **un calque** | Outil **Déplacer** (V) : seul le calque choisi bouge (la Main, elle, ne déplace que la vue) |
 | **Loupe** | Outil **Loupe** (Z, rangé avec la Main) : clic = zoom ×2, **Alt**+clic = zoom ÷2 ; tirez un cadre pour zoomer exactement dessus |
 | **Tourner la vue** | Outil **Rotation de la vue** (Maj+H, rangé avec la Main) : glissez pour tourner l'affichage comme une feuille sur la table (Maj : par 15°) ; double-clic : vue droite. Aussi **Affichage > Tourner la vue à gauche / à droite** (Ctrl+Alt+← / →) et **Vue droite**. **La photo ne change pas** : seul l'affichage tourne (pratique pour peindre un trait dans le bon sens) |
-| **Comparer avant / après** | **Affichage > Comparer avant / après** (Ctrl+Alt+B) : un rideau sur la photo, à gauche la photo telle qu'à l'ouverture, à droite la photo actuelle ; glissez pour le déplacer. Rien n'est modifié. Échap ou Ctrl+Alt+B pour finir |
+| **Comparer avant / après** | **Affichage > Comparer avant / après** (Ctrl+Alt+B) : un rideau sur la photo, à gauche la photo telle qu'à l'ouverture, à droite la photo actuelle ; glissez pour le déplacer. Rien n'est modifié. Échap ou Ctrl+Alt+B pour finir. Marche aussi **pendant un calcul** (bouton **Avant / après** de la fenêtre d'attente) |
 
 ### Règles, repères et grille (menu Affichage)
 - **Règles** (Ctrl+R) : graduées en pixels de l'image, le 0 au coin haut-gauche de la photo ; un trait suit la
@@ -672,7 +672,9 @@ avant de lancer.
 ### Pendant le calcul
 Une fenêtre affiche l'étape en cours, une **barre de progression**, le temps écoulé et le **temps restant estimé**.
 **Annuler** arrête le calcul. **L'image reste consultable** : roulette (ou Ctrl++ / Ctrl+-) pour zoomer, glisser pour la
-déplacer ; les outils qui la modifient attendent la fin. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
+déplacer ; les outils qui la modifient attendent la fin. Le bouton **Avant / après** de cette fenêtre (ou Ctrl+Alt+B) compare
+la photo telle qu'à l'ouverture et la photo actuelle : tirez le trait blanc, Échap pour finir. Il montre ce qui est déjà fait, pas
+le résultat en cours de calcul ; il est grisé tant que la photo n'a pas changé. Un rappel y est écrit en petit (l'IA n'est pas magique, on avance par petites retouches), suivi d'**astuces** qui
 changent toutes les 10 secondes, celles de l'action en cours d'abord. Pour ne plus les voir : Édition > Préférences >
 Intelligence artificielle, *Astuces pendant les calculs*.
 
