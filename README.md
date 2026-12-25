@@ -2260,6 +2260,14 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 | Ctrl+0, Ctrl+1 | Ajuster, 100 % |
 | Entrée / Échap | (Agrandir) Lancer / Annuler ; (Recadrer) Valider / Annuler |
 | Maj (en tournant un texte) | Rotation par pas de 15° |
+| Ctrl+O, Ctrl+S, Ctrl+Maj+S | Ouvrir, Enregistrer, Enregistrer sous |
+| Ctrl+E | Fusionner les calques |
+| Maj+M | Modifier avec une consigne (IA) |
+| Maj+Q | Masque rapide |
+| Ctrl++, Ctrl+- | Zoom avant, Zoom arrière |
+| Ctrl+Alt+←, Ctrl+Alt+→ | Tourner la vue à gauche, à droite (15°) |
+| Ctrl+, | Préférences |
+| Ctrl+Q | Quitter |
 | F1 | Guide, ouvert sur les raccourcis (menu Aide > Guide de Pixane Photo : tout le guide, avec une recherche) |
 
 ---

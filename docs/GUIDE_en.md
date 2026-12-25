@@ -2074,6 +2074,14 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 | Ctrl+0, Ctrl+1 | Fit, 100% |
 | Enter / Esc | (Expand) Start / Cancel; (Crop) Apply / Cancel |
 | Shift (while rotating a text) | Rotate in 15° steps |
+| Ctrl+O, Ctrl+S, Ctrl+Shift+S | Open, Save, Save as |
+| Ctrl+E | Merge layers |
+| Shift+M | Edit with an instruction (AI) |
+| Shift+Q | Quick mask |
+| Ctrl++, Ctrl+- | Zoom in, Zoom out |
+| Ctrl+Alt+←, Ctrl+Alt+→ | Rotate view left, right (15°) |
+| Ctrl+, | Preferences |
+| Ctrl+Q | Quit |
 | F1 | Guide, opened at the shortcuts (Help > Pixane Photo guide: the whole guide, with a search) |
 
 ---
