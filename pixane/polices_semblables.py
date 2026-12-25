@@ -29,6 +29,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QImage, QPainter
@@ -542,10 +543,81 @@ def _moyenne_sure(notes: np.ndarray) -> np.ndarray:
     return (np.sort(notes, axis=1)[:, oublis:] if oublis else notes).mean(axis=1)
 
 
-def _tri_lettres(cibles: list[list[list[np.ndarray]]], texte: str, entrees: list[tuple[str, tuple]], h: int, avance=None):
+def _distances(b: np.ndarray) -> np.ndarray:
+    """(N, h, l) 0..1 -> distance de chaque point au bord du trait (positive dedans, négative dehors)."""
+    res = np.empty_like(b)
+    for i, x in enumerate(b):
+        u = cv2.copyMakeBorder((x > 0.5).astype(np.uint8), 2, 2, 2, 2, cv2.BORDER_REPLICATE)
+        d = cv2.distanceTransform(u, cv2.DIST_L2, 3) - cv2.distanceTransform(1 - u, cv2.DIST_L2, 3)
+        res[i] = d[2:-2, 2:-2] + (x - 0.5)
+    return res
+
+
+def paires_epaisseurs(toutes: list) -> list[tuple[int, int, float, float]]:
+    """Styles voisins d'une même police Google gardés en mémoire (normal, gras, très gras), pour calculer les
+    épaisseurs qui manquent : (indice, indice, t mini, t maxi) ; t = 0 : le premier, 1 : le second."""
+    par_famille: dict[str, list[tuple[int, int]]] = {}
+    for i, ((g, fam, poids), _v) in enumerate(toutes):
+        if g:
+            par_famille.setdefault(fam, []).append((poids or 400, i))
+    res = []
+    for l in par_famille.values():
+        l.sort()
+        for k, (a, b) in enumerate(zip(l, l[1:])):
+            res.append((a[1], b[1], -0.7 if k == 0 else 0.0, 1.5 if k == len(l) - 2 else 1.0))
+    return res
+
+
+def _tri_epaisseurs(cibles, piles, tailles, rapports, bon, paires, h: int) -> tuple[np.ndarray, np.ndarray]:
+    """Notes des polices Google à l'épaisseur du texte, calculée entre (ou au-delà de) deux styles connus : un ExtraBold
+    entre le gras et le très gras, un Light plus fin que le normal. Épaissir le style normal seul ne donne pas la bonne
+    largeur : Exo 2 ExtraBold et Josefin Sans Light étaient écartées dès le tri (25/12/2026). -> (notes, t)."""
+    ia, ib = np.array([p[0] for p in paires]), np.array([p[1] for p in paires])
+    mini, maxi = np.array([p[2] for p in paires]), np.array([p[3] for p in paires])
+    meilleures, places = np.full(len(paires), -1.0), np.zeros(len(paires))
+    for c, p_, t in zip(cibles, piles, tailles):
+        lettres = []
+        for (n, k), b in p_.items():
+            a, g = _vers_hauteur(c[n][k], h, t[n][k]), c[n][k]
+            lettres.append((a, float(a.mean()), g.shape[1] / g.shape[0], b, rapports[(n, k)]))
+        if not lettres:
+            continue
+        # place du texte entre les deux styles, d'après l'encre (à hauteur égale) de toutes ses lettres
+        encre = np.stack([b.mean(axis=(1, 2)) * re for _a, _e, _r, b, re in lettres], 1)
+        voulue = np.array([ea * rc for _a, ea, rc, _b, _re in lettres])
+        ecart = encre[ib] - encre[ia]
+        ecart = np.where(np.abs(ecart) < 1e-3, 1e-3, ecart)
+        x = np.clip(np.median((voulue[None] - encre[ia]) / ecart, axis=1), mini, maxi).astype(np.float32)
+        notes = []
+        for a, ea, rc, b, re in lettres:
+            utiles, retour = np.unique(np.concatenate([ia, ib]), return_inverse=True)
+            d = _distances(b[utiles])
+            da, db = d[retour[:len(ia)]], d[retour[len(ia):]]
+            m = da + x[:, None, None] * (db - da)
+            largeur = np.maximum(re[ia] + x * (re[ib] - re[ia]), 0.02)
+            if 0.01 < ea < 0.95:
+                plat = m.reshape(len(m), -1)
+                rang = min(plat.shape[1] - 1, int((1 - ea) * plat.shape[1]))
+                m = m > np.partition(plat, rang, axis=1)[:, rang][:, None, None]
+            else:
+                m = m > 0
+            q = max(1, h // 24)
+            fa, fb = _adoucir(a, q), _adoucir_tous(m.astype(np.float32), q)
+            rec = (fb * fa).sum(axis=(1, 2)) / np.maximum(1e-6, np.sqrt((fa * fa).sum() * (fb * fb).sum(axis=(1, 2))))
+            notes.append(rec ** 2 * (np.minimum(rc, largeur) / np.maximum(rc, largeur)) ** 0.5)
+        n = _moyenne_sure(np.stack(notes, 1))
+        mieux = n > meilleures
+        meilleures[mieux], places[mieux] = n[mieux], x[mieux]
+    meilleures[~(bon[ia] & bon[ib])] = -1
+    return meilleures, places
+
+
+def _tri_lettres(cibles: list[list[list[np.ndarray]]], texte: str, entrees: list[tuple[str, tuple]], h: int, avance=None,
+                 paires: list | None = None):
     """Notes de toutes les polices (texte comparé lettre par lettre, épaisseur des traits à part). cibles : les
     lettres de l'image, et les mêmes redressées si elles penchent (la meilleure des deux compte).
-    Renvoie (notes, rapport d'encre image / police), -1 pour une police sans ces lettres ; None si arrêté."""
+    Renvoie (notes, rapport d'encre image / police, _tri_epaisseurs des paires ou None), -1 pour une police sans ces
+    lettres ; None si arrêté."""
     from PIL import Image
     lignes = sans_espaces(texte)
     N = len(entrees)
@@ -595,7 +667,7 @@ def _tri_lettres(cibles: list[list[list[np.ndarray]]], texte: str, entrees: list
         meilleures[mieux] = x[mieux]
         encres[mieux] = np.median(np.stack(enc, 1), axis=1)[mieux]
     meilleures[~bon] = -1
-    return meilleures, encres
+    return meilleures, encres, _tri_epaisseurs(cibles, piles, tailles, rapports, bon, paires, h) if paires else None
 
 
 # ------------------------------------------------------------------ lettres penchées, texte tourné
@@ -710,6 +782,12 @@ def _poids_probable(encre: float) -> int:
     return int(np.clip(400 + (encre - 1) * 850, 100, 900))
 
 
+def _poids_entre(a: int, b: int, t: float) -> int:
+    """Épaisseur (100 à 900) à la place t entre deux styles (0 : le style normal)."""
+    a, b = a or 400, b or 400
+    return int(np.clip(round(a + t * (b - a)), 100, 900))
+
+
 def _noter_google(noms: list[str], google: dict, encres: dict, departs: dict, penche: bool, note, avance) -> list[tuple[float, Resultat]] | None:
     """Les polices Google les plus proches, dans leurs vrais styles : on commence par l'épaisseur probable, puis on
     essaie les épaisseurs voisines tant que ça s'améliore. Les fichiers manquants sont téléchargés (environ 50 Ko
@@ -725,7 +803,8 @@ def _noter_google(noms: list[str], google: dict, encres: dict, departs: dict, pe
         poids = sorted(x["weights"])
         normal, style_normal = polices_google._normal(x)
         # départ : le style gras reconnu par le tri, sinon l'épaisseur devinée d'après l'encre
-        vise = departs.get(f) or min(poids, key=lambda p: abs(p - _poids_probable(encres.get(f, 1.0))))
+        cherche = departs.get(f) or _poids_probable(encres.get(f, 1.0))
+        vise = min(poids, key=lambda p: abs(p - cherche))
         voulus = {(normal, style_normal), (vise, style_normal)}
         if penche and "italic" in x["styles"]:
             voulus.add((vise, "italic"))
@@ -853,14 +932,18 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
         + [(("g", f, p), v) for (f, p), v in gras.items()]
     if len(_cadres) > 400_000:
         _cadres.clear()
-    tris, encres = {}, {}
+    tris, encres, calcules = {}, {}, {}
+    paires = paires_epaisseurs(toutes)
     for t in variantes:
         if par_lettre:
-            r = _tri_lettres(cibles, t, toutes, HAUT_TRI, avance)
+            r = _tri_lettres(cibles, t, toutes, HAUT_TRI, avance, paires)
             if r is None:
                 return []
             notes = r[0]
             encres[t] = {f: float(e) for (f, _v), e in zip(toutes, r[1])}
+            if r[2] is not None:                        # épaisseurs calculées entre deux styles connus
+                calcules[t] = [(float(n), ("g", toutes[a][0][1], _poids_entre(toutes[a][0][2], toutes[b][0][2], float(x))))
+                               for n, x, (a, b, _m, _M) in zip(*r[2], paires) if n >= 0]
         else:
             notes, encres[t] = [], {}
             for k, (f, v) in enumerate(toutes):
@@ -879,7 +962,7 @@ def chercher(masque: np.ndarray, texte: str, nombre: int = 10, progres=None, lis
     # en majuscules seulement si les lettres de l'image le sont nettement plus que le texte tapé
     texte = max(variantes, key=lambda t: niveau(t) * (1.0 if t == variantes[0] else 0.95))
     infos["texte"] = texte
-    tri = tris[texte]
+    tri = sorted(tris[texte] + calcules.get(texte, []), key=lambda x: -x[0])
     infos["tri"] = list(dict.fromkeys(f[1] for _n, f in tri))
     # passe 2 : les meilleures installées, avec gras, italique, gras italique
     notes, lentes = [], []

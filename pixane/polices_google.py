@@ -374,9 +374,12 @@ def fichiers_styles(demandes: list[tuple[str, int, str]]) -> dict[tuple[str, int
         if octets[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
             return ""
         tmp = f.with_suffix(f".{os.getpid()}.part")
-        tmp.write_bytes(octets)
-        os.replace(tmp, f)
-        return str(f)
+        try:
+            tmp.write_bytes(octets)
+            os.replace(tmp, f)
+        except OSError:                              # un autre Pixane l'écrit ou le lit au même moment
+            tmp.unlink(missing_ok=True)
+        return str(f) if f.is_file() else ""
     demandes = list(dict.fromkeys(demandes))
     with ThreadPoolExecutor(12) as ex:
         return {dem: f for dem, f in zip(demandes, ex.map(un, demandes)) if f}

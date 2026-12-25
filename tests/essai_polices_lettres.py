@@ -141,5 +141,18 @@ if lecture_texte.disponible():
         boucle.exec()
         L.arreter()
         verifier(lus.get(nom, "") == texte, f"Windows lit « {texte} » ({lus.get(nom)})")
+# tri rapide : une épaisseur absente de la mémoire, calculée entre (ou au-delà de) deux styles connus
+D = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+if (D / "segoeuil.ttf").is_file() and (D / "segoeuib.ttf").is_file():
+    styles = [(("g", "Segoe UI", 0), ps.lettres_fichier(str(D / "segoeui.ttf"))),
+              (("g", "Segoe UI", 700), ps.lettres_fichier(str(D / "segoeuib.ttf")))]
+    paires = ps.paires_epaisseurs(styles)
+    verifier([p[:2] for p in paires] == [(0, 1)], "styles voisins d'une même police reconnus")
+    vise = ps.glyphes_fichier("DISCO Night", str(D / "segoeuil.ttf"), 64)
+    n, _e, (nv, t) = ps._tri_lettres([vise], "DISCO Night", styles, ps.HAUT_TRI, None, paires)
+    verifier(nv[0] > max(n) and t[0] < 0, f"style fin (Light) mieux reconnu par le calcul ({max(n):.2f} -> {nv[0]:.2f})")
+    verifier(100 <= ps._poids_entre(0, 700, float(t[0])) < 400, f"épaisseur trouvée : {ps._poids_entre(0, 700, float(t[0]))}")
+    verifier(ps._poids_entre(700, 900, 0.5) == 800, "entre 700 et 900 : 800")
+    verifier(ps.paires_epaisseurs([(("", "Arial", 0), None), (("g", "Anton", 0), None)]) == [], "un seul style : aucun calcul")
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.exit(1 if erreurs else 0)

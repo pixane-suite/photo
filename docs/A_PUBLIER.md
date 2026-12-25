@@ -19,6 +19,8 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
 
 ## Corrections
 
+- **Trouver une police semblable** (polices Google) : les épaisseurs rares (Light, ExtraBold…) sont mieux reconnues, sans rien
+  télécharger de plus pour le tri (Exo 2 ExtraBold et Josefin Sans Light restaient souvent hors de la liste).
 - **Petits carrés flous** après Effacer, Remplir ou Agrandir : la réparation d'un faux mot ou d'un personnage inventé se
   faisait sur l'image entière réduite à 256 px ; maintenant sur le morceau autour, à la vraie finesse.
 - Agrandir : écrire « no people » ou « sans personnage » **coupait** la vérification des personnages ; un groupe de musiciens
