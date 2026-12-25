@@ -487,4 +487,6 @@ def resserrer(moteur, rgb: np.ndarray, png: bytes, texte: str, annuler: threadin
         r = np.asarray(Image.open(io.BytesIO(res[0][1])).convert("RGB")) if res else None
         if r is not None and r.shape == toile.shape:
             out[c] = np.where(trou[..., None], r, out[c])
+            from . import ton                 # l'IA prolongeait l'ombre du bord jusqu'au noir
+            out = ton.accorder(out, ajout, (cote,))
     return out

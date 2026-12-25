@@ -154,6 +154,26 @@ suite = toile[:, :, :3].copy()                             # la toile envoyée c
 _i, bon = lances[-1]["controler"](qimage_rgb(np.ascontiguousarray(suite)), None, lambda i: None)
 verifier(bon, f"vrai prolongement : gardé ({inventions.rupture(suite, ajout_t):.2f})")
 
+# case « Garder la teinte du bord » : décochée à l'ouverture, appliquée aux propositions
+eteinte = np.ascontiguousarray(toile[:, :, :3]).copy()
+eteinte[ajout_t] = (eteinte[ajout_t] * 0.35).astype(np.uint8)
+inventions.autre_image = lambda *a, **k: False
+i3, _bon = lances[-1]["controler"](qimage_rgb(eteinte), None, lambda i: None)
+verifier((tableau(i3)[:, :, :3] == eteinte).all(), "case décochée : l'ajout n'est pas touché")
+f._installer_document(Document(calques=[Calque("Photo", qimage_rgba(flou))]))
+f.ia_agrandir()
+verifier(not b.teinte.isChecked(), "« Garder la teinte du bord » décochée à l'ouverture")
+b.teinte.setChecked(True)
+f._lancer_agrandir()
+toile2 = np.asarray(Image.open(io.BytesIO(lances[-1]["png"])).convert("RGBA"))
+z2 = toile2[:, :, 3] < 128
+eteinte = np.ascontiguousarray(toile2[:, :, :3]).copy()
+eteinte[z2] = (eteinte[z2] * 0.35).astype(np.uint8)
+i3, _bon = lances[-1]["controler"](qimage_rgb(eteinte), None, lambda i: None)
+r3 = tableau(i3)[:, :, :3]
+verifier((r3[~z2] == eteinte[~z2]).all() and r3[z2].mean() > 1.3 * eteinte[z2].mean(),
+         f"case cochée : l'ajout reprend la lumière du bord ({eteinte[z2].mean():.0f} -> {r3[z2].mean():.0f}), photo intacte")
+
 # image sans vide : comportement d'avant (pas de message, bord abîmé utilisable)
 plein = np.full((200, 300, 3), 120, np.uint8)
 doc = Document(qimage_rgb(plein))

@@ -262,7 +262,8 @@ lancer_agrandir, upscale_calque = f._lancer_agrandir, f._upscale_calque
 f._lancer_agrandir = lambda: vu.update(agrandir=f.barre_agrandir.valeurs_px()[0], cadre=list(f.canevas.cadre),
                                        texte=f.barre_agrandir.texte.text()) or f._fin_agrandir()
 f._upscale_calque = lambda i, bornes, v, nouveau=None: vu.update(upscale=(i, v["facteur"], v["cible"], nouveau))
-c, err, _ = outil("ai_outpaint", left=100, right=50, top=0, prompt="mer", repair_edges=False)
+c, err, _ = outil("ai_outpaint", left=100, right=50, top=0, prompt="mer", repair_edges=False, keep_edge_tone=True)
+assert f.barre_agrandir.teinte.isChecked(), "keep_edge_tone : case « Garder la teinte du bord » cochée"
 def attendu(h, b, g, d):
     """Marges vues par Agrandir : depuis le calque choisi quand du vide l'entoure (le cadre part du calque)."""
     v = f.doc.contenu()

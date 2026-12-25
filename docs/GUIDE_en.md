@@ -790,6 +790,10 @@ Two frames appear on the photo:
   in the photo (flag, wall) and the outline of a person it continues do not count. If another image comes back, the proposal
   is discarded; if they are all like that, the first one is shown, marked as imperfect, to be checked: then try *Extended
   background* if it is proposed, a description of the scenery, or a smaller addition.
+- **Keep the edge tone** (box in the bar, unticked each time it opens): the light and colours of the addition stay close to
+  those of the edge of the photo, instead of getting darker or changing hue further away. Useful for a floor, a wall, paper or
+  smoke; leave it unticked for a sky or a scene whose colours change. A side redone because another image was stuck there is
+  always matched this way.
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.

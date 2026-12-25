@@ -4737,6 +4737,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             m = affinage.masque_ajout(geo.taille, geo.marges, orig.shape[:2], max(geo.bande) * 1.5)
             affiner = lambda img, fin: self._affiner_agrandir(img, m, fin, lambda a: reaccorder(orig, a, geo))
         voulus = self.barre_agrandir.personnages.isChecked()
+        teinte_bord = self.barre_agrandir.teinte.isChecked()
         # description écrite qui ne parle que du décor : même la foule de la photo n'est pas continuée (24/12/2026)
         decor = bool(texte) and texte != getattr(self, "_description_auto", None) and not voulus
 
@@ -4781,6 +4782,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 raise
             except (ErreurMoteur, OSError):
                 pass                      # la vérification n'a pas pu se faire : la proposition telle quelle
+            if teinte_bord and ajout.shape == propre.shape[:2]:
+                from . import ton
+                propre = ton.accorder(propre, ajout)
             return (img if propre is recu else qimage_rgb(np.ascontiguousarray(propre))), bon
         anglais = {}
 

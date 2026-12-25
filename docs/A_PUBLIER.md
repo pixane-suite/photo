@@ -14,6 +14,8 @@ Prochain installateur : **numéro supérieur à 0.37.0**, sinon la mise à jour 
 - Style de calque **Matière 3D** : pierre, marbre, métal brossé, or, bois, rouille, sang (relief, usure, épaisseur, lumière,
   teinte), sans IA ; 7 styles tout prêts. Assistant IA : effet « material ».
 - Assistant IA : outil close_message (fermer un simple message ; les vraies questions restent pour l'utilisateur).
+- Agrandir : case **Garder la teinte du bord** (sol, mur, papier, fumée : l'ajout ne s'assombrit plus en s'éloignant). Assistant IA :
+  keep_edge_tone.
 
 ## Corrections
 

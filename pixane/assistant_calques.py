@@ -244,6 +244,9 @@ def outils_calques() -> list[Outil]:
                                    "layer)"),
                        "fill_canvas": _b("Fill the empty (transparent) part around the layer up to the image edges, "
                                          "without changing the image size"),
+                       "keep_edge_tone": _b("Keep the light and colours of the addition close to those of the edge of the "
+                                            "original (floor, wall, paper, smoke). Default false: better for a sky or a "
+                                            "scene whose colours change"),
                        "prompt": _s("Optional description of the SCENERY to continue (any language): colours, "
                                     "material, light, e.g. \"plain red background with soft grain\". Never name a "
                                     "person or object already in the picture (a singer, a leather cuff): the AI adds "
@@ -1000,6 +1003,7 @@ class OutilsCalques:
         barre.definir_px(tuple(ajout), tuple(abime))
         f.canevas.definir_cadre(ajout, abime)
         barre.texte.setText(str(a.get("prompt") or ""))
+        barre.teinte.setChecked(bool(a.get("keep_edge_tone")))
         if not barre.b_lancer.isEnabled():
             f._fin_agrandir()
             raise Echec("Nothing to add.")

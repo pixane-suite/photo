@@ -146,7 +146,28 @@ ok(inventions.resserrer(ff, depart, tampon.getvalue(), "", threading.Event()) is
 r = inventions.resserrer(ff, collee, tampon.getvalue(), "", threading.Event())
 ok(len(ff.vues) == 1 and ff.vues[0].shape[1] % 16 == 0 and 240 < ff.vues[0].shape[1] <= 336
    and ff.textes == [inventions.FOND_SEUL], "image collée : l'IA ne voit que la photo près du bord, avec une matière décrite")
-ok((r[:, 240:] == depart[:, 240:]).all() and (r[:, :240] == 90).all(), "seul l'ajout de ce côté est refait")
+ok((r[:, 240:] == depart[:, 240:]).all() and (np.abs(r[:, 230:240].astype(int) - 90) < 12).all() and r[:, :100].std() < 60, "seul l'ajout de ce côté est refait")
+
+# ------------------------------------------------------------ Agrandir : garder la teinte du bord
+from pixane import ton
+sombre = np.full((400, 900, 3), 170, np.float32)
+sombre[:, 400:] -= np.linspace(0, 150, 500)[None, :, None]    # l'ajout s'éteint jusqu'au noir
+sombre = np.clip(sombre + np.random.default_rng(3).normal(0, 4, (400, 900, 1)), 0, 255).astype(np.uint8)
+plus = np.zeros((400, 900), bool)
+plus[:, 400:] = True
+t1 = ton.accorder(sombre, plus)
+ok((t1[:, :400] == sombre[:, :400]).all() and t1[:, 800:].mean() > 115 > 60 > sombre[:, 800:].mean(),
+   f"ajout qui s'éteint : ramené près du bord ({sombre[:, 800:].mean():.0f} -> {t1[:, 800:].mean():.0f}), photo intacte")
+ok(np.abs(np.diff(t1.astype(float).mean(axis=(0, 2)))).max() < 4, "aucune marche au bord de la photo")
+ok(t1[:, 800:].std() < 3 * sombre[:, :400].std() + 6, "grain pas exagéré")
+ok((ton.accorder(sombre, plus, ("gauche",)) == sombre).all(), "un autre côté : rien ne change")
+calme = np.full((400, 900, 3), 170, np.uint8)
+calme[:, 600:] = 160
+ok(np.abs(ton.accorder(calme, plus).astype(int) - calme).max() <= 4, "petite variation naturelle : gardée")
+coin = np.zeros((900, 900), bool)
+coin[:, 500:] = coin[500:] = True
+t2 = ton.accorder(np.where(coin[..., None], 30, 170).astype(np.uint8).repeat(3, axis=2), coin)
+ok(t2[850, 850, 0] > 90 and np.abs(np.diff(t2[850, 520:, 0].astype(int))).max() < 6, "deux côtés et le coin : même teinte, sans ligne")
 inventions.resserrer(ff, collee, tampon.getvalue(), "old wall", threading.Event())
 ok(ff.textes[-1] == "old wall", "la description de l'utilisateur est gardée")
 inventions.recettes.description_disponible = lambda: True

@@ -820,6 +820,10 @@ Deux cadres apparaissent sur la photo :
   Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne comptent pas. Si une autre
   image revient, la proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée « imparfaite, à
   vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
+- **Garder la teinte du bord** (case dans la barre, décochée à chaque ouverture) : la lumière et les couleurs de l'ajout
+  restent proches de celles du bord de la photo, au lieu de s'assombrir ou de changer de teinte en s'éloignant. Utile pour un
+  sol, un mur, du papier, de la fumée ; à laisser décochée pour un ciel ou une scène dont les couleurs changent. Un côté
+  refait parce qu'une autre image y était collée est toujours accordé ainsi.
 - **Accepter des personnages** (case dans la barre, décochée à chaque ouverture) : cochez-la pour laisser l'IA libre ; rien
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui

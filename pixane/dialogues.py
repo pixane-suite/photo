@@ -428,6 +428,11 @@ class BarreAgrandir(QFrame):
             "vérification. Se coche toute seule quand la description demande des personnages. La vérification a "
             "besoin de SAM 3.1 (sélection d'objet)."))
         droite.addWidget(self.personnages)
+        self.teinte = QCheckBox(tr("Garder la teinte du bord"))
+        self.teinte.setToolTip(tr(
+            "Cochée : la lumière et les couleurs de l'ajout restent proches de celles du bord de la photo (sol, mur, "
+            "papier, fumée). Décochée : l'IA est libre, par exemple pour un ciel qui change de couleur."))
+        droite.addWidget(self.teinte)
         self.description_auto = ""           # texte écrit par « Décrire » : il ne demande rien
         self._demandes = False               # la description demande des personnages
         droite.addStretch()
@@ -468,6 +473,7 @@ class BarreAgrandir(QFrame):
         self.description_auto = ""
         self.texte.clear()
         self._demandes = False
+        self.teinte.setChecked(False)
         self.personnages.setChecked(False)   # à chaque fois : un oubli ne laisse pas passer de personnage ensuite
         for c in self.abime.values():
             c.setMaximum(max(0, max(largeur, hauteur) - 32))
