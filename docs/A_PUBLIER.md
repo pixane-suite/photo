@@ -29,6 +29,8 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
   IA. Assistant IA : ai_outpaint, without_ai.
 - Assistant IA : view_image avec seams (raccords amplifiés), add_sharp_version (version nette posée sur une version large de la même
   photo), find_fonts (polices proches d'un lettrage).
+- Assistant IA : ai_erase avec exact : seules les lettres choisies sont refaites, en quelques secondes, sans réinventer le
+  vêtement ou la dentelle derrière un titre.
 
 ## Optimisations
 
@@ -37,6 +39,8 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
 
 ## Corrections
 
+- Assistant IA, sélection d'un titre (select, text) : titre tout blanc ou tout noir sur un fond presque de la même teinte (dentelle
+  blanche) : toutes les lettres sont prises.
 - **Fond prolongé** : le dégradé de la photo (lumière d'un mur, vignettage) continue dans l'ajout et s'amortit, au lieu de s'arrêter
   net au bord ; le bord d'une photo au dégradé naturel n'est plus retouché comme un bord de scan.
 

@@ -514,8 +514,11 @@ class PiloteAssistant(OutilsCalques):
                   "rebuild what was behind. On a plain colour, a gradient or paper, a \"Lisse (sans IA)\" proposal "
                   "(smooth fill, the best for a logo or text on such a background) is added, and every proposal has "
                   "its tone matched to the surroundings at the edge. A glowing object (neon): include its whole halo "
-                  "in the selection. Proposals are made: see the choose parameter.", _schema(dict(CHOIX)),
-                  True),
+                  "in the selection. Proposals are made: see the choose parameter. For thin letters over clothes, lace, "
+                  "hair or a face, use exact: only the selected pixels are redone, nothing is invented around them.",
+                  _schema({"exact": _b("Redo ONLY the selected pixels (select kind text, color or mask first), from what "
+                                       "surrounds them, in a few seconds; applied at once, no proposals. Large areas come "
+                                       "out blurred: for thin shapes only"), **CHOIX}), True),
             Outil("ai_remove_object", "AI: remove the selected object or person with its shadow and recover the "
                   "background hidden behind it (best for big objects). Proposals are made: see the choose parameter.",
                   _schema(dict(CHOIX)), True),
@@ -898,7 +901,10 @@ class PiloteAssistant(OutilsCalques):
             liste = [b for b in fond_auto.mots(rgb) if (b & cadre).sum() > 0.5 * b.sum()]
             if not liste:
                 raise _Echec("No text found there: try color, mask or a rectangle.")
-            m = np.where(fond_auto.lettres(rgb, liste), 255, 0).astype(np.uint8)
+            unies = fond_auto.lettres_unies(rgb, liste, cadre)
+            reste = liste if unies is None else [b for k, b in enumerate(liste) if k not in unies[1]]
+            m = fond_auto.lettres(rgb, reste) if reste else np.zeros((h, w), bool)
+            m = np.where(m if unies is None else m | unies[0], 255, 0).astype(np.uint8)
         m = np.where(cadre, m, 0).astype(np.uint8)
         if not (m > 127).any():
             raise _Echec("Nothing found: selection unchanged.")
@@ -1199,7 +1205,25 @@ class PiloteAssistant(OutilsCalques):
         return self._propositions(lancer, titre, a or {})
 
     def _ai_erase(self, a: dict) -> Reponse:
-        return self._fenetre_ia(self.f.ia_effacer, tr("Effacer"), a)
+        if not a.get("exact"):
+            return self._fenetre_ia(self.f.ia_effacer, tr("Effacer"), a)
+        from .document import masque, peut_recevoir_ia
+        doc = self._doc()
+        self._sans_cadenas()
+        self._moteur_pret()
+        if doc.selection_vide():
+            raise _Echec("Select the letters first (select, kind text, color or mask).")
+        if not peut_recevoir_ia(doc.calque_actif):
+            raise _Echec("The chosen layer cannot receive the result (text, hidden, locked…): choose_layer the picture.")
+        m = masque(doc.selection).copy()
+        pile, erreurs = self.f.historique, []
+        avant = pile.index()
+        self.f.suppression.forme(m, lambda message: erreurs.append(message or "stopped"))
+        self._attendre(600)
+        if erreurs or pile.index() == avant:
+            raise _Echec("Not erased: " + (erreurs[0] if erreurs else "no result."))
+        return Reponse(f"Erased: {100 * float((m > 127).mean()):.1f} % of the image redone, nothing else changed. Check with "
+                       "view_image at 100 %. Undo with the undo tool.")
 
     def _ai_remove_object(self, a: dict) -> Reponse:
         from . import recettes

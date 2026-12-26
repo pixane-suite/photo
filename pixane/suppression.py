@@ -162,6 +162,27 @@ class Suppression:
 
         self.f._tache(calcul, ok, echec).lancer()
 
+    def forme(self, m: np.ndarray, echec) -> None:
+        """Efface exactement la forme m (0..255, taille de l'image : les lettres d'un titre), par LaMa seul, morceau par
+        morceau. Rien ne change en dehors. (Effacer élargit autour de chaque lettre : sur une petite pochette, les zones
+        se touchaient et tout le vêtement derrière un titre était réinventé, 26/12/2026.)"""
+        from . import inventions
+        doc = self.f.doc
+        w, h = doc.taille()
+        photo = tableau(doc.base_ia(m).convertToFormat(FORMAT_IMAGE)).copy()
+        zone = m > 127
+
+        def calcul(_progres):
+            rgb = inventions._lama(self.f.moteur, a_plat(photo), zone, threading.Event(), lambda *a: None)
+            if rgb is None:
+                raise ErreurMoteur(tr("Le calcul s'est arrêté sans résultat."))
+            return rgb
+
+        def ok(rgb):
+            if doc is self.f.doc:
+                self._poser(doc, QRect(0, 0, w, h), rgb, zone * (photo[:, :, 3] / 255))
+        self.f._tache(calcul, ok, echec).lancer()
+
     def _poser(self, doc, zone: QRect, rgb: np.ndarray, mz: np.ndarray):
         """Le morceau refait (bord fondu sur 1 à 2 px), posé dans le calque choisi, ou dans le calque
         « Suppressions » (option « nouveau calque » du menu IA, ou calque choisi qui ne peut pas le recevoir)."""

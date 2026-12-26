@@ -127,6 +127,74 @@ def lettres(rgb: np.ndarray, liste: list[np.ndarray], proteger: np.ndarray | Non
     return out
 
 
+def lettres_unies(rgb: np.ndarray, liste: list[np.ndarray], cadre: np.ndarray | None = None):
+    """Lettres d'un titre tout blanc ou tout noir, même sur un tissu presque de la même teinte (« Abracadabra » : blanc pur
+    sur une dentelle blanche, 26/12/2026 : la recherche ordinaire oubliait la moitié des lettres). Les morceaux du blanc
+    (ou du noir) le plus pur qui ont tous la hauteur d'une lettre ; les lettres oubliées par le lecteur de texte sont prises
+    si elles ont cette hauteur et touchent presque le titre. -> (masque bool, mots remplacés) ou None si ce n'est pas net."""
+    H, W = rgb.shape[:2]
+    tout = np.zeros((H, W), bool)
+    for m in liste:
+        tout |= m
+    if not tout.any():
+        return None
+    meilleur = None
+    for clair in (True, False):
+        plan = rgb.min(axis=2) if clair else 255 - rgb.max(axis=2)
+        for seuil in (225, 235, 243):
+            nb, lab, st, _ = cv2.connectedComponentsWithStats((plan >= seuil).astype(np.uint8))
+            if nb < 4:
+                continue
+            dedans = np.bincount(lab[tout], minlength=nb)
+            hauts, larges, aires = st[:, 3], st[:, 2], st[:, 4]
+            forme = (hauts >= 8) & (aires >= 0.12 * hauts * larges) & (larges <= 4 * hauts)
+            # une lettre reste là quand on exige une teinte plus pure ; une broderie bien éclairée disparaît
+            forme &= np.bincount(lab[plan >= min(253, seuil + 8)], minlength=nb) > 0.5 * aires
+            forme[0] = False
+            du_mot = forme & (dedans > 0.6 * aires)
+            if du_mot.sum() < 3:
+                continue
+            haut = float(np.median(hauts[du_mot]))
+            lettre = forme & (np.abs(hauts - haut) <= 0.25 * haut)
+            prises = lettre & du_mot
+            if prises.sum() < 3:
+                continue
+            for _ in range(4):                               # de proche en proche : la suite d'un titre en croix
+                m = np.isin(lab, np.nonzero(prises)[0])
+                e = int(haut)
+                pres = cv2.dilate(m.astype(np.uint8), np.ones((2 * e + 1,) * 2, np.uint8)) > 0
+                touche = np.bincount(lab[pres], minlength=nb) > 0.3 * aires
+                plus = prises | (lettre & touche)
+                if (plus == prises).all():
+                    break
+                prises = plus
+            # autour du titre, presque rien d'autre de cette teinte : sinon c'est le décor qui est blanc
+            autres = touche & ~prises & (aires >= 0.02 * haut * haut)
+            autres[0] = False
+            parasites = aires[autres].sum() / max(1, aires[prises].sum())
+            if prises.sum() < 5:                             # trois chiffres d'un cadran de radio ne font pas un titre
+                continue
+            m = np.isin(lab, np.nonzero(prises)[0])
+            if cadre is not None:
+                m &= cadre
+            note = int(prises.sum()) - 12 * parasites
+            if parasites <= 0.25 and (meilleur is None or note > meilleur[0]):
+                meilleur = (note, m, haut)
+    if meilleur is None:
+        return None
+    _note, m, haut = meilleur
+    remplaces = []
+    for k, mot in enumerate(liste):                          # un mot bien couvert n'a plus besoin de la recherche ordinaire
+        x, _y, w, _h = cv2.boundingRect(mot.astype(np.uint8))
+        colonnes = (m & cv2.dilate(mot.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)).any(axis=0)
+        if colonnes[x:x + w].mean() > 0.2:
+            remplaces.append(k)
+    if not remplaces:
+        return None
+    r = max(1, round(0.03 * haut))                           # bord adouci des lettres
+    return cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0, remplaces
+
+
 def _fond_uni(boite: np.ndarray, m: np.ndarray) -> bool:
     """Tout le cadre du mot peut-il être pris ? Oui sur un bandeau uni, ou sur un fond doux (texte noyé dans la fumée :
     « Fumette ») ; non sur un objet net (clés et logo d'une guitare sous un titre : contours marqués, 11/12/2026)."""
