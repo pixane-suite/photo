@@ -139,6 +139,33 @@ def _lama(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event, p
     return out
 
 
+def lama_traits(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event, progres, cote: int = 0) -> np.ndarray | None:
+    """Comme _lama, pour des traits fins (lettres d'un titre) : petits morceaux à la vraie taille, qui se recouvrent. Un titre
+    large donné d'un coup était réduit 4 fois pour LaMa, et revenait flou (26/12/2026)."""
+    if not cote:                                         # assez de photo autour du trait le plus épais
+        d = cv2.distanceTransform(zone.astype(np.uint8), cv2.DIST_L2, 3)
+        cote = max(LAMA, min(4 * LAMA, int(8 * float(d.max()))))
+    H, W = zone.shape
+    ch, cw = min(cote, H), min(cote, W)
+    out, marge = np.array(rgb[..., :3]), cote // 5
+    ys, xs = np.nonzero(zone)
+    cases = [(y, x) for y in range(int(ys.min()), int(ys.max()) + 1, cote - 2 * marge)
+             for x in range(int(xs.min()), int(xs.max()) + 1, cote - 2 * marge)] if len(ys) else []
+    for y, x in cases:
+        coeur = np.zeros((H, W), bool)
+        coeur[y:y + cote - 2 * marge, x:x + cote - 2 * marge] = True
+        coeur &= zone
+        if not coeur.any():
+            continue
+        y0, x0 = min(max(0, y - marge), H - ch), min(max(0, x - marge), W - cw)
+        c = (slice(y0, y0 + ch), slice(x0, x0 + cw))
+        r = _lama_un(moteur, np.ascontiguousarray(rgb[c][..., :3]), zone[c], annuler, progres)
+        if r is None:
+            return None
+        out[c] = np.where(coeur[c][..., None], r, out[c])
+    return out
+
+
 def _lama_un(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event, progres) -> np.ndarray | None:
     t = io.BytesIO()
     Image.fromarray(np.dstack([rgb, np.where(zone, 0, 255).astype(np.uint8)])).save(t, "PNG", compress_level=1)

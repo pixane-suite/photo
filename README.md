@@ -791,6 +791,10 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   puis l'IA (Qwen-Image-Edit) **repeint ces taches** pour que la robe, le rideau, le décor… soient continués : il ne
   reste ni lettres ni fantôme. 2 propositions, environ 2 minutes chacune. Sur un fond propre (uni, dégradé), c'est
   la méthode ci-dessous qui sert, avec sa proposition « Fond uni (sans IA) ».
+- **Seulement les lettres** : quand la sélection est surtout du texte, Effacer demande ce qu'il faut refaire. **Seulement les
+  lettres** (montrées en orange sur la photo) ne refait que les pixels des lettres, en quelques secondes ; le reste de la photo ne change pas. À prendre pour un
+  titre fin posé sur un vêtement, de la dentelle, des cheveux ou un visage (sinon l'IA réinvente ce qu'il y a derrière). Sur de
+  grosses lettres, un léger flou peut rester : prenez alors **Toute la zone**. La question n'est pas posée sur un fond propre.
 - **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
   premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
   trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
@@ -913,12 +917,19 @@ Deux cadres apparaissent sur la photo :
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
   **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
+- **Durée des vérifications** : les propositions sont d'abord toutes vérifiées, et les bonnes sont gardées tout de suite. Les
+  autres sont corrigées pendant une durée limitée : environ 3 minutes s'il y a déjà une bonne proposition, 10 sinon (plus
+  sur un PC lent). Le bouton **Voir ce qui est prêt** (fenêtre d'attente) arrête ces corrections et montre ce qui est
+  prêt ; une proposition marquée *non vérifiée* ou *imparfaite* est à regarder de près.
 - **Pas d'autre image collée à côté** : devant une pochette (titre, dessin), il arrive que l'IA ne prolonge pas la photo et
   dessine à côté une image sans rapport, avec une coupure nette. Ce côté est alors refait tout seul (une à deux minutes) :
   l'IA ne voit plus que la photo près du bord, avec votre **Description** ou, sinon, la matière du bord décrite sur votre PC.
   Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne comptent pas. Si une autre
   image revient, la proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée « imparfaite, à
   vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
+- **Fond seul (sans IA)** (bouton de la barre) : continue seulement le fond, par calcul : fond uni, dégradé, lumière d'un mur, papier,
+  avec le grain de la photo. Quelques secondes, rien n'est inventé, et le moteur IA n'est pas nécessaire. Si un sujet touche le bord
+  à prolonger, Pixane Photo le dit et ne fait rien : prenez **Lancer** (avec l'IA), ou n'agrandissez que les autres côtés.
 - **Garder la teinte du bord** (case dans la barre, décochée à chaque ouverture) : la lumière et les couleurs de l'ajout
   restent proches de celles du bord de la photo, au lieu de s'assombrir ou de changer de teinte en s'éloignant. Utile pour un
   sol, un mur, du papier, de la fumée ; à laisser décochée pour un ciel ou une scène dont les couleurs changent. Un côté
@@ -927,7 +938,9 @@ Deux cadres apparaissent sur la photo :
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
   les retire, et elle peut en manquer un.
-- 3 propositions, environ 1 minute chacune (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
+- **Nombre de propositions** (dans la barre, 3 au départ, retenu) : avec **1**, le résultat arrive bien plus vite ; *Autres
+  propositions* en calcule ensuite une autre si elle ne convient pas.
+- Environ 1 minute par proposition (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
   mesuré avec une RTX 3060 Ti). Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une
@@ -972,6 +985,7 @@ Augmente la définition (nombre de pixels) de la photo.
 | **Facteur** | ×1,5 à ×4 (×2 par défaut) | Combien de fois plus grand |
 | **Force** (mode Net) | 0,10 à 0,60 (0,35 par défaut) | Liberté laissée à Flux : bas = fidèle à l'original, haut = plus de détails inventés |
 | **Part de l'original** | 0 à 100 (0 par défaut) | L'original simplement agrandi est mêlé au résultat de l'IA : 20 à 40 donne un rendu plus naturel, avec moins de petits détails inventés (visages) |
+| **Protéger les petits visages** | Coché par défaut | Un petit visage (moins de 240 px de haut environ) garde les traits et les couleurs de la photo, d'autant plus qu'il est petit : l'IA lui changeait la bouche ou les yeux. Demande SAM 3.1 (sinon la case n'est pas montrée) |
 
 **Comment régler la force** (mode Net) : RealESRGAN agrandit d'abord (fidèle mais un peu lisse), puis Flux repasse
 dessus pour redessiner les détails ; la force règle l'importance de ce 2e passage.
@@ -1251,6 +1265,9 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   retrouve l'autre tout seul.
 - Il peut **mélanger** plusieurs propositions (la gauche de l'une, la droite de l'autre, une zone d'une troisième).
 - **Montrez-lui un défaut** avec l'outil **Marque** : il en lit la place et votre note, le corrige, puis enlève la marque.
+- Il peut **continuer un fond sans IA**, voir une **vue qui amplifie les raccords** presque invisibles, poser une **version plus nette**
+  de la même photo sur une version large mais molle (place, échelle et couleurs réglées toutes seules), et trouver les **polices les
+  plus proches** des lettres d'un titre.
 - Il peut **récupérer un titre** de l'image en calque vectoriel, et regarder l'image **à la taille d'une vignette**.
 - Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
   programme. Il n'enregistre jamais par-dessus un tel fichier sans vous le demander ou l'avoir rechargé.

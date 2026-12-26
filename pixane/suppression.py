@@ -162,7 +162,7 @@ class Suppression:
 
         self.f._tache(calcul, ok, echec).lancer()
 
-    def forme(self, m: np.ndarray, echec) -> None:
+    def forme(self, m: np.ndarray, echec, fini=None, annuler=None, progres=None, deselectionner: bool = False) -> None:
         """Efface exactement la forme m (0..255, taille de l'image : les lettres d'un titre), par LaMa seul, morceau par
         morceau. Rien ne change en dehors. (Effacer élargit autour de chaque lettre : sur une petite pochette, les zones
         se touchaient et tout le vêtement derrière un titre était réinventé, 26/12/2026.)"""
@@ -173,17 +173,23 @@ class Suppression:
         zone = m > 127
 
         def calcul(_progres):
-            rgb = inventions._lama(self.f.moteur, a_plat(photo), zone, threading.Event(), lambda *a: None)
+            rgb = inventions.lama_traits(self.f.moteur, a_plat(photo), zone, annuler or threading.Event(),
+                                    _progres if progres else lambda *a: None)
             if rgb is None:
                 raise ErreurMoteur(tr("Le calcul s'est arrêté sans résultat."))
             return rgb
 
         def ok(rgb):
             if doc is self.f.doc:
-                self._poser(doc, QRect(0, 0, w, h), rgb, zone * (photo[:, :, 3] / 255))
-        self.f._tache(calcul, ok, echec).lancer()
+                self._poser(doc, QRect(0, 0, w, h), rgb, zone * (photo[:, :, 3] / 255), deselectionner)
+            if fini is not None:
+                fini()
+        t = self.f._tache(calcul, ok, echec)
+        if progres is not None:
+            t.progres.connect(progres)
+        t.lancer()
 
-    def _poser(self, doc, zone: QRect, rgb: np.ndarray, mz: np.ndarray):
+    def _poser(self, doc, zone: QRect, rgb: np.ndarray, mz: np.ndarray, deselectionner: bool = False):
         """Le morceau refait (bord fondu sur 1 à 2 px), posé dans le calque choisi, ou dans le calque
         « Suppressions » (option « nouveau calque » du menu IA, ou calque choisi qui ne peut pas le recevoir)."""
         from .fenetre import CommandeEtat
@@ -205,4 +211,7 @@ class Suppression:
             apres = doc.etat_avec(calques, doc.actif)
         else:
             apres = doc.inserer(Calque.depuis(doc.nom_libre(nom_calque()), img))
+        if deselectionner:                     # comme Effacer : travail fini, la sélection disparaît
+            from .document import nouvelle_selection
+            apres = (apres[0], apres[1], nouvelle_selection(w, h))
         self.f.historique.push(CommandeEtat(doc, avant, apres, tr("Supprimer")))

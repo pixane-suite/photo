@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox, QPlainTextEdit)
 
 from .fenetre_travail import DialogueTravail
-from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, langue, recettes, theme, traduction
+from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, effacer_lettres, langue, recettes, theme, traduction
 from .document import _masque_vers_selection, vectoriel
 from .icones import icone
 from .langue import tr
@@ -304,6 +304,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._init_onglets()
         self.moteur = Moteur()
         self._taches = set()
+        self._nb_agrandir = None        # nombre de propositions demandé par l'assistant, pour une fois
         self._choix_pilote = False      # l'assistant IA choisit lui-même la proposition (voir _lancer)
         self.choix_ouvert = None        # fenêtre des propositions laissée ouverte pour l'assistant
         self._icones = []            # (objet, nom d'icône) à redessiner quand le thème change
@@ -321,6 +322,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.barre_agrandir = BarreAgrandir(self.canevas)
         self.barre_agrandir.pleine.setChecked(self.reglages.value("agrandir_pleine", True, type=bool))
         self.barre_agrandir.pleine.toggled.connect(lambda v: self.reglages.setValue("agrandir_pleine", v))
+        self.barre_agrandir.nombre.setValue(int(self.reglages.value("agrandir_nombre", recettes.NB_AGRANDIR)))
+        self.barre_agrandir.nombre.valueChanged.connect(lambda v: self.reglages.setValue("agrandir_nombre", v))
         self.barre_agrandir.lancer.connect(self._lancer_agrandir)
         self.barre_agrandir.sans_ia.connect(lambda: self._lancer_agrandir(sans_ia=True))
         self.barre_agrandir.decrire.connect(self._decrire_agrandir)
@@ -4257,7 +4260,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
     def ia_effacer(self):
         if (self.doc and self._verifier_verrou(tr("Effacer")) and self._verifier_selection()
-                and self._lueur_entiere() and self._analyser_avant_effacer()):
+                and not effacer_lettres.proposer(self) and self._lueur_entiere() and self._analyser_avant_effacer()):
             self._prendre_lueur()
             self._prendre_halo()
             plus = self._fond_propre()
@@ -4820,10 +4823,13 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             if "t" not in anglais:
                 anglais["t"] = self._texte_agrandir(texte)
             return anglais["t"]
-        self._lancer(tr("Agrandir"), False, lambda nom: recettes.agrandir(nom, texte=guide()), apres=raccord,
+        nb = self._nb_agrandir or self.barre_agrandir.nombre.value()
+        self._nb_agrandir = None
+        self._lancer(tr("Agrandir"), False, lambda nom: recettes.agrandir(nom, nb, texte=guide()), apres=raccord,
+                     cle=f"agrandir_{nb}",
                      controler=sans_personnage,
                      png=png, placer=placer, affiner=affiner, sans_ia=prolonge,
-                     variante=lambda nom, force: recettes.variante(nom, force, texte=guide(), nb=recettes.NB_AGRANDIR,
+                     variante=lambda nom, force: recettes.variante(nom, force, texte=guide(), nb=nb,
                                                                    decoupe=False))
 
     def _affiner_agrandir(self, image: QImage, m, fin, accorder=None):
@@ -5113,7 +5119,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 remplir_trous: bool | str = False, vue=None, variante=None, sans_ia=None, duree: str | None = None,
                 ensuite=None, base: QImage | None = None, elargir: np.ndarray | None = None,
                 devant: bool = False, controler=None, etape: dict | None = None, suite_auto: int = 0,
-                raccord: bool = True):
+                raccord: bool = True, cle: str | None = None):
         """Envoie l'image (le calque choisi, ou l'image `base`) au moteur, attend, puis propose les résultats. remplir_trous (Effacer, Remplir) : les trous
         transparents de la sélection (lettres d'un texte coupé…) sont remplis, opaques. nom_calque : nom du calque du résultat
         (le titre sinon) ; suffixe : ajouté au nom proposé à l'enregistrement (ex. « _restauree »).
@@ -5127,6 +5133,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         sans_ia() : propositions de plus, faites par Pixane sans IA ([(libellé, image finale)], calculées avec les
         premières) : ni variantes, ni pleine définition (déjà à la vraie taille). duree : clé de durees (la durée
         par proposition est mesurée et retenue : elle s'affiche ensuite dans la fenêtre de consigne).
+        cle : travail dont la durée entière est retenue, quand elle dépend d'un réglage (nombre de propositions).
         suite_auto : la fenêtre de choix s'ouvre dès la première proposition, et suite_auto calculs de plus sont
         lancés tout de suite (comme « Autres propositions ») ; choisir avant la fin les arrête."""
         doc = self.doc
@@ -5397,7 +5404,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         choix.autres_demandees.connect(autres)
         choix.variante_demandee.connect(variantes)
         # clé du travail (durée entière mesurée) : indépendante de la langue
-        cle_travail = duree or getattr(fabriquer, "__qualname__", None)
+        cle_travail = cle or duree or getattr(fabriquer, "__qualname__", None)
         t = self._tache(calcul, premier_ok, premier_echec, cle_travail)
         t.progres.connect(attente.maj)
         t.lancer()

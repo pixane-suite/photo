@@ -2922,5 +2922,15 @@
  "Fond seul (sans IA)": "Background only (no AI)",
  "Continue seulement le fond, par calcul : fond uni, dégradé, papier, mur, avec le grain de la photo. Quelques secondes, rien n'est inventé, le moteur IA n'est pas nécessaire. Ne convient pas si un sujet touche le bord à prolonger.": "Continues only the background, by calculation: plain colour, gradient, paper, wall, with the grain of the photo. A few seconds, nothing is invented, the AI engine is not needed. Not suitable if a subject touches the edge to extend.",
  "Un sujet touche le bord à prolonger : sans IA, il serait étiré en traînée. Lance Agrandir avec l'IA, ou n'agrandis que les autres côtés.": "A subject touches the edge to extend: without AI, it would be stretched into a streak. Start Expand with the AI, or enlarge only the other sides.",
- "Version nette ajoutée": "Sharp version added"
+ "Version nette ajoutée": "Sharp version added",
+ "Effacer un texte": "Erase a text",
+ "La sélection contient un texte. Que faut-il refaire ?": "The selection contains a text. What should be redone?",
+ "Seulement les lettres (en orange sur la photo) : quelques secondes, le reste de la photo ne change pas. Conseillé pour un titre fin sur un vêtement, des cheveux ou un visage ; un léger flou peut rester à la place de grosses lettres.\n\nToute la zone : plusieurs minutes, propositions au choix. L'IA redessine aussi ce qu'il y a entre les lettres.": "Only the letters (in orange on the photo): a few seconds, the rest of the photo does not change. Recommended for a thin title over clothing, hair or a face; a slight blur may remain where large letters were.\n\nThe whole area: several minutes, proposals to choose from. The AI also redraws what is between the letters.",
+ "Seulement les lettres": "Only the letters",
+ "Toute la zone": "The whole area",
+ "Le moteur IA n'est pas encore prêt. Attends que la pastille en bas à gauche indique « Moteur IA prêt ».": "The AI engine is not ready yet. Wait until the dot at the bottom left says “AI engine ready”.",
+ "Effacer les lettres": "Erase the letters",
+ "Lettres effacées, le reste n'a pas changé. Ctrl+Z pour revenir.": "Letters erased, the rest has not changed. Ctrl+Z to go back.",
+ "Nombre de propositions": "Number of proposals",
+ "Chaque proposition prend du temps. Avec 1, le résultat arrive bien plus vite ; « Autres propositions » en calcule ensuite une autre si elle ne convient pas.": "Each proposal takes time. With 1, the result comes much sooner; “Other proposals” then makes another one if it does not suit you."
 }

@@ -266,6 +266,8 @@ def outils_calques() -> list[Outil]:
                                         "the grain of the photo): a few seconds, nothing is invented, the AI engine is not "
                                         "needed, the result is applied directly (undo to go back). Refused if a subject "
                                         "touches the edge to continue. Check it with view_image and seams true"),
+                       "proposals": _i("How many proposals to draw, 1 to 3 (default: the user's setting). 1 is by far the "
+                                       "quickest; more_proposals adds another one later"),
                        "prompt": _s("Optional description of the SCENERY to continue (any language): colours, "
                                     "material, light, e.g. \"plain red background with soft grain\". Never name a "
                                     "person or object already in the picture (a singer, a leather cuff): the AI adds "
@@ -1104,6 +1106,7 @@ class OutilsCalques:
                             "add pixels only on the other sides.")
             W, H = doc.taille()
             return Reponse(f"Background continued without AI: {w} x {h} -> {W} x {H} px. Check the joins with view_image, seams true.")
+        f._nb_agrandir = max(1, min(3, int(a["proposals"]))) if a.get("proposals") else None
         return self._propositions(f._lancer_agrandir, "Outpainting", a)
 
     def _ai_fill(self, a: dict) -> Reponse:

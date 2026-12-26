@@ -700,6 +700,10 @@ Enlève ce qui est peint en rouge et reconstruit le fond.
   puis l'IA (Qwen-Image-Edit) **repeint ces taches** pour que la robe, le rideau, le décor… soient continués : il ne
   reste ni lettres ni fantôme. 2 propositions, environ 2 minutes chacune. Sur un fond propre (uni, dégradé), c'est
   la méthode ci-dessous qui sert, avec sa proposition « Fond uni (sans IA) ».
+- **Seulement les lettres** : quand la sélection est surtout du texte, Effacer demande ce qu'il faut refaire. **Seulement les
+  lettres** (montrées en orange sur la photo) ne refait que les pixels des lettres, en quelques secondes ; le reste de la photo ne change pas. À prendre pour un
+  titre fin posé sur un vêtement, de la dentelle, des cheveux ou un visage (sinon l'IA réinvente ce qu'il y a derrière). Sur de
+  grosses lettres, un léger flou peut rester : prenez alors **Toute la zone**. La question n'est pas posée sur un fond propre.
 - **Fond propre** (uni, dégradé doux, avec ou sans grain) : une proposition **Fond uni (sans IA)** s'ajoute, en
   premier. Pixane Photo prolonge lui-même le fond, avec son grain, et enlève le **halo** autour des lettres : aucune
   trace. Les propositions de l'IA sont aussi ramenées à la couleur du fond. L'outil **Supprimer** (J) fait pareil.
@@ -843,7 +847,9 @@ Deux cadres apparaissent sur la photo :
   n'est alors vérifié. Elle **se coche toute seule** quand la **Description** demande des personnages (« un homme au
   loin », « une foule »…) ; vous pouvez la décocher. La case n'empêche pas l'IA d'en dessiner : c'est la vérification qui
   les retire, et elle peut en manquer un.
-- 3 propositions, environ 1 minute chacune (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
+- **Nombre de propositions** (dans la barre, 3 au départ, retenu) : avec **1**, le résultat arrive bien plus vite ; *Autres
+  propositions* en calcule ensuite une autre si elle ne convient pas.
+- Environ 1 minute par proposition (2 à 3 minutes en *Pleine définition* sur une image de 2 millions de pixels,
   mesuré avec une RTX 3060 Ti). Sur une grande photo, l'IA calcule l'ajout en plus petit : il est ensuite
   agrandi par **RealESRGAN** (quelques secondes), dosé pour avoir **la netteté de la photo**, ni plus ni moins.
 - **Fond prolongé** : quand les bords à agrandir sont **unis** (fond de pochette, ciel lisse, dégradé), une

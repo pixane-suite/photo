@@ -897,14 +897,10 @@ class PiloteAssistant(OutilsCalques):
             if not fond_auto.modele_texte_present():
                 raise _Echec("The text finder is not installed: use color, mask or a rectangle.")
             rgb = np.ascontiguousarray(doc.rgb_pour_ia())
-            # un mot est pris si le cadre en contient l'essentiel ; ses lettres ne sortent pas du cadre
-            liste = [b for b in fond_auto.mots(rgb) if (b & cadre).sum() > 0.5 * b.sum()]
-            if not liste:
+            m = fond_auto.lettres_choisies(rgb, cadre)
+            if m is None:
                 raise _Echec("No text found there: try color, mask or a rectangle.")
-            unies = fond_auto.lettres_unies(rgb, liste, cadre)
-            reste = liste if unies is None else [b for k, b in enumerate(liste) if k not in unies[1]]
-            m = fond_auto.lettres(rgb, reste) if reste else np.zeros((h, w), bool)
-            m = np.where(m if unies is None else m | unies[0], 255, 0).astype(np.uint8)
+            m = np.where(m, 255, 0).astype(np.uint8)
         m = np.where(cadre, m, 0).astype(np.uint8)
         if not (m > 127).any():
             raise _Echec("Nothing found: selection unchanged.")

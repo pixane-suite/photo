@@ -430,6 +430,17 @@ class BarreAgrandir(QFrame):
             "plus long. Sur une image bien plus grande, il est ensuite redessiné par morceaux de 1024 px (environ "
             "30 s à 1 min chacun). Sans effet sur une petite photo."))
         droite.addWidget(self.pleine)
+        self.nombre = QSpinBox()                # une seule : on voit le résultat bien plus tôt (26/12/2026)
+        self.nombre.setRange(1, 3)
+        self.nombre.setValue(3)
+        self.nombre.setToolTip(tr(
+            "Chaque proposition prend du temps. Avec 1, le résultat arrive bien plus vite ; « Autres propositions » "
+            "en calcule ensuite une autre si elle ne convient pas."))
+        ligne_nb = QHBoxLayout()
+        ligne_nb.addWidget(QLabel(tr("Nombre de propositions")))
+        ligne_nb.addWidget(self.nombre)
+        ligne_nb.addStretch(1)
+        droite.addLayout(ligne_nb)
         self.personnages = QCheckBox(tr("Accepter des personnages"))
         self.personnages.setToolTip(tr(
             "Décochée : Pixane Photo vérifie chaque proposition et fait redessiner celles où l'IA a inventé quelqu'un "

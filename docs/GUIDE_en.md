@@ -671,6 +671,10 @@ Removes what is painted in red and rebuilds the background.
   (Qwen-Image-Edit) **repaints these patches** so the dress, the curtain, the scenery… are continued: no letters and
   no ghost remain. 2 options, about 2 minutes each. On a clean background (plain, gradient), the method below is
   used, with its "Plain background (no AI)" option.
+- **Only the letters**: when the selection is mostly text, Erase asks what should be redone. **Only the letters** (shown in
+  orange on the photo) redoes just the pixels of the letters, in a few seconds; the rest of the photo does not change. Best
+  for a thin title over clothing, lace, hair or a face (otherwise the AI reinvents what is behind it). A slight blur may remain
+  where large letters were: then take **The whole area**. The question is not asked on a clean background.
 - **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
   first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
   letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
@@ -810,7 +814,9 @@ Two frames appear on the photo:
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
-- 3 options, about 1 minute each (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
+- **Number of proposals** (in the bar, 3 at first, remembered): with **1**, the result comes much sooner; *Other proposals* then
+  makes another one if it does not suit you.
+- About 1 minute per proposal (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
   3060 Ti). On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more

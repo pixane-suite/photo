@@ -29,6 +29,9 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
   IA. Assistant IA : ai_outpaint, without_ai.
 - Assistant IA : view_image avec seams (raccords amplifiés), add_sharp_version (version nette posée sur une version large de la même
   photo), find_fonts (polices proches d'un lettrage).
+- **Effacer un titre : « Seulement les lettres »** : quand la sélection est du texte, Effacer propose de ne refaire que les lettres
+  (montrées en orange), en quelques secondes, sans réinventer le vêtement ou le visage derrière.
+- Agrandir : **Nombre de propositions** (1 à 3) dans la barre. Assistant IA : ai_outpaint, proposals.
 - Assistant IA : ai_erase avec exact : seules les lettres choisies sont refaites, en quelques secondes, sans réinventer le
   vêtement ou la dentelle derrière un titre.
 
@@ -36,6 +39,10 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
 
 - **Agrandir trop long** (22 minutes sur une pochette) : les bonnes propositions sont gardées d'abord, la correction des autres est
   limitée dans le temps ; bouton **Voir ce qui est prêt** dans la fenêtre d'attente.
+
+- **Agrandir avec une seule proposition** : l'IA ne dessine qu'une image au lieu de trois ; « Autres propositions » en ajoute une.
+- **Lettres effacées bien plus nettes** (Seulement les lettres, ai_erase exact) : la réparation se fait par petits morceaux à la vraie
+  taille, et le détourage suit chaque lettre au lieu de prendre le fond entre elles.
 
 ## Corrections
 

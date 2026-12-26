@@ -195,6 +195,108 @@ def lettres_unies(rgb: np.ndarray, liste: list[np.ndarray], cadre: np.ndarray | 
     return cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0, remplaces
 
 
+def lettres_fines(rgb: np.ndarray, large: np.ndarray, mot: np.ndarray) -> np.ndarray | None:
+    """Les traits d'un mot d'une seule couleur, sans le fond entre les lettres (lettres() le prend sur un tissu ou une
+    pierre : la moitié du fond était refaite, 26/12/2026). large : lettres() ; mot : son cadre. La couleur de l'encre est
+    celle qui est fréquente dans les lettres et presque absente autour ; le bord s'élargit tant que la teinte n'est pas
+    celle du fond (contour, ombre). None si ce n'est pas net : le masque large sert alors."""
+    H, W = mot.shape
+    x, y, w, h = cv2.boundingRect(mot.astype(np.uint8))
+    e = max(12, int(0.6 * min(w, h)))
+    c = (slice(max(0, y - e), min(H, y + h + e)), slice(max(0, x - e), min(W, x + w + e)))
+    lab = cv2.cvtColor(np.ascontiguousarray(rgb[c]), cv2.COLOR_RGB2LAB).astype(np.float32)
+    dans, cadre = large[c] & (cv2.dilate(mot[c].astype(np.uint8), np.ones((9, 9), np.uint8)) > 0), mot[c]
+    autour = ~large[c]
+    if dans.sum() < 60 or autour.sum() < 200:
+        return None
+    # couleurs du mot presque absentes autour
+    cases = (lab / 12).astype(np.int32)
+    n = cases[..., 0] * 1024 + cases[..., 1] * 32 + cases[..., 2]
+    hd = np.bincount(n[dans], minlength=32768) / dans.sum()
+    ha = np.bincount(n[autour], minlength=32768) / autour.sum()
+    rares = dans & (hd[n] > 6 * ha[n])
+    if rares.sum() < 40:
+        return None
+    pts = lab[rares]
+    pts = pts[:: max(1, len(pts) // 4000)]
+    _t, etiq, centres = cv2.kmeans(pts, min(3, len(pts)), None, (3, 20, 0.5), 2, cv2.KMEANS_PP_CENTERS)
+    encre = centres[np.bincount(etiq.ravel(), minlength=len(centres)).argmax()]
+    ecart = np.sqrt(((lab - encre) ** 2).sum(axis=2))
+    fond = np.percentile(ecart[autour], 2)                # la couleur du fond la plus proche de l'encre
+    if fond < 24:
+        return None
+    trait = dans & (ecart < 0.5 * fond)
+    # une grande lettre dépasse souvent du cadre du mot (haut du N, du h) : la suite du même trait, à la même encre
+    # (et les morceaux isolés tout près : point d'un i, dernière lettre)
+    nb, lb, st, _ce = cv2.connectedComponentsWithStats((ecart < 0.4 * fond).astype(np.uint8), connectivity=8)
+    touche = np.bincount(lb[trait], minlength=nb) > 0
+    touche[0] = False
+    pres = cv2.dilate(cadre.astype(np.uint8), np.ones((2 * max(4, int(0.45 * min(w, h))) + 1,) * 2, np.uint8)) > 0
+    haut = min(w, h)
+    k = np.ones((2 * int(0.45 * haut) + 1, 2 * int(1.2 * haut) + 1), np.uint8)
+    voisin = cv2.dilate(cadre.astype(np.uint8), k if w >= h else k.T) > 0
+    seuls = (np.bincount(lb[voisin], minlength=nb) > 0.95 * st[:, 4]) & (st[:, 4] >= 0.008 * haut * haut) & ~touche
+    seuls &= np.maximum(st[:, 2], st[:, 3]) <= 1.6 * haut
+    seuls[0] = False
+    base = trait.sum()
+    for plus in (np.isin(lb, np.nonzero(touche)[0]) & pres & ~trait, np.isin(lb, np.nonzero(seuls)[0])):
+        if plus.sum() < 0.35 * base:                      # plus : un objet de la même couleur à côté du mot
+            trait |= plus
+    part = trait.sum() / max(1, cadre.sum())
+    colonnes = trait.any(axis=0) if w >= h else trait.any(axis=1)
+    if not 0.04 < part < 0.75 or colonnes.sum() < 0.6 * max(w, h):
+        return None
+    # le bord adouci, puis un contour ou une ombre éventuels : jusqu'à retrouver la teinte du fond
+    moyen, bruit = lab[autour].mean(axis=0), lab[autour].std(axis=0).mean()
+    dist = cv2.distanceTransform((~trait).astype(np.uint8), cv2.DIST_L2, 5)
+    maxi = max(4, int(0.2 * min(w, h)))
+    etranger = (hd[n] > 6 * ha[n]) & (ha[n] < 0.004)       # teintes du mot jamais vues autour : contour, bord adouci
+    r = 2
+    while r < maxi:
+        bande = (dist > r) & (dist <= r + 1.5)
+        if bande.sum() < 20 or (etranger[bande].mean() < 0.25 and
+                                np.sqrt(((lab[bande].mean(axis=0) - moyen) ** 2).sum()) < max(5.0, 0.35 * bruit)):
+            break
+        r += 1
+    if r >= maxi:                                        # la teinte du fond n'est jamais retrouvée : lueur, fond inégal
+        return None
+    fines = dist <= r + 0.5
+    if (dans & etranger & ~fines).sum() > 0.08 * fines.sum():     # une autre couleur du titre serait oubliée
+        return None
+    out = np.zeros((H, W), bool)
+    out[c] = fines
+    return out
+
+
+def _contour_oublie(rgb: np.ndarray, m: np.ndarray, mot: np.ndarray) -> bool:
+    """Juste autour des lettres blanches (ou noires) prises, un contour d'un autre ton que le fond ?"""
+    x, y, w, h = cv2.boundingRect(mot.astype(np.uint8))
+    e = max(10, int(0.4 * min(w, h)))
+    c = (slice(max(0, y - e), y + h + e), slice(max(0, x - e), x + w + e))
+    gris = cv2.cvtColor(np.ascontiguousarray(rgb[c]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    d = cv2.distanceTransform((~m[c]).astype(np.uint8), cv2.DIST_L2, 5)
+    pres, loin = (d > 0) & (d <= 2), d > e / 2
+    return pres.sum() > 30 and loin.sum() > 30 and abs(float(gris[pres].mean() - gris[loin].mean())) > 40
+
+
+def lettres_choisies(rgb: np.ndarray, cadre: np.ndarray) -> np.ndarray | None:
+    """Les lettres des mots dont le cadre (bool) contient l'essentiel ; elles ne sortent pas du cadre. None : pas de texte."""
+    liste = [b for b in mots(rgb) if (b & cadre).sum() > 0.5 * b.sum()]
+    if not liste:
+        return None
+    unies = lettres_unies(rgb, liste, cadre)
+    reste = liste if unies is None else [b for k, b in enumerate(liste) if k not in unies[1]]
+    m = np.zeros(cadre.shape, bool)
+    for b in liste:
+        large = lettres(rgb, [b])
+        fines = lettres_fines(rgb, large, b)
+        if fines is not None:                            # titre blanc : lettres_unies ne prend pas son contour noir
+            m |= fines
+        elif any(b is k for k in reste) or _contour_oublie(rgb, unies[0], b):
+            m |= large
+    return (m if unies is None else m | unies[0]) & cadre
+
+
 def _fond_uni(boite: np.ndarray, m: np.ndarray) -> bool:
     """Tout le cadre du mot peut-il être pris ? Oui sur un bandeau uni, ou sur un fond doux (texte noyé dans la fumée :
     « Fumette ») ; non sur un objet net (clés et logo d'une guitare sous un titre : contours marqués, 11/12/2026)."""

@@ -766,6 +766,10 @@ Removes what is painted in red and rebuilds the background.
   (Qwen-Image-Edit) **repaints these patches** so the dress, the curtain, the scenery… are continued: no letters and
   no ghost remain. 2 options, about 2 minutes each. On a clean background (plain, gradient), the method below is
   used, with its "Plain background (no AI)" option.
+- **Only the letters**: when the selection is mostly text, Erase asks what should be redone. **Only the letters** (shown in
+  orange on the photo) redoes just the pixels of the letters, in a few seconds; the rest of the photo does not change. Best
+  for a thin title over clothing, lace, hair or a face (otherwise the AI reinvents what is behind it). A slight blur may remain
+  where large letters were: then take **The whole area**. The question is not asked on a clean background.
 - **Clean background** (plain, soft gradient, with or without grain): a **Plain background (no AI)** option is added,
   first in the list. Pixane Photo extends the background itself, with its grain, and removes the **halo** around the
   letters: no trace. The AI options are also brought back to the background colour. The **Remove** tool (J) does the
@@ -885,12 +889,19 @@ Two frames appear on the photo:
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
   **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.
+- **Duration of the checks**: all the options are checked first, and the good ones are kept at once. The others are corrected
+  for a limited time: about 3 minutes if there is already a good option, 10 otherwise (more on a slow PC). The **See what
+  is ready** button (waiting window) stops these corrections and shows what is ready; look closely at an option marked
+  *not checked* or *imperfect*.
 - **No other image stuck beside it**: with a cover (title, drawing), the AI sometimes does not continue the photo and draws an
   unrelated image beside it, with a sharp cut. That side is then redone by itself (one to two minutes): the AI only sees the
   photo near the edge, with your **Description** or, without one, the material of the edge described on your PC. Edges already
   in the photo (flag, wall) and the outline of a person it continues do not count. If another image comes back, the proposal
   is discarded; if they are all like that, the first one is shown, marked as imperfect, to be checked: then try *Extended
   background* if it is proposed, a description of the scenery, or a smaller addition.
+- **Background only (no AI)** (button of the bar): continues only the background, by calculation: plain colour, gradient, light on a
+  wall, paper, with the grain of the photo. A few seconds, nothing is invented, and the AI engine is not needed. If a subject touches
+  the edge to extend, Pixane Photo says so and does nothing: use **Start** (with the AI), or enlarge only the other sides.
 - **Keep the edge tone** (box in the bar, unticked each time it opens): the light and colours of the addition stay close to
   those of the edge of the photo, instead of getting darker or changing hue further away. Useful for a floor, a wall, paper or
   smoke; leave it unticked for a sky or a scene whose colours change. A side redone because another image was stuck there is
@@ -898,7 +909,9 @@ Two frames appear on the photo:
 - **Accept characters** (box in the bar, unticked each time it opens): tick it to leave the AI free; nothing is then
   checked. It **ticks itself** when the **Description** asks for characters (“a man in the distance”, “a crowd”…); you can
   untick it. The box does not stop the AI from drawing them: the check removes them, and it may miss one.
-- 3 options, about 1 minute each (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
+- **Number of proposals** (in the bar, 3 at first, remembered): with **1**, the result comes much sooner; *Other proposals* then
+  makes another one if it does not suit you.
+- About 1 minute per proposal (2 to 3 minutes in *Full resolution* on a 2 million pixel image, measured with an RTX
   3060 Ti). On a large photo, the AI computes the addition smaller: it is then enlarged by
   **RealESRGAN** (a few seconds), adjusted to have **the sharpness of the photo**, no more and no less.
 - **Extended background**: when the edges to expand are **plain** (cover background, smooth sky, gradient), one more
@@ -942,6 +955,7 @@ Increases the resolution (number of pixels) of the photo.
 | **Scale** | ×1.5 to ×4 (×2 by default) | How many times larger |
 | **Strength** (Sharp mode) | 0.10 to 0.60 (0.35 by default) | Freedom given to Flux: low = faithful to the original, high = more invented detail |
 | **Part of the original** | 0 to 100 (0 by default) | The original, simply enlarged, is mixed into the AI result: 20 to 40 looks more natural, with fewer small invented details (faces) |
+| **Protect small faces** | Checked by default | A small face (less than about 240 px high) keeps the features and colours of the photo, all the more so when it is small: the AI changed its mouth or eyes. Needs SAM 3.1 (otherwise the box is not shown) |
 
 **How to set the strength** (Sharp mode): RealESRGAN first enlarges (faithful but a little smooth), then Flux goes
 over it to redraw the details; the strength sets how much this 2nd pass does.
@@ -1200,6 +1214,9 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
 - While an AI computation runs, it can still **look** at the image and its state. The proposals window only appears
   once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
 - **Show it a defect** with the **Mark** tool: it reads the place and your note, fixes it, then removes the mark.
+- It can **continue a background without AI**, look at a **view that amplifies joins** almost invisible to the eye, place a **sharper
+  version** of the same photo on a wide but soft one (position, scale and colours set by themselves), and find the **fonts closest** to
+  the letters of a title.
 - It can **recover a title** of the image as a vector layer, and look at the image **at the size of a thumbnail**.
 - It can **stop an AI computation** in progress, and **reload** an image whose file was rewritten by another program. It
   never saves over such a file without asking you or reloading it first.
