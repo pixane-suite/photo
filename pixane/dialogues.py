@@ -345,6 +345,7 @@ class BarreAgrandir(QFrame):
     à jeter et faire redessiner par l'IA (cadre intérieur rouge). Les cases suivent le cadre, et l'inverse."""
     lancer = Signal()
     annuler = Signal()
+    sans_ia = Signal()                          # bouton « Fond seul (sans IA) »
     decrire = Signal()                          # bouton « Décrire » : description automatique (Qwen3.5)
     valeurs_changees = Signal(object, object)   # (ajout, bord abîmé) en px, (haut, bas, gauche, droite)
 
@@ -412,7 +413,15 @@ class BarreAgrandir(QFrame):
         self.b_lancer.setObjectName("principal")
         self.b_lancer.setAutoDefault(False)
         self.b_lancer.clicked.connect(self.lancer)
+        self.b_sans_ia = QPushButton(tr("Fond seul (sans IA)"))
+        self.b_sans_ia.setAutoDefault(False)
+        self.b_sans_ia.setToolTip(tr(
+            "Continue seulement le fond, par calcul : fond uni, dégradé, papier, mur, avec le grain de la photo. "
+            "Quelques secondes, rien n'est inventé, le moteur IA n'est pas nécessaire. Ne convient pas si un sujet "
+            "touche le bord à prolonger."))
+        self.b_sans_ia.clicked.connect(self.sans_ia)
         boutons.addWidget(b_annuler)
+        boutons.addWidget(self.b_sans_ia)
         boutons.addWidget(self.b_lancer)
         droite.addLayout(boutons)
         self.pleine = QCheckBox(tr("Pleine définition"))
@@ -531,6 +540,7 @@ class BarreAgrandir(QFrame):
         else:
             self.texte_taille.setText(f"{w + gg + dd} × {h + hh + bb} px")
         self.b_lancer.setEnabled(any(self._px[0]) or any(self._px[1]))
+        self.b_sans_ia.setEnabled(self.b_lancer.isEnabled())
 
     def valeurs_px(self) -> tuple:
         """((ajout), (bord abîmé)), chacun (haut, bas, gauche, droite) en px."""

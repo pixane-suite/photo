@@ -405,6 +405,10 @@ class PiloteAssistant(OutilsCalques):
                            "x": _i("Region: left"), "y": _i("Region: top"), "width": _i("Region: width"),
                            "height": _i("Region: height"),
                            "layer": _i("Show only this layer (index), on transparency"),
+                           "seams": {"type": "boolean",
+                                     "description": "Control view: the differences with a very blurred copy, amplified 5 "
+                                                    "times, on grey. Joins, bands and stains almost invisible to the eye "
+                                                    "stand out (after an outpainting, a fill or an erasing)"},
                            "marks": {"type": "boolean",
                                      "description": "Draw the user's marks (numbered boxes) on the whole view"}})),
             Outil("clear_marks", "Remove marks made by the user with the Mark tool, once the defects are fixed (they are "
@@ -599,6 +603,12 @@ class PiloteAssistant(OutilsCalques):
             c = doc.calques[i]
             img = fusionner([replace(c, visible=True, dans=None)], w, h)
             quoi = f", layer {i} ({c.nom}) alone"
+        if a.get("seams"):
+            import numpy as np
+            from .document import FORMAT_IMAGE, a_plat, qimage_rgb, tableau
+            from .fusion_versions import raccords
+            img = qimage_rgb(np.ascontiguousarray(raccords(a_plat(tableau(img.convertToFormat(FORMAT_IMAGE))))))
+            quoi += ", joins amplified"
         if any(a.get(k) is not None for k in ("x", "y", "width", "height")):
             r = self._rect({"x": a.get("x") or 0, "y": a.get("y") or 0, "width": a.get("width") or w,
                             "height": a.get("height") or h})

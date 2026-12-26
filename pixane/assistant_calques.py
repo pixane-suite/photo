@@ -9,7 +9,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtCore import QEventLoop, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
@@ -198,6 +198,21 @@ def outils_calques() -> list[Outil]:
               "weights of one family.",
               _schema({"filter": _s("Only families whose name contains this (e.g. condensed, serif)"),
                        "family": _s("Give the styles of this family (name, weight 100 to 900, italic)")})),
+        Outil("find_fonts", "Find the fonts that look the most like the letters of the image (installed fonts, and Google "
+              "Fonts if the user turned that option on): to write missing letters in the style of a title. First select the "
+              "letters themselves (select, kind text, color or mask, grow 0), or give the rectangle around them. Letters that "
+              "do not touch each other give a better answer. Takes a few seconds to a minute.",
+              _schema({"text": _s("The letters selected, exactly as written in the image (new line between the lines)"),
+                       "x": _i("Left"), "y": _i("Top"), "width": _i("Width"), "height": _i("Height"),
+                       "count": _i("Number of fonts, 1 to 20 (default 8)")}, ["text"]), False),
+        Outil("add_sharp_version", "Merge two versions of the same photo, without AI: the open image is large but soft, the "
+              "file is sharper but smaller or square. It is placed automatically at the right spot (scale, position, slight "
+              "rotation), its colours are matched to the open image and its edge fades into it. Added as a new layer. "
+              "Refused if it is not the same photo.",
+              _schema({"file": _s("Full path of the sharper image"),
+                       "index": _i("Layer that holds the soft version (default: the chosen layer)"),
+                       "feather": _n("Width of the fade at the edge, % of the size of the sharp image (default 6)"),
+                       "name": _s("Name of the new layer")}, ["file"]), True),
         Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer). An SVG "
               "file becomes a vector layer: it keeps the SVG and is redrawn sharp at any size (transform_layer), and "
               "layer_style effects can be added to it.",
@@ -247,6 +262,10 @@ def outils_calques() -> list[Outil]:
                        "keep_edge_tone": _b("Keep the light and colours of the addition close to those of the edge of the "
                                             "original (floor, wall, paper, smoke). Default false: better for a sky or a "
                                             "scene whose colours change"),
+                       "without_ai": _b("Continue only the background, by calculation (plain colour, gradient, wall, paper, with "
+                                        "the grain of the photo): a few seconds, nothing is invented, the AI engine is not "
+                                        "needed, the result is applied directly (undo to go back). Refused if a subject "
+                                        "touches the edge to continue. Check it with view_image and seams true"),
                        "prompt": _s("Optional description of the SCENERY to continue (any language): colours, "
                                     "material, light, e.g. \"plain red background with soft grain\". Never name a "
                                     "person or object already in the picture (a singer, a leather cuff): the AI adds "
@@ -805,6 +824,75 @@ class OutilsCalques:
                        f"{x + int(xs.max()) + 1},{y + int(ys.max()) + 1}. Shown here alone on a plain background.",
                        png=_png(vue))
 
+    def _find_fonts(self, a: dict) -> Reponse:
+        import numpy as np
+        from . import polices_google, polices_semblables
+        from .document import masque
+        doc = self._doc()
+        texte = "\n".join(l.strip() for l in str(a.get("text") or "").split("\n") if l.strip())
+        if not texte:
+            raise Echec("Give text: the letters as they are written in the image.")
+        if all(a.get(k) is not None for k in ("x", "y", "width", "height")):
+            m, _dit = self._forme_exacte("text", dict(a, grow=0))
+        else:
+            if doc.selection_vide():
+                raise Echec("Select the letters first (select, kind text, color or mask), or give their rectangle.")
+            m = masque(doc.selection)
+        ys, xs = np.nonzero(m > 127)
+        if len(ys) < 30:
+            raise Echec("The selection is too small.")
+        zone = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+        if (zone > 127).mean() > 0.85:
+            raise Echec("The selection is a full block: select the letters themselves (select, kind text, color or mask).")
+        infos = {}
+
+        def progres(_fait, _total):
+            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+            return True
+        try:
+            trouvees = polices_semblables.chercher(zone, texte, max(1, min(20, int(a.get("count") or 8))), progres, infos=infos)
+        finally:
+            polices_google.liberer()
+        if not trouvees:
+            raise Echec("No font could be compared: check text and the selection.")
+        liste = [{"font": r.famille, "bold": r.gras, "italic": r.italique, "score": r.score,
+                  **({"installed": False} if r.google else {})} for r in trouvees]
+        dit = "" if infos.get("lettre_par_lettre") else (" The letters could not be separated (they touch, or text is not what is "
+                                                         "selected): less reliable, compared as a block.")
+        return Reponse(json.dumps({"compared_text": infos.get("texte", texte), "fonts": liste}, ensure_ascii=False)
+                       + " score: 100 = same shapes. Check by writing the word with add_text next to the original." + dit)
+
+    def _add_sharp_version(self, a: dict) -> Reponse:
+        import numpy as np
+        from . import fusion_versions
+        from .document import FORMAT_CALQUE, FORMAT_IMAGE, Document, a_plat, tableau
+        doc = self._doc()
+        if a.get("index") is not None:
+            self._choose_layer({"index": a["index"]})
+        chemin = Path(str(a["file"]))
+        if not chemin.is_file():
+            raise Echec(f"File not found: {chemin}")
+        try:
+            nette = a_plat(tableau(Document.ouvrir(chemin).image.convertToFormat(FORMAT_IMAGE)))
+        except Exception as e:  # noqa: BLE001 (format illisible : dit à l'assistant)
+            raise Echec(f"Could not read {chemin.name}: {e}")
+        large = a_plat(tableau(doc.base_ia().convertToFormat(FORMAT_IMAGE)))
+        fondu = float(a["feather"]) / 100 if a.get("feather") is not None else 0.06
+        try:
+            rgba, i = fusion_versions.fusionner(large, nette, max(0.0, min(0.4, fondu)))
+        except fusion_versions.PasLaMeme:
+            raise Echec(f"{chemin.name} could not be placed on the open image: it does not look like the same photo.")
+        h, w = rgba.shape[:2]
+        rgba = np.ascontiguousarray(rgba)
+        img = QImage(rgba.data, w, h, w * 4, QImage.Format_RGBA8888).copy().convertToFormat(FORMAT_CALQUE)
+        apres = doc.etat_coller(img, QPoint(0, 0), str(a.get("name") or chemin.stem))
+        self._pousser(apres, tr("Version nette ajoutée"))
+        x, y, l, ht = i["place"]
+        conseil = (" It is NOT sharper than the open image there: undo unless you want it anyway." if i["detail"] < 1.05 else "")
+        return Reponse(f"{chemin.name} placed at {x},{y} {l} x {ht} px (scale {i['echelle']:.3f}, similarity "
+                       f"{100 * i['ressemblance']:.0f} %, average colour change {i['couleur']:.1f} / 255, detail x "
+                       f"{i['detail']:.1f}).{conseil} Check with view_image, seams true. " + self._place(doc.actif))
+
     def _import_layer(self, a: dict) -> Reponse:
         from .document import FORMAT_CALQUE, Document, Origine, attacher_origine
         from .transformation import redimensionner
@@ -970,7 +1058,8 @@ class OutilsCalques:
     def _ai_outpaint(self, a: dict) -> Reponse:
         doc = self._doc()
         self._sans_cadenas(tous=True)
-        self._moteur_pret()
+        if not a.get("without_ai"):
+            self._moteur_pret()
         if a.get("index") is not None:
             self._choose_layer({"index": a["index"]})
         w, h = doc.taille()
@@ -1009,6 +1098,12 @@ class OutilsCalques:
         if not barre.b_lancer.isEnabled():
             f._fin_agrandir()
             raise Echec("Nothing to add.")
+        if a.get("without_ai"):
+            if not f._lancer_agrandir(sans_ia=True, muet=True):
+                raise Echec("Not done: a subject touches an edge to continue, it would be stretched into a streak. Use the AI, or "
+                            "add pixels only on the other sides.")
+            W, H = doc.taille()
+            return Reponse(f"Background continued without AI: {w} x {h} -> {W} x {H} px. Check the joins with view_image, seams true.")
         return self._propositions(f._lancer_agrandir, "Outpainting", a)
 
     def _ai_fill(self, a: dict) -> Reponse:

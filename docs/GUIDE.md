@@ -832,6 +832,9 @@ Deux cadres apparaissent sur la photo :
   Les bords déjà dans la photo (drapeau, mur) et la silhouette d'une personne qu'il continue ne comptent pas. Si une autre
   image revient, la proposition est écartée ; si toutes sont ainsi, la première est montrée, marquée « imparfaite, à
   vérifier » : essayez alors *Fond prolongé* s'il est proposé, une description du décor, ou un ajout plus petit.
+- **Fond seul (sans IA)** (bouton de la barre) : continue seulement le fond, par calcul : fond uni, dégradé, lumière d'un mur, papier,
+  avec le grain de la photo. Quelques secondes, rien n'est inventé, et le moteur IA n'est pas nécessaire. Si un sujet touche le bord
+  à prolonger, Pixane Photo le dit et ne fait rien : prenez **Lancer** (avec l'IA), ou n'agrandissez que les autres côtés.
 - **Garder la teinte du bord** (case dans la barre, décochée à chaque ouverture) : la lumière et les couleurs de l'ajout
   restent proches de celles du bord de la photo, au lieu de s'assombrir ou de changer de teinte en s'éloignant. Utile pour un
   sol, un mur, du papier, de la fumée ; à laisser décochée pour un ciel ou une scène dont les couleurs changent. Un côté
@@ -1165,6 +1168,9 @@ reste de sa configuration est gardé, avec une copie terminée par `.avant-pixan
   retrouve l'autre tout seul.
 - Il peut **mélanger** plusieurs propositions (la gauche de l'une, la droite de l'autre, une zone d'une troisième).
 - **Montrez-lui un défaut** avec l'outil **Marque** : il en lit la place et votre note, le corrige, puis enlève la marque.
+- Il peut **continuer un fond sans IA**, voir une **vue qui amplifie les raccords** presque invisibles, poser une **version plus nette**
+  de la même photo sur une version large mais molle (place, échelle et couleurs réglées toutes seules), et trouver les **polices les
+  plus proches** des lettres d'un titre.
 - Il peut **récupérer un titre** de l'image en calque vectoriel, et regarder l'image **à la taille d'une vignette**.
 - Il peut **arrêter un calcul de l'IA** en cours, et **recharger** une image dont le fichier a été réécrit par un autre
   programme. Il n'enregistre jamais par-dessus un tel fichier sans vous le demander ou l'avoir rechargé.

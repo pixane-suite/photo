@@ -553,7 +553,17 @@ def _bord_scan(O: np.ndarray, vrai: np.ndarray, marges) -> tuple[np.ndarray, np.
             continue
         interieur = _lisser(T[:, 16:24].mean(axis=1), 8.0)
         colonnes = np.stack([_lisser(T[:, x], 8.0) for x in range(F)], axis=1)     # ton de chaque colonne du bord
-        ecart = interieur[:, None, :] - colonnes
+        # un dégradé naturel (vignettage, lumière d'un mur) continue plus loin dans la photo : ce n'est pas un défaut du
+        # scan. Seul compte ce qui s'écarte du ton attendu d'après la suite (26/12/2026 : le bord de la photo était changé)
+        q = min(L // 3, 2 * F)
+        if q >= 36:
+            xs = np.arange(20, q, dtype=np.float32) - (19 + q) / 2
+            par_ligne = (_flou(T[:, 20:q], 2.0) * xs[None, :, None]).sum(axis=1) / float((xs ** 2).sum())
+            pente = np.median(par_ligne, axis=0)              # une seule pour le côté : un objet ne la fausse pas
+            attendu = interieur[:, None, :] + pente[None, None, :] * (np.arange(F, dtype=np.float32) - 19.5)[None, :, None]
+        else:
+            attendu = interieur[:, None, :]
+        ecart = attendu - colonnes
         moyen = float(np.abs(ecart[:, :3]).mean())
         if moyen < 2.0 or moyen > 40.0:                      # rien à corriger, ou un objet au bord
             continue
@@ -599,6 +609,56 @@ def _objet_au_bord(O: np.ndarray, marges) -> bool:
     return False
 
 
+PENTE_MAX = 0.45             # changement de ton (logarithme) au plus, au bout de l'ajout
+PENTE_LIGNES = 0.40          # part des lignes du bord, au moins, où le fond est propre
+
+
+def _pente(T: np.ndarray) -> np.ndarray:
+    """T : (lignes du bord, distance depuis le bord vers l'intérieur, 3). Pente du dégradé, une seule pour tout le côté
+    et par couleur, en logarithme par pixel, comptée vers l'extérieur. Calculée ligne par ligne, elle ferait des
+    bandes et des taches ; les lignes où un sujet (cheveux, drapé) est près du bord sont laissées de côté."""
+    L, n = T.shape[:2]
+    if n < 12 or L < 8:
+        return np.zeros(3, np.float32)
+    x = np.arange(n, dtype=np.float32)
+    x -= x.mean()
+    lg = np.log(T + 8.0)
+    pentes = (lg * x[None, :, None]).sum(axis=1) / float((x ** 2).sum())
+    reste = (lg - lg.mean(axis=1, keepdims=True) - pentes[:, None, :] * x[None, :, None]).std(axis=1).max(axis=1)
+    propre = reste < max(0.03, float(np.percentile(reste, 25)) * 1.6)
+    if propre.mean() < PENTE_LIGNES or float(np.median(reste)) > 0.12:
+        return np.zeros(3, np.float32)
+    p = pentes[propre]
+    m = np.median(p, axis=0)
+    # les lignes ne sont pas d'accord entre elles (relief, nuages) : ce n'est pas un dégradé
+    dispersion = 1.4826 * np.median(np.abs(p - m), axis=0)
+    sure = np.clip(2.0 - 1.5 * dispersion / np.maximum(np.abs(m), 1e-7), 0, 1)
+    return (-m * sure).astype(np.float32)
+
+
+def _degrade(O: np.ndarray, base: np.ndarray, marges) -> np.ndarray:
+    """Le dégradé de la photo (vignettage, lumière d'un mur) continue dans l'ajout, puis s'amortit ; sans cela il
+    s'arrêtait net au bord et le raccord se devinait (Helena, Le jeu, Loïc Nottet, 26/12/2026)."""
+    mh, mb, mg, md = marges
+    h, w = O.shape[:2]
+    H, W = base.shape[:2]
+    P = _flou(O, 2.0)
+    G = np.zeros((H, W, 3), np.float32)
+    for actif, T, cote in ((mg, P, "g"), (md, P[:, ::-1], "d"), (mh, P.swapaxes(0, 1), "h"), (mb, P[::-1].swapaxes(0, 1), "b")):
+        if actif <= 0:
+            continue
+        s = _pente(T[:, 2:2 + max(16, T.shape[1] // 8)])
+        longueur = max(24.0, 0.30 * T.shape[1])                 # distance où la pente s'est amortie
+        s = np.clip(s * longueur, -PENTE_MAX, PENTE_MAX)
+        d = np.arange(1, actif + 1, dtype=np.float32)
+        g = (1 - np.exp(-d / longueur))[:, None] * s[None, :]
+        if cote == "g": G[:, :mg] += g[::-1][None]
+        elif cote == "d": G[:, W - md:] += g[None]
+        elif cote == "h": G[:mh] += g[::-1][:, None]
+        else: G[H - mb:] += g[:, None]
+    return np.clip((base + 8.0) * np.exp(np.clip(G, -PENTE_MAX, PENTE_MAX)) - 8.0, 0, 255)
+
+
 def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: bool = False) -> np.ndarray | None:
     """Proposition « Fond prolongé », sans IA : le fond uni ou en dégradé de la photo est continué au-delà des
     bords (ligne par ligne, colonne par colonne), avec le même grain que la photo. Ni tourbillon ni raccord
@@ -633,6 +693,7 @@ def fond_prolonge(orig: np.ndarray, geo: Geometrie, graine: int = 0, forcer: boo
     doux = _grand(_flou(_petit(base, k), s * 0.75), W, H)
     t = _poids_ajout(H, W, (mg, mh, w, h), geo.marges, s * k * 3)[:, :, None]
     base = (1 - t) * base + t * doux
+    base = _degrade(O, base, geo.marges)
     # grain : même force que celui de la photo (mesuré près des bords), un peu plus marqué en luminosité
     grain = O - _flou(O, 1.2)
     lum = grain.mean(axis=2)

@@ -322,6 +322,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.barre_agrandir.pleine.setChecked(self.reglages.value("agrandir_pleine", True, type=bool))
         self.barre_agrandir.pleine.toggled.connect(lambda v: self.reglages.setValue("agrandir_pleine", v))
         self.barre_agrandir.lancer.connect(self._lancer_agrandir)
+        self.barre_agrandir.sans_ia.connect(lambda: self._lancer_agrandir(sans_ia=True))
         self.barre_agrandir.decrire.connect(self._decrire_agrandir)
         self.barre_agrandir.annuler.connect(self._fin_agrandir)
         self.barre_agrandir.valeurs_changees.connect(self.canevas.definir_cadre)
@@ -4643,9 +4644,10 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.barre_agrandir.hide()
         self.canevas.finir_cadre()
 
-    def _lancer_agrandir(self):
+    def _lancer_agrandir(self, sans_ia: bool = False, muet: bool = False) -> bool:
+        """sans_ia : le fond continué par calcul, posé tout de suite. Vrai si c'est fait (sans_ia seulement)."""
         if self.canevas.cadre is None or not self.barre_agrandir.b_lancer.isEnabled():
-            return
+            return False
         ajout, abime = self.barre_agrandir.valeurs_px()
         texte = self.barre_agrandir.texte.text().strip()
         self._fin_agrandir()
@@ -4723,10 +4725,12 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                                     nouveau_calque=self.a_ia_nouveau_calque.isChecked(),
                                     contenu=sain if contenu is not None else None,
                                     place=(rx0 - ux0, ry0 - uy0), toile=toile)
-        def prolonge():   # « Fond prolongé », sans IA : si les bords à prolonger sont unis, ou sombres (pochette
+        def prolonge(demande: bool = False):   # « Fond prolongé », sans IA : si les bords à prolonger sont unis, ou sombres (pochette
             r = fond_prolonge(orig, geo)          # de nuit : l'IA y invente des objets, 21/12/2026)
-            if r is None and (bords_sombres(orig, geo.marges) or bords_presque_unis(orig, geo.marges)):
+            if r is None and (demande or bords_sombres(orig, geo.marges) or bords_presque_unis(orig, geo.marges)):
                 r = fond_prolonge(orig, geo, forcer=True)
+                if r is None:
+                    return []
                 try:                              # relief du papier, grain : la texture d'à côté remise dans l'ajout
                     from . import texture_voisine
                     H2, W2 = r.shape[:2]
@@ -4737,6 +4741,20 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 except Exception:
                     pass
             return [] if r is None else [(tr("Fond prolongé"), qimage_rgb(r))]
+        if sans_ia:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                img = prolonge(True)
+            finally:
+                QApplication.restoreOverrideCursor()
+            if not img:
+                if not muet:                      # (muet : l'assistant IA reçoit le refus dans sa réponse)
+                    QMessageBox.information(self, tr("Agrandir"), tr(
+                        "Un sujet touche le bord à prolonger : sans IA, il serait étiré en traînée. Lance Agrandir avec "
+                        "l'IA, ou n'agrandis que les autres côtés."))
+                return False
+            self.historique.push(CommandeEtat(doc, doc.etat(), placer(img[0][1]), tr("Fond prolongé")))
+            return True
         affiner = None
         if self.barre_agrandir.pleine.isChecked() and affinage.utile(geo.taille, geo.travail):
             m = affinage.masque_ajout(geo.taille, geo.marges, orig.shape[:2], max(geo.bande) * 1.5)

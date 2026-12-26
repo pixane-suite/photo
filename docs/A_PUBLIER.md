@@ -25,11 +25,21 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
   Assistant IA : protect_faces.
 - Assistant IA : sélection par la forme exacte (select : text, color, mask), pour effacer un titre sans toucher à ce qui est
   entre les lettres ; cancel_proposals avec keep_ready.
+- Agrandir : bouton **Fond seul (sans IA)** : fond uni, dégradé, mur ou papier continué par calcul, en quelques secondes, sans moteur
+  IA. Assistant IA : ai_outpaint, without_ai.
+- Assistant IA : view_image avec seams (raccords amplifiés), add_sharp_version (version nette posée sur une version large de la même
+  photo), find_fonts (polices proches d'un lettrage).
 
-## Corrections
+## Optimisations
 
 - **Agrandir trop long** (22 minutes sur une pochette) : les bonnes propositions sont gardées d'abord, la correction des autres est
   limitée dans le temps ; bouton **Voir ce qui est prêt** dans la fenêtre d'attente.
+
+## Corrections
+
+- **Fond prolongé** : le dégradé de la photo (lumière d'un mur, vignettage) continue dans l'ajout et s'amortit, au lieu de s'arrêter
+  net au bord ; le bord d'une photo au dégradé naturel n'est plus retouché comme un bord de scan.
+
 - Guide FR / EN : Photo suivante / précédente du dossier expliquées, autres raccourcis ajoutés ; Nuancier complet en anglais.
 - Guide FR / EN, chapitre Raccourcis : raccourcis oubliés ajoutés (Ctrl+Q, Ctrl+Alt+← / →, Ctrl+E, Maj+M, Maj+Q, Ctrl+virgule…).
 - **Trouver une police semblable** (polices Google) : les épaisseurs rares (Light, ExtraBold…) sont mieux reconnues, sans rien

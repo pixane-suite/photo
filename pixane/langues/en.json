@@ -2918,5 +2918,9 @@
  "Protéger les petits visages": "Protect small faces",
  "Les petits visages gardent les traits et les couleurs de la photo : l'IA leur changeait la bouche ou les yeux. Un grand visage profite de tout le travail de l'IA.": "Small faces keep the features and colours of the photo: the AI changed their mouth or eyes. A large face gets the full work of the AI.",
  "Petits visages : recherche, pour les protéger": "Small faces: search, to protect them",
- "Visage": "Face"
+ "Visage": "Face",
+ "Fond seul (sans IA)": "Background only (no AI)",
+ "Continue seulement le fond, par calcul : fond uni, dégradé, papier, mur, avec le grain de la photo. Quelques secondes, rien n'est inventé, le moteur IA n'est pas nécessaire. Ne convient pas si un sujet touche le bord à prolonger.": "Continues only the background, by calculation: plain colour, gradient, paper, wall, with the grain of the photo. A few seconds, nothing is invented, the AI engine is not needed. Not suitable if a subject touches the edge to extend.",
+ "Un sujet touche le bord à prolonger : sans IA, il serait étiré en traînée. Lance Agrandir avec l'IA, ou n'agrandis que les autres côtés.": "A subject touches the edge to extend: without AI, it would be stretched into a streak. Start Expand with the AI, or enlarge only the other sides.",
+ "Version nette ajoutée": "Sharp version added"
 }

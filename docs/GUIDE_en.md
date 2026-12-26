@@ -800,6 +800,9 @@ Two frames appear on the photo:
   in the photo (flag, wall) and the outline of a person it continues do not count. If another image comes back, the proposal
   is discarded; if they are all like that, the first one is shown, marked as imperfect, to be checked: then try *Extended
   background* if it is proposed, a description of the scenery, or a smaller addition.
+- **Background only (no AI)** (button of the bar): continues only the background, by calculation: plain colour, gradient, light on a
+  wall, paper, with the grain of the photo. A few seconds, nothing is invented, and the AI engine is not needed. If a subject touches
+  the edge to extend, Pixane Photo says so and does nothing: use **Start** (with the AI), or enlarge only the other sides.
 - **Keep the edge tone** (box in the bar, unticked each time it opens): the light and colours of the addition stay close to
   those of the edge of the photo, instead of getting darker or changing hue further away. Useful for a floor, a wall, paper or
   smoke; leave it unticked for a sky or a scene whose colours change. A side redone because another image was stuck there is
@@ -1110,6 +1113,9 @@ rest of its configuration is kept, with a copy ending in `.avant-pixane`. In LM 
 - While an AI computation runs, it can still **look** at the image and its state. The proposals window only appears
   once all the proposals are ready, with "the AI assistant is choosing" in its title: you have nothing to do in it.
 - **Show it a defect** with the **Mark** tool: it reads the place and your note, fixes it, then removes the mark.
+- It can **continue a background without AI**, look at a **view that amplifies joins** almost invisible to the eye, place a **sharper
+  version** of the same photo on a wide but soft one (position, scale and colours set by themselves), and find the **fonts closest** to
+  the letters of a title.
 - It can **recover a title** of the image as a vector layer, and look at the image **at the size of a thumbnail**.
 - It can **stop an AI computation** in progress, and **reload** an image whose file was rewritten by another program. It
   never saves over such a file without asking you or reloading it first.
