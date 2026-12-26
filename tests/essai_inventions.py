@@ -87,6 +87,24 @@ m2 = FauxMoteur()
 r2, bon2 = inventions.nettoyer(m2, avant, zone, None)
 verifier(m2.appels == 0 and r2 is avant, "zone sans texte : proposition rendue telle quelle, pas de calcul")
 
+# faux mot vu dans une matière (mur de pierres, 26/12/2026) : jamais une tache lisse à la place
+hasard = np.random.default_rng(4)
+bruit = lambda c, f: cv2.GaussianBlur(hasard.normal(0, 1, (600, 900)).astype(np.float32), (0, 0), c) * f
+pierre = np.clip(np.array([200, 165, 110], np.float32) + (bruit(3, 160) + bruit(1.2, 40))[..., None], 0, 255).astype(np.uint8)
+ou = np.zeros((600, 900), bool)
+ou[200:380, 420:500] = True
+vraies = inventions.lettres_dans
+inventions.lettres_dans = lambda rgb, zone, mots_entiers=False: ou            # lu comme une lettre à chaque passage
+r3, _bon3 = inventions.nettoyer(FauxMoteur(), pierre, np.ones((600, 900), bool), None)
+lisse = np.full((600, 900, 3), 120, np.uint8)
+r4, _bon4 = inventions.nettoyer(FauxMoteur(), lisse, np.ones((600, 900), bool), None)
+inventions.lettres_dans = vraies
+fin = lambda a: float(np.abs(a.astype(np.float32) - cv2.GaussianBlur(a.astype(np.float32), (0, 0), 3))[230:350, 435:485].mean())
+Image.fromarray(np.hstack([pierre, r3])).save(sortie / "pierre.png")
+verifier(fin(r3) > 0.7 * fin(pierre), f"dans la pierre : la matière est là ({fin(r3):.1f}, autour {fin(pierre):.1f})")
+verifier((r3[~ou] == pierre[~ou]).all(), "autour, rien ne change")
+verifier(fin(r4) < 1, "sur un fond lisse : pas de grain ajouté")
+
 # vraie pochette d'essai (si présente) : un mot coupé par la zone n'est pas réinventé dedans
 print(f"\n{'TOUT EST JUSTE' if erreurs == 0 else 'ERREURS'} ({erreurs} erreur(s)) ; image : {sortie / 'inventions.png'}")
 sys.exit(1 if erreurs else 0)

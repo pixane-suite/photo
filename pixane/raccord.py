@@ -238,7 +238,29 @@ def _champ_correction(ecart: np.ndarray, bande: tuple[int, int], marges, taille)
     # on ne cherche qu'un petit écart de teinte, pas les différences de dessin
     ecart = ecart.astype(np.float32)
     m0 = m.copy()
-    m = m / (1 + (np.abs(ecart).mean(axis=2) / 6) ** 2)
+    # « autre chose » se juge contre l'écart médian le long de ce côté, sur l'écart adouci. Contre zéro, pixel par pixel,
+    # un vrai écart de ton était pris pour un autre dessin, surtout dans une matière (vagues, herbe) : 80 % en restait
+    # (mer plus sombre d'un côté du raccord, « Si seulement », 26/12/2026)
+    doux = _flou(petit(ecart), 1.5)
+    milieu, combien = np.zeros_like(doux), np.zeros(doux.shape[:2], np.float32)
+    px, py = max(1, bx // k), max(1, by // k)
+    demi = max(2, int(LISSAGE / k))
+    for actif, tranche, axe in ((mh > 0, slice(0, py), 0), (mb > 0, slice(-py, None), 0),
+                                (mg > 0, slice(0, px), 1), (md > 0, slice(-px, None), 1)):
+        if not actif:
+            continue
+        cote = doux[tranche] if axe == 0 else doux[:, tranche].transpose(1, 0, 2)          # (épaisseur, long, 3)
+        profil = np.stack([np.median(cote[:, max(0, q - demi):q + demi + 1].reshape(-1, 3), axis=0)
+                           for q in range(cote.shape[1])]).astype(np.float32)
+        ou = (tranche, slice(None)) if axe == 0 else (slice(None), tranche)
+        milieu[ou] += profil[None] if axe == 0 else profil[:, None]
+        combien[ou] += 1
+    milieu /= np.maximum(combien, 1)[:, :, None]
+    grand = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((w, h), Image.BILINEAR))
+    accord = 1 / (1 + (grand(np.abs(doux - milieu).mean(axis=2)) / 6) ** 2)
+    # un écart médian énorme n'est plus une affaire de ton (papier blanc contre une photo sombre) : jugé comme avant
+    credible = np.clip((40 - grand(np.abs(milieu).mean(axis=2))) / 15, 0, 1)
+    m = m * (credible * accord + (1 - credible) / (1 + (np.abs(ecart).mean(axis=2) / 6) ** 2))
     e = petit(ecart * m[:, :, None])
     p = petit(m[:, :, None])
     s = LISSAGE / k

@@ -169,6 +169,31 @@ verifier(_garder_matiere(h7, h7).min() > 0.9, "RealESRGAN utilisé là où il n'
 _p, g7, _o = preparer(np.zeros((1080, 960, 3), np.uint8), 0, 0, 50, 50, enlever_lisere=False, pixels=PIXELS_PLEINS)
 verifier(g7.travail == (1920, 1088), f"pleine définition : dessiné à la taille de la photo {g7.travail}")
 
+# ------------------------------------------------------------ écart de ton dans une matière (mer, 26/12/2026)
+import cv2
+
+
+def mer(graine, force):
+    v = cv2.GaussianBlur(np.random.default_rng(graine).normal(0, 1, (480, 960)).astype(np.float32), (0, 0), sigmaX=7, sigmaY=2)
+    return np.array([20, 85, 150], np.float32) + v[..., None] / v.std() * force * np.array([0.6, 0.9, 1.0], np.float32)
+
+
+for nom, force, objet in (("mer agitée", 22, False), ("mer calme", 6, False), ("mer et objet blanc au bord", 22, True)):
+    sans = 0.0                                             # référence : le même ajout, sans décalage
+    for ton in (0, -15, 8):
+        o8 = np.clip(mer(1, force)[:, 240:720], 0, 255).astype(np.uint8)
+        f8 = mer(2, force) + ton
+        if objet:
+            f8[160:280, 200:320] = 250
+        _p, g8, _o = preparer(o8, haut=0, bas=0, gauche=50, droite=50, enlever_lisere=False)
+        L8, H8 = g8.taille
+        r8 = finaliser(o8, np.clip(cv2.resize(f8, g8.travail), 0, 255).astype(np.uint8), g8).astype(float)
+        reste = float(r8[:, L8 - g8.marges[3] + 20:L8 - 20].mean()) - sans
+        if ton == 0:
+            sans = reste
+            continue
+        verifier(abs(reste) < 2.5, f"{nom}, ajout décalé de {ton:+d} : reste {reste:+.1f}")
+
 print()
 print("ÉCHECS :" if erreurs else "Tout est bon.", *erreurs, sep="\n  ")
 sys.exit(1 if erreurs else 0)

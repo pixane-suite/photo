@@ -178,10 +178,44 @@ def nettoyer(moteur, rgb: np.ndarray, zone: np.ndarray, annuler: threading.Event
         if a_refaire is None:
             break
     # pas de lettres réinventées par LaMa (il prolonge parfois un trait) : bouchées avec les couleurs voisines
-    reste = lettres_dans(out, zone)
+    reste = _hors_matiere(out, lettres_dans(out, zone))
     if reste is not None:
         out = fond_choix.boucher(out, reste)
+    # LaMa est trop lisse sur la pierre, l'herbe, la mer : la matière d'à côté y est remise
+    refait = np.abs(out.astype(np.int16) - rgb.astype(np.int16)).max(axis=2) > 0
+    lisses = _hors_matiere(rgb, refait)
+    dans_matiere = refait if lisses is None else refait & ~lisses
+    if dans_matiere.any():
+        from . import texture_voisine
+        try:
+            out = texture_voisine.rematiere(out, rgb, dans_matiere)
+        except Exception:                     # le grain ne doit jamais empêcher l'outil de finir
+            pass
     return np.ascontiguousarray(out), bon
+
+
+MATIERE = 5.0            # détail fin moyen (niveaux) autour d'un endroit : au-dessus, pierre, herbe, feuillage…
+
+
+def _hors_matiere(rgb: np.ndarray, m: np.ndarray | None) -> np.ndarray | None:
+    """Endroits à boucher avec une couleur lisse, sans ceux entourés d'une matière : le joint d'un mur de pierres se lisait
+    encore comme une lettre après deux passages de LaMa, et le bouchage y laissait une grosse tache floue (« Si
+    seulement », 26/12/2026). LaMa n'invente pas de mots : son résultat est gardé tel quel."""
+    if m is None:
+        return None
+    gris = cv2.cvtColor(np.ascontiguousarray(rgb[..., :3]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    detail = np.abs(gris - cv2.GaussianBlur(gris, (0, 0), 3))
+    nb, lab, st, _c = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    out = m.astype(bool).copy()
+    for i in range(1, nb):
+        x, y, w, h, _a = st[i]
+        r = max(6, round(0.5 * min(w, h)))
+        c = (slice(max(0, y - r), y + h + r), slice(max(0, x - r), x + w + r))
+        ici = lab[c] == i
+        autour = (cv2.dilate(ici.astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) > 0) & ~m[c].astype(bool)
+        if autour.any() and float(np.median(cv2.blur(detail[c], (9, 9))[autour])) > MATIERE:
+            out[c] &= ~ici
+    return out if out.any() else None
 
 
 FAUX_MOTS_MINI = 0.005   # part de l'image : moins, c'est un détail lu comme une lettre (bord d'un panneau vide)

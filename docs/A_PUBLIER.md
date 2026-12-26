@@ -39,6 +39,10 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
 
 ## Corrections
 
+- **Taches floues** dans la pierre, l'herbe ou la mer après Agrandir, Effacer ou Remplir (faux mot vu dans la matière) : la matière d'à côté
+  y est remise.
+- Agrandir : dans une matière (mer, herbe, sable), l'ajout prend maintenant le même ton que la photo (raccord plus sombre ou plus
+  clair visible d'un côté).
 - Assistant IA, sélection d'un titre (select, text) : titre tout blanc ou tout noir sur un fond presque de la même teinte (dentelle
   blanche) : toutes les lettres sont prises.
 - **Fond prolongé** : le dégradé de la photo (lumière d'un mur, vignettage) continue dans l'ajout et s'amortit, au lieu de s'arrêter

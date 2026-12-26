@@ -166,6 +166,43 @@ def regrainer(resultat: np.ndarray, original: np.ndarray, zone: np.ndarray) -> n
     return sortie
 
 
+def rematiere(resultat: np.ndarray, original: np.ndarray, zone: np.ndarray) -> np.ndarray:
+    """Petite réparation trop lisse au milieu d'une matière marquée (pierre, herbe, vagues) : les couleurs douces de la
+    réparation, plus le relief moyen et fin pris à côté. regrainer() ne remet que le grain fin : sur un mur, la tache
+    floue se voyait encore (26/12/2026). (h, w, 3) uint8 ; rien ne change hors de la zone."""
+    out = np.array(resultat[..., :3])
+    H, W = zone.shape
+    k = _echelle(H, W)
+    nb, lab, st, _c = cv2.connectedComponentsWithStats(zone.astype(np.uint8), connectivity=8)
+    interdit = cv2.dilate(zone.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    for i in range(1, nb):
+        if st[i, cv2.CC_STAT_AREA] < 60:
+            continue
+        z = lab == i
+        grand = max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT])
+        portee = int(max(60 * k, grand))
+        c = _cadre(z, portee)
+        sigma = 7 * k
+        source = _detail(np.ascontiguousarray(original[c][..., :3]), sigma)
+        refait = _detail(np.ascontiguousarray(out[c]), sigma)
+        bord = cv2.dilate(interdit[c].astype(np.uint8), np.ones((2 * int(sigma) + 1,) * 2, np.uint8)) > 0
+        anneau = _anneau(z[c], max(8, int(30 * k))) & ~interdit[c]
+        if anneau.sum() < 100:
+            continue
+        reste = float(np.abs(refait[z[c]]).mean()) / max(1.0, float(np.abs(source[anneau]).mean()))
+        poids = float(np.clip((0.85 - reste) / 0.4, 0, 1))            # déjà aussi détaillée qu'autour : laissée
+        if poids < 0.05:
+            continue
+        cote = int(np.clip(min(st[i, 2], st[i, 3]) / 2, 16 * k, 96 * k))
+        pose, pris = _pose(source, z[c], ~bord, cote, 12 * k, portee)
+        if pris.any():                        # des morceaux qui se recouvrent s'affaiblissent : force du pourtour rétablie
+            force = float(np.abs(source[anneau]).mean()) / max(1.0, float(np.abs(pose[pris]).mean()))
+            pose = pose * float(np.clip(force, 1.0, 1.6))
+        p = (_fondu(z[c], 5 * k) * poids)[..., None] * pris[..., None]
+        out[c] = np.clip(out[c].astype(np.float32) + (np.clip(pose, -90, 90) - refait) * p + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
 def texture_voisine(original: np.ndarray, zone: np.ndarray) -> np.ndarray | None:
     """Proposition sans IA : couleurs du pourtour prolongées doucement + texture prise juste à côté. original :
     (h, w, 4) uint8 RGBA ; zone : bool. None si la zone est trop petite ou sans pourtour."""
