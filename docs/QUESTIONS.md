@@ -10,6 +10,11 @@ Pixane Photo s'ouvre et retouche (calques, texte, recadrage…), mais les action
 ## J'ai déjà ComfyUI. Faut-il tout retélécharger ?
 Non : l'installateur le cherche, et le bouton **Parcourir…** permet d'indiquer son dossier. Pixane Photo l'utilise alors tel quel et ne propose de télécharger que ce qui lui manque (extensions, modèles), dans les dossiers de ce ComfyUI, sans rien remplacer.
 
+## Puis-je utiliser mes fichiers et plugins d'autres logiciels (Photoshop, GIMP, Krita…) ?
+En partie. Oui pour les images .psd (avec leurs calques), les pinceaux .abr, les motifs .pat et les nuanciers .aco. Non pour les actions .atn, les filtres
+.8bf, les scripts et les fichiers .ai ou .psb. De GIMP et Krita : les images .ora, pinceaux,
+motifs et palettes. La liste complète est dans le guide, partie [Fichiers d'autres logiciels](#fichiers-dautres-logiciels--ce-qui-marche-ce-qui-ne-marche-pas).
+
 ## Comment changer la langue ?
 Menu **Affichage > Langue**. Pixane Photo redémarre pour l'appliquer.
 

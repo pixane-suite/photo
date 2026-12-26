@@ -2746,6 +2746,7 @@
  "Traduction (*.xlsx *.json)": "Translation (*.xlsx *.json)",
  "Charger une traduction pour l'essayer…": "Load a translation to try it…",
  "Aidants : aucun pour l'instant. Envie d'aider à traduire {logiciel} dans votre langue ? Préférences > Affichage > Traduire dans une autre langue.": "Helpers: none yet. Would you like to help translate {logiciel} into your language? Preferences > Display > Translate into another language.",
+ "Fichiers de Photoshop : les .psd, pinceaux .abr, motifs .pat et nuanciers .aco marchent ; pas les actions, plugins et scripts (liste dans Aide > Astuces).": "Photoshop files: .psd, .abr brushes, .pat patterns and .aco swatches work; actions, plugins and scripts do not (list in Help > Tips).",
  "Envie de Pixane Photo dans ta langue ? Préférences > Affichage > Traduire dans une autre langue.": "Would you like Pixane Photo in your language? Preferences > Display > Translate into another language.",
  "Traduire dans une autre langue": "Translate into another language",
  "Retirer les traductions en essai": "Remove the trial translations",

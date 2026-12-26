@@ -2152,6 +2152,34 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 - **Travail fin** (dégradés, réglages poussés) : passez l'image en **16 bits** (Image > Mode) ou créez-la
   directement en 16 bits.
 
+### Fichiers d'autres logiciels : ce qui marche, ce qui ne marche pas
+
+**Suite Adobe**
+
+| Fichier | Dans Pixane Photo |
+|---|---|
+| Image Photoshop (**.psd**) | ✅ avec ses calques, groupes, masques et styles ; quelques limites (voir chapitre 2) |
+| Photo **.dng** et autres fichiers RAW | ✅ |
+| Pinceaux (**.abr**), motifs (**.pat**) et nuanciers (**.aco**) de Photoshop | ✅ |
+| Dessin d'Illustrator enregistré en **SVG** | ✅ gardé vectoriel |
+| Grands documents **.psb** | ❌ enregistrez-les en .psd |
+| Fichiers d'Illustrator (**.ai**, **.eps**) | ❌ enregistrez-les en SVG |
+| Actions (**.atn**), styles (**.asl**), dégradés (**.grd**) et formes (**.csh**) de Photoshop | ❌ Pixane Photo a les siens |
+| Filtres et plugins (**.8bf**), scripts et panneaux (**.jsx**, **.zxp**) | ❌ ils ne marchent que dans le logiciel d'Adobe |
+| Préréglages de Lightroom (**.xmp**, **.lrtemplate**) et LUT (**.cube**) | ❌ |
+
+**Autres logiciels de dessin et de photo**
+
+| Fichier | Dans Pixane Photo |
+|---|---|
+| Image à calques **.ora** (Krita, GIMP, MyPaint) | ✅ avec ses calques |
+| **.psd** enregistré par GIMP, Krita, Affinity Photo, Photopea… | ✅ mêmes limites que pour Photoshop |
+| Pinceaux (**.gbr**, **.gih**), motifs (**.pat**) et palettes (**.gpl**) de GIMP ; paquets de Krita (**.bundle** : formes et motifs) | ✅ |
+| Dessin d'Inkscape, CorelDRAW ou Affinity Designer enregistré en **SVG** | ✅ gardé vectoriel |
+| Images HDR (**.exr**, **.hdr**) de Blender ou d'autres logiciels 3D | ✅ |
+| Fichiers de travail **.xcf** (GIMP), **.kra** (Krita), **.afphoto** (Affinity), **.cdr** (CorelDRAW), **.procreate**, **.clip**… | ❌ enregistrez-les en .psd, .ora, SVG ou PNG |
+| Plugins et scripts de ces logiciels | ❌ |
+
 ## 12. Raccourcis
 
 | Touche | Action |

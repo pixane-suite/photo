@@ -10,6 +10,11 @@ Pixane Photo opens and edits (layers, text, crop…), but the AI actions need an
 ## I already have ComfyUI. Do I have to download everything again?
 No: the installer looks for it, and the **Browse…** button lets you point to its folder. Pixane Photo then uses it as it is and only offers to download what it is missing (extensions, models), into that ComfyUI's folders, without replacing anything.
 
+## Can I use files and plugins from other programs (Photoshop, GIMP, Krita…)?
+Partly. Yes for .psd pictures (with their layers), .abr brushes, .pat patterns and .aco swatches. No for .atn actions, .8bf filters, scripts and .ai or .psb
+files. From GIMP and Krita: .ora pictures, brushes, patterns and palettes. The full list is in the guide,
+part [Files from other programs](#files-from-other-programs-what-works-and-what-does-not).
+
 ## How do I change the language?
 **View > Language** menu. Pixane Photo restarts to apply it.
 

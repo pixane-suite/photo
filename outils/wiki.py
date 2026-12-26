@@ -88,6 +88,8 @@ def fabriquer() -> dict[str, str]:
             pages[nom] = ((f"**{t['sommaire']}**\n\n{som}\n\n---\n\n" if som.count("\n") else "") + corps
                           + "\n\n---\n\n" + " · ".join(liens) + "\n")
         pages[t["faq"]] = re.sub(r"\]\(\.\./\.\./(\w)", rf"]({DEPOT}/\1", lire(RACINE / "docs" / t["questions"]))
+        ou = {ancre(x): nom for nom, _titre in noms for _n, x in titres(pages[nom])}     # partie du guide -> page
+        pages[t["faq"]] = re.sub(r"\]\(#([^)]+)\)", lambda m: f"]({ou[m[1]]}#{m[1]})" if m[1] in ou else m[0], pages[t["faq"]])
         guide = "\n".join(f"- [{titre}]({nom})" for nom, titre in noms)
         pages[t["accueil"]] = (
             logo(128, DEPOT) + f"{t['intro']} {t['autre']}\n\n{pour_qui}\n\n{t['debut'].format(noms[0][1], noms[0][0])}\n\n## {t['guide']}\n\n{guide}\n\n"

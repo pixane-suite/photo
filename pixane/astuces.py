@@ -18,6 +18,7 @@ def generales() -> list[str]:
         tr("L'IA écrit mal les textes : ajoute-les ensuite avec l'outil Texte."),
         tr("L'IA travaille sur le calque choisi, et lui seul."),
         tr("L'IA travaille sur ton ordinateur, pas en ligne : c'est plus long, mais gratuit, et tes photos restent chez toi."),
+        tr("Fichiers de Photoshop : les .psd, pinceaux .abr, motifs .pat et nuanciers .aco marchent ; pas les actions, plugins et scripts (liste dans Aide > Astuces)."),
         tr("Envie de Pixane Photo dans ta langue ? Préférences > Affichage > Traduire dans une autre langue."),
     ]
 

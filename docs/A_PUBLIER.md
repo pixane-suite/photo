@@ -9,7 +9,7 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 
 ## Nouveautés
 
-(rien pour l'instant)
+- Guide (Astuces), questions et astuce pendant les calculs, FR / EN : fichiers d'autres logiciels (Adobe, GIMP, Krita, DaVinci Resolve…) qui marchent ou non.
 
 ## Optimisations
 

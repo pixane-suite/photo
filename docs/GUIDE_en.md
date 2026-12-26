@@ -2063,6 +2063,34 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 - **Fine work** (gradients, strong adjustments): switch the image to **16 bits** (Image > Mode) or create it in
   16 bits directly.
 
+### Files from other programs: what works and what does not
+
+**Adobe suite**
+
+| File | In Pixane Photo |
+|---|---|
+| Photoshop picture (**.psd**) | ✅ with its layers, groups, masks and styles; a few limits (see chapter 2) |
+| **.dng** photo and other RAW files | ✅ |
+| Photoshop brushes (**.abr**), patterns (**.pat**) and swatches (**.aco**) | ✅ |
+| Illustrator drawing saved as **SVG** | ✅ kept vector |
+| Large **.psb** documents | ❌ save them as .psd |
+| Illustrator files (**.ai**, **.eps**) | ❌ save them as SVG |
+| Photoshop actions (**.atn**), styles (**.asl**), gradients (**.grd**) and shapes (**.csh**) | ❌ Pixane Photo has its own |
+| Filters and plugins (**.8bf**), scripts and panels (**.jsx**, **.zxp**) | ❌ they only work in the Adobe program |
+| Lightroom presets (**.xmp**, **.lrtemplate**) and LUTs (**.cube**) | ❌ |
+
+**Other drawing and photo programs**
+
+| File | In Pixane Photo |
+|---|---|
+| Layered **.ora** picture (Krita, GIMP, MyPaint) | ✅ with its layers |
+| **.psd** saved by GIMP, Krita, Affinity Photo, Photopea… | ✅ same limits as for Photoshop |
+| GIMP brushes (**.gbr**, **.gih**), patterns (**.pat**) and palettes (**.gpl**); Krita bundles (**.bundle**: shapes and patterns) | ✅ |
+| Drawing from Inkscape, CorelDRAW or Affinity Designer saved as **SVG** | ✅ kept vector |
+| HDR pictures (**.exr**, **.hdr**) from Blender or other 3D programs | ✅ |
+| Working files **.xcf** (GIMP), **.kra** (Krita), **.afphoto** (Affinity), **.cdr** (CorelDRAW), **.procreate**, **.clip**… | ❌ save them as .psd, .ora, SVG or PNG |
+| Plugins and scripts of these programs | ❌ |
+
 ## 12. Shortcuts
 
 | Key | Action |
