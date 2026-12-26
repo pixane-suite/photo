@@ -9,6 +9,8 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 
 ## Nouveautés
 
+- **Fichier d'un autre logiciel** (.xcf, .ai, .psb, .abr, .atn…) ouvert ou glissé : un message explique quoi faire, à la place d'une erreur
+  technique.
 - Guide (Astuces), questions et astuce pendant les calculs, FR / EN : fichiers d'autres logiciels (Adobe, GIMP, Krita, DaVinci Resolve…) qui marchent ou non.
 
 ## Optimisations

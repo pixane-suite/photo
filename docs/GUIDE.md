@@ -2154,6 +2154,8 @@ Des conseils pour obtenir de meilleurs résultats. Ce chapitre s'ouvre aussi par
 
 ### Fichiers d'autres logiciels : ce qui marche, ce qui ne marche pas
 
+Quand vous ouvrez un fichier connu qui ne marche pas, Pixane Photo explique pourquoi et dit quoi faire à la place.
+
 **Suite Adobe**
 
 | Fichier | Dans Pixane Photo |

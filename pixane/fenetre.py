@@ -2711,6 +2711,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                     return
             doc = Document.ouvrir(chemin, taille)
         except Exception as e:
+            from . import autres_logiciels
+            if autres_logiciels.expliquer(self, chemin):    # .xcf, .ai, .psb… : pourquoi, et quoi faire à la place
+                return
             QMessageBox.critical(self, tr("Ouvrir"), tr("Impossible d'ouvrir ce fichier :\n{erreur}", erreur=e))
             return
         self.reglages.setValue("dossier", str(Path(chemin).parent))

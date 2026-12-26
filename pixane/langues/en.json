@@ -2947,5 +2947,18 @@
   "Matière copiée : choisis le calque du texte ou de la forme (même dans une autre image), puis Calque > Coller la matière sur ce calque.": "Material copied: choose the text or shape layer (even in another picture), then Layer > Paste the material on this layer.",
   "Aucune matière copiée : sélectionne un logo, puis Calque > Copier la matière d'un logo.": "No material copied: select a logo, then Layer > Copy the material of a logo.",
   "Les pixels du logo sont replacés sur les lettres…": "The pixels of the logo are being placed on the letters…",
-  "Matière posée sur un nouveau calque ; le calque d'origine est caché dessous.": "Material placed on a new layer; the original layer is hidden below."
+  "Matière posée sur un nouveau calque ; le calque d'origine est caché dessous.": "Material placed on a new layer; the original layer is hidden below.",
+ "Grand document Photoshop (.psb) : enregistrez-le en .psd dans Photoshop, puis ouvrez le .psd.": "Large Photoshop document (.psb): save it as .psd in Photoshop, then open the .psd.",
+ "Dessin vectoriel d'Illustrator ou de CorelDRAW : enregistrez-le en SVG dans ce logiciel, puis ouvrez le SVG.": "Vector drawing from Illustrator or CorelDRAW: save it as SVG in that program, then open the SVG.",
+ "Fichier de travail d'un autre logiciel de dessin. Enregistrez-le dans ce logiciel en .psd ou en .ora pour garder les calques, ou en PNG pour une seule image.": "Working file of another drawing program. In that program, save it as .psd or .ora to keep the layers, or as PNG for a single picture.",
+ "Pinceaux : ajoutez-les par le bouton « Ajouter des fichiers… » de la bibliothèque de pinceaux (outil Pinceau).": "Brushes: add them with the \"Add files…\" button of the brush library (Brush tool).",
+ "Motifs : ajoutez-les par le bouton « Ajouter des fichiers… » de la bibliothèque de motifs (par exemple avec le Pot de peinture).": "Patterns: add them with the \"Add files…\" button of the pattern library (for example with the Paint Bucket).",
+ "Nuancier : ouvrez-le par le bouton « … » du panneau Nuancier, Importer un nuancier.": "Swatches: open them with the \"…\" button of the Swatches panel, Import swatches.",
+ "Actions, styles, dégradés ou formes de Photoshop : ce format n'est pas pris en charge. Pixane Photo a les siens.": "Photoshop actions, styles, gradients or shapes: this format is not supported. Pixane Photo has its own.",
+ "Plugin ou script d'un logiciel d'Adobe : il ne marche que dans ce logiciel.": "Plugin or script of an Adobe program: it only works in that program.",
+ "Préréglage ou table de couleurs (LUT) : ce format n'est pas pris en charge. Les réglages se trouvent dans le menu Image.": "Preset or colour table (LUT): this format is not supported. The adjustments are in the Image menu.",
+ "Police : ajoutez-la par Fichier > Ajouter une police…": "Font: add it with File > Add a font…",
+ "C'est une vidéo ou un montage : ouvrez-le dans Pixane Video, l'autre logiciel gratuit de la Suite Pixane.": "This is a video or an edit: open it in Pixane Video, the other free program of the Pixane Suite.",
+ "Fichier d'un autre logiciel": "File from another program",
+ "Liste complète : Aide > Astuces, « Fichiers d'autres logiciels ».": "Full list: Help > Tips, \"Files from other programs\"."
 }

@@ -2065,6 +2065,8 @@ Advice for better results. This chapter also opens from **Help > Tips**.
 
 ### Files from other programs: what works and what does not
 
+When you open a known file that does not work, Pixane Photo explains why and says what to do instead.
+
 **Adobe suite**
 
 | File | In Pixane Photo |
