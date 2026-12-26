@@ -213,6 +213,13 @@ def outils_calques() -> list[Outil]:
                        "index": _i("Layer that holds the soft version (default: the chosen layer)"),
                        "feather": _n("Width of the fade at the edge, % of the size of the sharp image (default 6)"),
                        "name": _s("Name of the new layer")}, ["file"]), True),
+        Outil("copy_material", "Give letters or a shape the real material of a logo (chrome, gold, chalk, fire...): real pixels of "
+              "the logo are rearranged on the new letters, following the edges, the bevel and the height. No AI. In the image "
+              "that holds the logo: select the logo (select text / color / mask, or a rectangle around its letters) or choose "
+              "its cut-out layer, then action copy. In the image that holds the letters (text, shape or cut-out layer): "
+              "action paste. A new layer is added above, the letters layer is kept hidden. Works best when the strokes have a "
+              "similar shape and the logo is large and clean.",
+              _schema({"action": _s("copy or paste"), "index": _i("paste: letters layer (default: the chosen layer)")}, ["action"]), True),
         Outil("import_layer", "Add an image file as a new layer of the open image (above the chosen layer). An SVG "
               "file becomes a vector layer: it keeps the SVG and is redrawn sharp at any size (transform_layer), and "
               "layer_style effects can be added to it.",
@@ -894,6 +901,40 @@ class OutilsCalques:
         return Reponse(f"{chemin.name} placed at {x},{y} {l} x {ht} px (scale {i['echelle']:.3f}, similarity "
                        f"{100 * i['ressemblance']:.0f} %, average colour change {i['couleur']:.1f} / 255, detail x "
                        f"{i['detail']:.1f}).{conseil} Check with view_image, seams true. " + self._place(doc.actif))
+
+    def _copy_material(self, a: dict) -> Reponse:
+        from . import matiere_logo, matiere_logo_menu as menu
+        doc = self._doc()
+        action = str(a["action"]).lower()
+        if action not in ("copy", "paste"):
+            raise Echec("action: copy or paste.")
+        if action == "copy":
+            try:
+                m = menu.prendre(doc)
+            except menu.Refus:
+                raise Echec("No logo found: select its letters or shape first (select, kind text, color or mask), or choose a "
+                            "cut-out layer with nothing selected.")
+            self.f._matiere_copiee = m
+            menu.montrer(self.f)
+            return Reponse(f"Material copied ({int((m.logo > 0.5).sum())} px). Now choose the letters layer, in this image or another "
+                           "one, and call copy_material paste.")
+        m = getattr(self.f, "_matiere_copiee", None)
+        if m is None:
+            raise Echec("Nothing copied yet: copy_material copy first.")
+        if a.get("index") is not None:
+            self._choose_layer({"index": a["index"]})
+        index = doc.actif
+        try:
+            alpha = menu.lettres_de(doc, index)
+        except menu.Refus:
+            raise Echec("This layer has no transparent parts: choose a text, shape or cut-out layer.")
+        try:
+            rgb = matiere_logo.copier(m.rgb, m.logo, alpha, menu.Respire())
+        except ValueError as e:
+            raise Echec(str(e))
+        self._pousser(menu.etat_pose(doc, index, rgb, alpha), tr("Coller la matière sur ce calque"))
+        return Reponse("Material pasted on a new layer; the letters layer is hidden below. Check with view_image at 100 %. "
+                       + self._place(doc.actif))
 
     def _import_layer(self, a: dict) -> Reponse:
         from .document import FORMAT_CALQUE, Document, Origine, attacher_origine

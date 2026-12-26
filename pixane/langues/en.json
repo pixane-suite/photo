@@ -2932,5 +2932,19 @@
  "Effacer les lettres": "Erase the letters",
  "Lettres effacées, le reste n'a pas changé. Ctrl+Z pour revenir.": "Letters erased, the rest has not changed. Ctrl+Z to go back.",
  "Nombre de propositions": "Number of proposals",
- "Chaque proposition prend du temps. Avec 1, le résultat arrive bien plus vite ; « Autres propositions » en calcule ensuite une autre si elle ne convient pas.": "Each proposal takes time. With 1, the result comes much sooner; “Other proposals” then makes another one if it does not suit you."
+ "Chaque proposition prend du temps. Avec 1, le résultat arrive bien plus vite ; « Autres propositions » en calcule ensuite une autre si elle ne convient pas.": "Each proposal takes time. With 1, the result comes much sooner; “Other proposals” then makes another one if it does not suit you.",
+  "Copier la matière d'un logo": "Copy the material of a logo",
+  "Coller la matière sur ce calque": "Paste the material on this layer",
+  "Zone trop petite pour en copier la matière.": "Area too small to copy its material.",
+  "Lettres trop fines pour cette matière.": "Letters too thin for this material.",
+  "Sélectionne d'abord le logo sur l'image (un cadre autour suffit si ce sont des lettres), ou choisis un calque détouré.": "First select the logo on the picture (a frame around it is enough if it is made of letters), or choose a cut-out layer.",
+  "La sélection n'est pas utilisable ici.": "The selection cannot be used here.",
+  "Aucune lettre reconnue dans ce cadre. Sélectionne la forme du logo elle-même (baguette magique, sélection rapide), puis recommence.": "No letter recognised in this frame. Select the shape of the logo itself (magic wand, quick selection), then try again.",
+  "sélection": "selection",
+  "Choisis d'abord le calque à habiller : un texte, une forme ou un calque détouré.": "First choose the layer to dress: a text, a shape or a cut-out layer.",
+  "Matière : {nom}": "Material: {nom}",
+  "Matière copiée : choisis le calque du texte ou de la forme (même dans une autre image), puis Calque > Coller la matière sur ce calque.": "Material copied: choose the text or shape layer (even in another picture), then Layer > Paste the material on this layer.",
+  "Aucune matière copiée : sélectionne un logo, puis Calque > Copier la matière d'un logo.": "No material copied: select a logo, then Layer > Copy the material of a logo.",
+  "Les pixels du logo sont replacés sur les lettres…": "The pixels of the logo are being placed on the letters…",
+  "Matière posée sur un nouveau calque ; le calque d'origine est caché dessous.": "Material placed on a new layer; the original layer is hidden below."
 }

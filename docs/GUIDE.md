@@ -1385,6 +1385,13 @@ calque…**. La photo montre le résultat en direct ; **OK** garde le style (une
   Ils suivent aussi un texte modifié ou un calque déplacé.
 - Menu **Calque** : **Copier le style** / **Coller le style** (sur un autre calque), **Enlever le style**, **Mettre
   le style dans les pixels** (pour gommer ou peindre le calque avec ses effets).
+- **Copier la matière d'un logo** (chrome, or, craie, feu…) : tracez un cadre autour du logo, ou sélectionnez sa forme, ou
+  choisissez son calque détouré, puis **Calque > Copier la matière d'un logo** : la sélection montre ce qui a été pris (à
+  corriger au pinceau de sélection puis à recopier si besoin). Choisissez ensuite votre calque de texte ou de forme, même dans
+  une autre image, puis **Calque > Coller la matière sur ce calque**. Les **vrais pixels du logo** sont replacés sur vos
+  lettres, en suivant les bords, le relief et la hauteur (le reflet d'un chrome reste à sa place), sans IA, en quelques
+  secondes. Le résultat est un nouveau calque ; le vôtre est gardé, caché dessous. Meilleur avec un grand logo net et des
+  lettres d'épaisseur proche.
 - Enregistrement : en **.piximg**, les styles restent modifiables. En **.psd** et **.ora**, ils sont mis dans les pixels
   (visibles dans Photoshop, Krita, GIMP, mais plus modifiables). Les styles d'un PSD ouvert sont repris et restent modifiables (voir chapitre 2).
 - Fusionner ou aplatir met aussi les effets dans les pixels.

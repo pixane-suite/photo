@@ -777,6 +777,9 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self._action(m, tr("Coller le style"), None, self.coller_style, "a_coller_style")
         self._action(m, tr("Enlever le style"), None, self.enlever_style, "a_enlever_style")
         self._action(m, tr("Mettre le style dans les pixels"), None, self.figer_style, "a_figer_style")
+        from . import matiere_logo_menu
+        self._action(m, tr("Copier la matière d'un logo"), None, lambda: matiere_logo_menu.copier(self), "a_copier_matiere")
+        self._action(m, tr("Coller la matière sur ce calque"), None, lambda: matiere_logo_menu.coller(self), "a_coller_matiere")
         m.addSeparator()
         self._action(m, tr("Nouveau calque"), "Ctrl+Shift+N", lambda: self.calques.nouveau() if self.doc else None,
                      "a_nouveau_calque")
@@ -2437,6 +2440,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                   self.a_transfo_deformation, self.a_reglages_image, self.a_sel_agrandir,
                   self.a_sel_reduire, self.a_sel_adoucir, self.a_contour, self.a_plage_couleurs, self.a_couper, self.a_copier, self.a_supprimer_selection, self.a_remplir_motif,
                   self.a_style, self.a_copier_style, self.a_coller_style, self.a_enlever_style, self.a_figer_style,
+                  self.a_copier_matiere, self.a_coller_matiere,
                   self.a_nouveau_calque, self.a_dupliquer_calque, self.a_fusionner_calques, self.a_aplatir, self.a_zone_travail, self.a_exporter_cmjn, self.a_exporter_sous, self.a_imprimer,
                   self.a_tout_apparaitre,
                   self.a_epreuve, *self._actions_calques_doc()):

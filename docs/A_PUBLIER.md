@@ -31,6 +31,8 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
   photo), find_fonts (polices proches d'un lettrage).
 - **Effacer un titre : « Seulement les lettres »** : quand la sélection est du texte, Effacer propose de ne refaire que les lettres
   (montrées en orange), en quelques secondes, sans réinventer le vêtement ou le visage derrière.
+- **Copier la matière d'un logo** (menu Calque) : chrome, or, craie, feu… les vrais pixels d'un logo sont replacés sur votre texte ou votre
+  forme, même d'une image à l'autre, sans IA. Assistant IA : copy_material.
 - Agrandir : **Nombre de propositions** (1 à 3) dans la barre. Assistant IA : ai_outpaint, proposals.
 - Assistant IA : ai_erase avec exact : seules les lettres choisies sont refaites, en quelques secondes, sans réinventer le
   vêtement ou la dentelle derrière un titre.

@@ -1422,6 +1422,12 @@ result live; **OK** keeps the style (a single step in Undo), **Cancel** puts eve
   edited text or a moved layer.
 - **Layer** menu: **Copy style** / **Paste style** (onto another layer), **Remove style**, **Merge style into pixels**
   (to erase or paint the layer with its effects).
+- **Copy the material of a logo** (chrome, gold, chalk, fire…): draw a frame around the logo, or select its shape, or choose
+  its cut-out layer, then **Layer > Copy the material of a logo**: the selection shows what was taken (correct it with the
+  selection brush and copy again if needed). Then choose your text or shape layer, even in another picture, and **Layer >
+  Paste the material on this layer**. The **real pixels of the logo** are placed on your letters, following the edges, the
+  relief and the height (the reflection of a chrome stays in place), without AI, in a few seconds. The result is a new
+  layer; yours is kept, hidden below. Better with a large clean logo and letters of similar thickness.
 - Saving: in **.piximg**, styles stay editable. In **.psd** and **.ora** they are merged into the pixels (visible in
   Photoshop, Krita, GIMP, but no longer editable). Styles of an opened PSD are imported and stay editable (see chapter 2).
 - Merge and Flatten also put the effects into the pixels.
