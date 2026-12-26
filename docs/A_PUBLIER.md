@@ -21,9 +21,15 @@ la 1re page, pages de `outils/wiki.py`, puis README court).
 - Agrandir : case **Garder la teinte du bord** (sol, mur, papier, fumée : l'ajout ne s'assombrit plus en s'éloignant). Assistant IA :
   keep_edge_tone.
 - **Avant / après pendant un calcul** : bouton dans la fenêtre d'attente (ou Ctrl+Alt+B), sans attendre la fin.
+- Upscale : case **Protéger les petits visages** (traits et couleurs de la photo gardés ; cochée d'office ; Actions et lot aussi).
+  Assistant IA : protect_faces.
+- Assistant IA : sélection par la forme exacte (select : text, color, mask), pour effacer un titre sans toucher à ce qui est
+  entre les lettres ; cancel_proposals avec keep_ready.
 
 ## Corrections
 
+- **Agrandir trop long** (22 minutes sur une pochette) : les bonnes propositions sont gardées d'abord, la correction des autres est
+  limitée dans le temps ; bouton **Voir ce qui est prêt** dans la fenêtre d'attente.
 - Guide FR / EN : Photo suivante / précédente du dossier expliquées, autres raccourcis ajoutés ; Nuancier complet en anglais.
 - Guide FR / EN, chapitre Raccourcis : raccourcis oubliés ajoutés (Ctrl+Q, Ctrl+Alt+← / →, Ctrl+E, Maj+M, Maj+Q, Ctrl+virgule…).
 - **Trouver une police semblable** (polices Google) : les épaisseurs rares (Light, ExtraBold…) sont mieux reconnues, sans rien

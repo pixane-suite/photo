@@ -173,4 +173,5 @@ verifier(bool(drapeaux & Qt.WindowMaximizeButtonHint) and bool(drapeaux & Qt.Win
 for doc in f.documents:
     doc.modifie = False
 print("\n" + ("TOUT EST BON" if not erreurs else f"{len(erreurs)} ÉCHEC(S) : " + " ; ".join(erreurs)), flush=True)
-os._exit(1 if erreurs else 0)
+from fin_essai import sortir      # Qt fermé dans l'ordre : os._exit plantait à la sortie
+sortir(1 if erreurs else 0)

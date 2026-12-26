@@ -130,7 +130,8 @@ def preparer_ia(doc, e: dict) -> dict:
     if q == "upscale":                                   # image granuleuse : débruitée avant, grain remis après
         from .garde_fou import png_sans_grain
         png, grain = png_sans_grain(doc.rgb_pour_ia(doc.image))
-        return {"png": png or doc.png_pour_ia(False, doc.image, None), "grain": grain if png else 0.0}
+        return {"png": png or doc.png_pour_ia(False, doc.image, None), "grain": grain if png else 0.0,
+                "origine": doc.rgb_pour_ia(doc.image) if e.get("visages", True) else None}
     if q == "debruiter":
         zone = None if doc.selection_vide() else masque(doc.selection).copy()
         original = doc.base_ia(zone)
@@ -140,7 +141,11 @@ def preparer_ia(doc, e: dict) -> dict:
 
 def calculer_ia(moteur, e: dict, prep: dict, annuler, progres=lambda *a: None) -> bytes:
     """Fil secondaire : le calcul du moteur -> résultat brut (PNG)."""
-    return _executer(moteur, prep["png"], _recette(e), annuler, progres)
+    res = _executer(moteur, prep["png"], _recette(e), annuler, progres)
+    if prep.get("origine") is not None:                 # Upscale : petits visages à protéger
+        from .garde_fou import trouver_visages
+        prep["visages"] = trouver_visages(moteur, prep["origine"], annuler, progres)
+    return res
 
 
 def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
@@ -169,9 +174,11 @@ def poser_ia(doc, e: dict, prep: dict, donnees: bytes):
                                        texte=None)
     img = img.convertToFormat(FORMAT_IMAGE)
     if q == "upscale":
-        from .garde_fou import fidele, garder_petit_texte          # petit texte : agrandi net, pas redessiné par l'IA
-        img = garder_petit_texte(doc.rgb_pour_ia(doc.image), fidele(
-            doc.rgb_pour_ia(doc.image), img, float(e.get("fidelite", 0)))).convertToFormat(FORMAT_IMAGE)
+        # petit texte et petits visages : agrandis, pas redessinés par l'IA
+        from .garde_fou import fidele, garder_petit_texte, proteger_visages
+        o = doc.rgb_pour_ia(doc.image)
+        img = garder_petit_texte(o, proteger_visages(o, fidele(o, img, float(e.get("fidelite", 0))),
+                                                     prep.get("visages") or [])).convertToFormat(FORMAT_IMAGE)
         if prep.get("grain"):
             from .garde_fou import remettre_grain
             img = remettre_grain(img, prep["grain"], img.width() / max(1, w)).convertToFormat(FORMAT_IMAGE)
@@ -225,6 +232,9 @@ def appliquer_lot(a: np.ndarray, etapes: list, moteur=None, annuler=None) -> np.
             elif q == "upscale":
                 from .garde_fou import fidele_rgb
                 r = fidele_rgb(a[:, :, :3], np.asarray(res.convert("RGB")), float(e.get("fidelite", 0)))
+                if e.get("visages", True):
+                    from .garde_fou import proteger_visages_rgb, trouver_visages
+                    r = proteger_visages_rgb(a[:, :, :3], r, trouver_visages(moteur, a[:, :, :3], annuler))
                 H, W = r.shape[:2]
                 alpha = np.asarray(Image.fromarray(a[:, :, 3]).resize((W, H), Image.LANCZOS))
                 a = np.dstack([r, alpha]).astype(np.uint8)

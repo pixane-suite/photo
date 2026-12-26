@@ -2911,5 +2911,12 @@
  "Moitié basse": "Bottom half",
  "Fondu": "Blend",
  "Largeur du passage d'une proposition à l'autre (pour le prochain cadre)": "Width of the transition from one proposal to the other (for the next frame)",
- "Ajouter ce mélange": "Add this mix"
+ "Ajouter ce mélange": "Add this mix",
+ "Voir ce qui est prêt": "See what is ready",
+ "Arrêter les vérifications et les corrections, et montrer ce qui est déjà prêt": "Stop the checks and corrections, and show what is already done",
+ "{nom} (non vérifiée)": "{nom} (not checked)",
+ "Protéger les petits visages": "Protect small faces",
+ "Les petits visages gardent les traits et les couleurs de la photo : l'IA leur changeait la bouche ou les yeux. Un grand visage profite de tout le travail de l'IA.": "Small faces keep the features and colours of the photo: the AI changed their mouth or eyes. A large face gets the full work of the AI.",
+ "Petits visages : recherche, pour les protéger": "Small faces: search, to protect them",
+ "Visage": "Face"
 }

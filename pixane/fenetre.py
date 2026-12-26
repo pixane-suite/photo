@@ -51,6 +51,7 @@ from .document import (EXTENSIONS_CALQUES, EXTENSIONS_LECTURE, FORMAT_IMAGE, Doc
 from .moteur import Annule, ErreurMoteur, Moteur, trouver_comfyui
 from .panneau_texte import BoutonCouleur, PanneauTexte
 from .garde_fou import (GRAIN_FORT, debruiter_avant, fidele, garder_aplats, garder_petit_texte, mesurer_grain, png_sans_grain,
+                        proteger_visages, trouver_visages,
                         part_aplats, remettre_grain)
 from .astuces import CLE as CLE_ASTUCES
 from .raccord import MEMOIRE_PLEINE, PIXELS_PLEINS, PIXELS_TRAVAIL, a_rendre_net, bords_presque_unis, bords_sombres, detramer, finaliser, fond_prolonge, lisere_auto, preparer, reaccorder
@@ -4745,7 +4746,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         # description écrite qui ne parle que du décor : même la foule de la photo n'est pas continuée (24/12/2026)
         decor = bool(texte) and texte != getattr(self, "_description_auto", None) and not voulus
 
-        def sans_personnage(img: QImage, annuler, progres) -> tuple[QImage, bool]:
+        def sans_personnage(img: QImage, annuler, progres, limite=None) -> tuple[QImage, bool]:
             rgb = np.ascontiguousarray(tableau(img)[:, :, :3])
             if (rgb.shape[1], rgb.shape[0]) != geo.travail:
                 return img, True
@@ -4762,13 +4763,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                         gens = [m for m in personnages.chercher(self.moteur, rgb, annuler, suivi)
                                 if (m & photo).sum() >= personnages.PART_PHOTO * max(1, m.sum())]
                     automatique = texte == getattr(self, "_description_auto", None)     # décrit toute la photo
+                    if limite is not None and limite.depassee():      # vérifiée seulement : refaite plus tard
+                        return img, False
                     rgb = propre = inventions.resserrer(self.moteur, rgb, png, "" if automatique else guide(), annuler,
                                                         suivi, gens)
                 if not voulus and recettes.sam_disponible():
                     propre, bon = personnages.controler(
                         self.moteur, rgb, png, annuler,
                         lambda i: progres(dict(i, etape=tr("Vérification : pas de personnage inventé"))), guide(),
-                        decor=decor, gens=gens)
+                        decor=decor, gens=gens, limite=limite)
+                    if not bon and limite is not None and limite.verifier:
+                        return img, False
                 # faux mots écrits dans l'ajout (« SRATTLE ROU3E » à côté d'un titre coupé par le bord, 10/12/2026)
                 if ajout.shape == propre.shape[:2]:
                     propre2, net = inventions.nettoyer(
@@ -4790,6 +4795,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 from . import ton
                 propre = ton.accorder(propre, ajout)
             return (img if propre is recu else qimage_rgb(np.ascontiguousarray(propre))), bon
+        sans_personnage.limite = True    # reprises limitées dans le temps (limite.py)
         anglais = {}
 
         def guide() -> str:              # traduit une seule fois, pendant le calcul
@@ -4895,6 +4901,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             # image granuleuse : débruitée avant l'IA (sinon le grain grossit en taches), grain remis après
             png, grain = png_sans_grain(origine)
             largeur = max(1, origine.shape[1])
+            chercher, proteger = self._visages_proteges(origine, v)
 
             def grain_remis(r):
                 return r if png is None else remettre_grain(r, grain, r.width() / largeur)
@@ -4902,14 +4909,30 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 taille = (self.doc.image.width(), self.doc.image.height())
                 self._lancer(tr("Upscale"), False,
                              lambda nom: recettes.upscale_net(nom, v["facteur"], v["force"], taille), png=png,
-                             apres=lambda r: grain_remis(garder_petit_texte(origine, fidele(
-                                 origine, garder_aplats(origine, r), fid))),
-                             base=self.doc.image)
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, proteger(fidele(
+                                 origine, garder_aplats(origine, r), fid)))),
+                             base=self.doc.image, controler=chercher)
             else:
                 self._lancer(tr("Upscale"), False, lambda nom: recettes.upscale_rapide(nom, v["facteur"]), png=png,
-                             apres=lambda r: grain_remis(garder_petit_texte(origine, fidele(origine, r, fid))),
-                             base=self.doc.image, etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"],
-                                                           **({"fidelite": fid} if fid else {})})
+                             apres=lambda r: grain_remis(garder_petit_texte(origine, proteger(fidele(origine, r, fid)))),
+                             base=self.doc.image, controler=chercher,
+                             etape={"genre": "ia", "quoi": "upscale", "facteur": v["facteur"],
+                                    **({"fidelite": fid} if fid else {}),
+                                    **({} if v.get("visages", True) else {"visages": False})})
+
+    def _visages_proteges(self, origine: np.ndarray, v: dict):
+        """Upscale : (controler, proteger). Les petits visages sont cherchés une fois, pendant le calcul (annulable), puis
+        gardent les traits de la photo. (None, sans effet) si la case est décochée ou SAM pas installé."""
+        if not v.get("visages", True) or not recettes.sam_disponible():
+            return None, lambda r: r
+        trouves = {}
+
+        def chercher(img, annuler, progres):
+            if "v" not in trouves:
+                trouves["v"] = trouver_visages(self.moteur, origine, annuler, lambda i: progres(
+                    dict(i, etape=tr("Petits visages : recherche, pour les protéger"))))
+            return img, True
+        return chercher, lambda r: proteger_visages(origine, r, trouves.get("v", []))
 
     def _upscale_calque(self, index: int, bornes, v: dict, nouveau: bool | None = None):
         """Upscale du seul calque choisi : son contenu est envoyé à l'IA (sur un fond qui contraste), puis remis
@@ -4935,16 +4958,18 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             fabriquer = lambda nom: recettes.upscale_rapide(nom, v["facteur"])
         if nouveau is None:
             nouveau = self.a_ia_nouveau_calque.isChecked()
+        chercher, proteger = self._visages_proteges(rgb, v)
 
         def apres(r):
             if v["net"]:                                   # garde-fou : Flux n'invente rien dans les aplats
                 r = garder_aplats(rgb, r)
             r = fidele(rgb, r, v.get("fidelite", 0))       # taches de couleur inventées, part de l'original
+            r = proteger(r)                                # petits visages : traits de la photo
             r = garder_petit_texte(rgb, r)                 # petit texte : agrandi net, pas redessiné
             if grain >= GRAIN_FORT:
                 r = remettre_grain(r, grain, r.width() / max(1, source.width()))
             return vue_ia(r, source)
-        self._lancer(tr("Upscale"), False, fabriquer, apres=apres, png=tampon.getvalue(),
+        self._lancer(tr("Upscale"), False, fabriquer, apres=apres, png=tampon.getvalue(), controler=chercher,
                      placer=lambda r: doc.etat_upscale_calque(index, r, v["cible"], nouveau, tr("Upscale")))
 
     # ---------------------------------------------------------------- améliorer, restaurer
@@ -5078,7 +5103,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         variante(nom, force) : recette des variantes d'une proposition (bouton « Partir de celle-ci ») ; l'image
         envoyée est alors la proposition brute choisie, avec la même zone à refaire que la première fois.
         controler(résultat brut, annuler, progres) -> (résultat, bon ?) : vérification de chaque résultat du moteur (pas de
-        personnage inventé dans Agrandir), avant `apres`.
+        personnage inventé dans Agrandir), avant `apres`. Avec controler.limite : toutes les propositions sont d'abord
+        seulement vérifiées, puis les autres reprises pendant un temps limité (limite.py) ; controler reçoit la limite.
         elargir (0..255) : zone ajoutée à la sélection (halo). devant : les propositions sans IA d'abord.
         sans_ia() : propositions de plus, faites par Pixane sans IA ([(libellé, image finale)], calculées avec les
         premières) : ni variantes, ni pleine définition (déjà à la vraie taille). duree : clé de durees (la durée
@@ -5132,6 +5158,43 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             except Exception:                      # ne doit jamais empêcher le reste
                 return r
 
+        passer = threading.Event()        # « Voir ce qui est prêt »
+
+        def verifier_puis_reprendre(brutes, progres, dessin):
+            """-> (bonnes, refusées, non vérifiées), chacune [(libellé, image)]. Les bonnes d'abord, sans attendre les reprises."""
+            from .limite import Limite
+            limite = Limite(annuler, passer, dessin)
+            suivi = lambda i: progres(dict(i, passable=True))
+            bonnes, a_reprendre, refuses, non_vues = [], [], [], []
+
+            def essayer(libelle, img, sinon):
+                if annuler.is_set():
+                    raise Annule()
+                if passer.is_set():
+                    sinon.append((libelle, img))
+                    return
+                try:
+                    r, bon = controler(img, limite, suivi, limite)
+                except Annule:
+                    if annuler.is_set():
+                        raise
+                    sinon.append((libelle, img))
+                    return
+                if bon:
+                    limite.bonnes += 1
+                    bonnes.append((libelle, r))
+                else:
+                    (a_reprendre if limite.verifier else refuses).append((libelle, r))
+            for libelle, img in brutes:
+                essayer(libelle, img, non_vues)
+            limite.reprises()
+            for libelle, img in a_reprendre:
+                if limite.depassee():
+                    refuses.append((libelle, img))
+                else:
+                    essayer(libelle, img, refuses)
+            return bonnes, refuses, non_vues
+
         def calcul_avec(fab, cle, donnees):
             def calcul(progres):
                 if cle not in nom_image:
@@ -5139,13 +5202,17 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                 recette = fab(nom_image[cle])
                 prompt, sorties = recette[0], recette[1]
                 morceaux = recette[2] if len(recette) > 2 else 1
-                res, refuses = [], []
+                res, refuses, brutes = [], [], []
+                limitee = getattr(controler, "limite", False)
                 debut = time.monotonic()
                 for libelle, donnees_res in self.moteur.executer(prompt, sorties, annuler, progres, morceaux):
                     img = QImage.fromData(donnees_res)
                     if img.isNull():
                         raise ErreurMoteur(tr("Résultat illisible."))
                     img = img.convertToFormat(FORMAT_IMAGE)
+                    if limitee:
+                        brutes.append((libelle, img))
+                        continue
                     if controler is not None:
                         img, bon = (controler(img, annuler, progres, libelle) if getattr(controler, "libelle", False)
                                     else controler(img, annuler, progres))
@@ -5153,10 +5220,15 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
                             refuses.append((libelle, img))
                             continue
                     res.append((libelle, regrain(apres(img) if apres else img), img))
-                if not res and refuses:           # aucune proposition sans personnage : la moins mauvaise
-                    libelle, img = refuses[0]
-                    libelle = tr("{nom} (imparfaite, à vérifier)", nom=libelle)
-                    res.append((libelle, apres(img) if apres else img, img))
+                if limitee:
+                    bonnes, refuses, non_vues = verifier_puis_reprendre(
+                        brutes, progres, (time.monotonic() - debut) / max(1, len(brutes)))
+                    bonnes += [(tr("{nom} (non vérifiée)", nom=n), img) for n, img in non_vues]
+                    res = [(n, regrain(apres(img) if apres else img), img) for n, img in bonnes]
+                if not res and refuses:           # aucune proposition sans personnage : la moins mauvaise (toutes, si
+                    for libelle, img in refuses if passer.is_set() else refuses[:1]:   # l'utilisateur a voulu voir)
+                        libelle = tr("{nom} (imparfaite, à vérifier)", nom=libelle)
+                        res.append((libelle, apres(img) if apres else img, img))
                 if duree and res and not annuler.is_set():
                     durees.noter(duree, (time.monotonic() - debut) / len(res))
                 return res
@@ -5217,6 +5289,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
         attente = Attente(titre, self)
         attente.annuler.connect(annuler.set)
+        attente.passer.connect(passer.set)
 
         def premier_ok(res):
             nonlocal premiere_faite
@@ -5270,6 +5343,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
 
         def autres():
             annuler.clear()
+            passer.clear()
             t2 = self._tache(calcul, recevoir,
                              lambda m: choix.occupe(False, m or tr("Annulé.")), cle_travail)
             t2.progres.connect(choix.progression)
@@ -5285,6 +5359,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             self.reglages.setValue("variante_curseur", curseur)
             force = recettes.force_variante(curseur)
             annuler.clear()
+            passer.clear()
             donnees = png_variante(bruts[ligne], png)
             nom_v = tr("Variante de {n}", n=ligne + 1)
             t2 = self._tache(calcul_avec(lambda nom: variante(nom, force), ("variante", ligne, curseur), donnees),

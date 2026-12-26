@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from . import recettes
+from .limite import Assez
 
 FOULE = 5                # à partir de ce nombre de personnes dans la photo : une foule
 GROUPE = 0.33            # gens plus grands que ce tiers de l'image : un groupe qui pose, pas une foule à continuer
@@ -139,9 +140,10 @@ def chercher(moteur, rgb: np.ndarray, annuler: threading.Event, progres) -> list
 
 
 def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, progres=lambda i: None,
-              texte: str = "", decor: bool = False, gens: list | None = None):
+              texte: str = "", decor: bool = False, gens: list | None = None, limite=None):
     """rgb : proposition (H, W, 3) ; png : image envoyée à Flux (opaque : photo gardée) ; texte : description (anglais) ;
-    gens : liste remplie avec les masques des personnes de la photo, dans la proposition rendue.
+    gens : liste remplie avec les masques des personnes de la photo, dans la proposition rendue ; limite : durée maximale
+    des reprises (limite.Limite).
     -> (proposition sans personnage inventé, True), ou (la moins mauvaise, False) si l'IA en redessine toujours."""
     photo = np.asarray(Image.open(io.BytesIO(png)))[:, :, 3] > 127
 
@@ -156,9 +158,13 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
     zone = a_retirer(masques, photo, decor)
     if zone is None:
         return rgb, True
+    if limite is not None and limite.verifier:               # premier tour : reprise plus tard
+        return rgb, False
     meilleur, reste, zone_reste = rgb, int(zone.sum()), zone
 
     def essai(donnees: bytes):
+        if limite is not None:
+            limite.avant_reprise()
         prompt, sorties = recettes.agrandir(moteur.envoyer_image(donnees), nb=1, texte=texte)
         return np.asarray(Image.open(io.BytesIO(moteur.executer(prompt, sorties, annuler, progres)[0][1]))
                           .convert("RGB"))
@@ -208,22 +214,23 @@ def controler(moteur, rgb: np.ndarray, png: bytes, annuler: threading.Event, pro
 
     debut = reste
     vrais = [m & photo for m in de_la_photo(masques)]
-    if len(vrais) >= FOULE:                                  # à côté d'une foule, l'IA en redessine toujours une
-        if decor_puis_bord() or (reste <= BEAUCOUP_MOINS * debut and autour(zone_reste)):
-            return meilleur, True
-    else:
+
+    def reprises() -> bool:
+        if len(vrais) >= FOULE:                              # à côté d'une foule, l'IA en redessine toujours une
+            return decor_puis_bord() or (reste <= BEAUCOUP_MOINS * debut and autour(zone_reste))
         if autour(zone):                                     # 1. seulement autour des personnages
-            return meilleur, True
+            return True
         if reste <= BEAUCOUP_MOINS * debut:                  # 2. presque fini : seulement là où il en reste
-            if autour(zone_reste):
-                return meilleur, True
-        elif vrais:                                          #    sinon tout l'ajout, autrement
-            if decor_puis_bord():
-                return meilleur, True
-        else:
-            e = essai(png)
-            if e.shape == rgb.shape and juger(e):
-                return meilleur, True
+            return autour(zone_reste)
+        if vrais:                                            #    sinon tout l'ajout, autrement
+            return decor_puis_bord()
+        e = essai(png)
+        return e.shape == rgb.shape and juger(e)
+    try:
+        if reprises():
+            return meilleur, True
+    except Assez:                                            # durée maximale : la meilleure image jusqu'ici
+        pass
     # 3. petit personnage qui revient toujours : effacé par LaMa, qui n'invente personne. Pas un grand : LaMa laissait une
     #    bouillie floue, et la proposition passait pour bonne (Kingslayer, 25/12/2026)
     if petits(zone_reste):

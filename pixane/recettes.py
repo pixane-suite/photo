@@ -329,6 +329,14 @@ def personnages(image: str):
     return p, sorties
 
 
+def visages(image: str):
+    """Masques des visages, un par visage (Upscale : les petits sont protégés) : SAM 3.1."""
+    p, _s = personnages(image)
+    p = {k: v for k, v in p.items() if int(k) < 30}
+    p["20"]["inputs"]["text"] = "face:60"
+    return p, {"23": tr("Visage")}
+
+
 PARTIES_VISAGE = (("visage", "face:10"), ("cou", "neck:10"), ("yeux", "eye:20"), ("sourcils", "eyebrow:20"),
                   ("levres", "lips:10"), ("dents", "teeth:10"))
 

@@ -822,6 +822,10 @@ Deux cadres apparaissent sur la photo :
   de la photo, ceux que son bord coupait (ils sont continués), et une **foule** déjà présente (elle est continuée ; pas un
   **groupe** qui pose, et pas si votre **Description** ne parle que du décor : personne n'est alors ajouté).
   Sans SAM 3.1 installé : pas de vérification.
+- **Durée des vérifications** : les propositions sont d'abord toutes vérifiées, et les bonnes sont gardées tout de suite. Les
+  autres sont corrigées pendant une durée limitée : environ 3 minutes s'il y a déjà une bonne proposition, 10 sinon (plus
+  sur un PC lent). Le bouton **Voir ce qui est prêt** (fenêtre d'attente) arrête ces corrections et montre ce qui est
+  prêt ; une proposition marquée *non vérifiée* ou *imparfaite* est à regarder de près.
 - **Pas d'autre image collée à côté** : devant une pochette (titre, dessin), il arrive que l'IA ne prolonge pas la photo et
   dessine à côté une image sans rapport, avec une coupure nette. Ce côté est alors refait tout seul (une à deux minutes) :
   l'IA ne voit plus que la photo près du bord, avec votre **Description** ou, sinon, la matière du bord décrite sur votre PC.
@@ -881,6 +885,7 @@ Augmente la définition (nombre de pixels) de la photo.
 | **Facteur** | ×1,5 à ×4 (×2 par défaut) | Combien de fois plus grand |
 | **Force** (mode Net) | 0,10 à 0,60 (0,35 par défaut) | Liberté laissée à Flux : bas = fidèle à l'original, haut = plus de détails inventés |
 | **Part de l'original** | 0 à 100 (0 par défaut) | L'original simplement agrandi est mêlé au résultat de l'IA : 20 à 40 donne un rendu plus naturel, avec moins de petits détails inventés (visages) |
+| **Protéger les petits visages** | Coché par défaut | Un petit visage (moins de 240 px de haut environ) garde les traits et les couleurs de la photo, d'autant plus qu'il est petit : l'IA lui changeait la bouche ou les yeux. Demande SAM 3.1 (sinon la case n'est pas montrée) |
 
 **Comment régler la force** (mode Net) : RealESRGAN agrandit d'abord (fidèle mais un peu lisse), puis Flux repasse
 dessus pour redessiner les détails ; la force règle l'importance de ce 2e passage.

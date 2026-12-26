@@ -605,6 +605,12 @@ class ReglagesUpscale(QDialog):
                                        "change pas les lettres. Les aplats sont protégés : rien n'y est inventé."))
         self.aide_force.setWordWrap(True)
         self.aide_force.setObjectName("discret")
+        self.visages = QCheckBox(tr("Protéger les petits visages"))
+        self.visages.setChecked(True)
+        self.visages.setToolTip(tr("Les petits visages gardent les traits et les couleurs de la photo : l'IA leur changeait la "
+                                   "bouche ou les yeux. Un grand visage profite de tout le travail de l'IA."))
+        from . import recettes
+        self.visages.setVisible(recettes.sam_disponible())
         self.fidelite = QSlider(Qt.Horizontal)
         self.fidelite.setRange(0, 100)
         self.fidelite.setToolTip(tr(
@@ -617,6 +623,7 @@ class ReglagesUpscale(QDialog):
         form.addRow(tr("Agrandir|facteur"), self.facteur)
         form.addRow(tr("Force (0,25 léger – 0,45 fort)"), self.force)
         form.addRow(tr("Part de l'original"), self.fidelite)
+        form.addRow("", self.visages)
         boutons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         boutons.button(QDialogButtonBox.Ok).setText(tr("Lancer"))
         boutons.button(QDialogButtonBox.Cancel).setText(tr("Annuler"))
@@ -658,7 +665,8 @@ class ReglagesUpscale(QDialog):
 
     def valeurs(self) -> dict:
         return {"net": self.net.isChecked(), "facteur": 2.0 if self.cible() == "net" else self.facteur.value(),
-                "force": self.force.value(), "cible": self.cible(), "fidelite": self.fidelite.value()}
+                "force": self.force.value(), "cible": self.cible(), "fidelite": self.fidelite.value(),
+                "visages": self.visages.isChecked()}
 
 
 def duree(s: float) -> str:
@@ -745,6 +753,7 @@ class DefileAstuces(QLabel):
 class Attente(QDialog):
     """Fenêtre « calcul en cours » : étape, barre de progression, temps, bouton Annuler."""
     annuler = Signal()
+    passer = Signal()                        # « Voir ce qui est prêt »
 
     def __init__(self, titre: str, parent=None, astuce: bool = True):
         """astuce : rappel sur l'IA et astuces, en petit (case des Préférences ; False quand on ne calcule pas avec l'IA : téléchargement)."""
@@ -788,7 +797,13 @@ class Attente(QDialog):
         self.b_avant.hide()
         bas = QHBoxLayout()
         bas.addWidget(self.b_avant)
+        self.b_passer = QPushButton(tr("Voir ce qui est prêt"))      # montré pendant les vérifications d'Agrandir
+        self.b_passer.setToolTip(tr("Arrêter les vérifications et les corrections, et montrer ce qui est déjà prêt"))
+        self.b_passer.setAutoDefault(False)
+        self.b_passer.hide()
+        self.b_passer.clicked.connect(self._passer)
         bas.addStretch(1)
+        bas.addWidget(self.b_passer)
         bas.addWidget(self.bouton)
         lay.addLayout(bas)
         self.setFixedWidth(440)
@@ -827,9 +842,15 @@ class Attente(QDialog):
         self.b_avant.show()
 
     def maj(self, info: dict):
+        if info.get("passable") and self.bouton.isEnabled() and self.b_passer.isHidden():
+            self.b_passer.show()
         self.etape.setText(info["etape"])
         regler_barre(self.barre, info)
         self.temps.setText(texte_progression(info))
+
+    def _passer(self):
+        self.b_passer.setEnabled(False)
+        self.passer.emit()
 
     def _annuler(self):
         self.etape.setText(tr("Annulation…"))

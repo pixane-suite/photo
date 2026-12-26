@@ -304,6 +304,10 @@ def _ia(moteur, im: Image.Image, quoi: str, opts: dict, annuler) -> Image.Image:
     out = Image.open(io.BytesIO(res[0][1]))
     if quoi == "upscale":
         out = out.convert("RGBA")
+        from .garde_fou import proteger_visages_rgb, trouver_visages
+        o, t = np.asarray(rgb), np.array(out)                 # petits visages : traits de la photo
+        t[..., :3] = proteger_visages_rgb(o, t[..., :3], trouver_visages(moteur, o, annuler))
+        out = Image.fromarray(t, "RGBA")
         if envoi is not None:
             from .document import FORMAT_IMAGE, qimage_rgba, tableau
             from .garde_fou import remettre_grain

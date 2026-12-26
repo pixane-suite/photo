@@ -106,6 +106,85 @@ def fidele(origine: np.ndarray, resultat: QImage, part: float = 0) -> QImage:
         return resultat
 
 
+VISAGE_PETIT, VISAGE_GRAND = 90, 240      # hauteur (px de l'origine) : protégé presque en entier, plus protégé du tout
+PART_VISAGE = 0.9
+
+
+def trouver_visages(moteur, rgb: np.ndarray, annuler=None, progres=lambda i: None) -> list[np.ndarray]:
+    """Upscale : les visages assez petits pour être protégés (masques bool), par SAM 3.1. Liste vide s'il n'est pas
+    installé ou si le moteur ne répond pas ; l'annulation est transmise."""
+    import io
+    import threading
+    from . import recettes
+    from .moteur import Annule
+    if not recettes.sam_disponible():
+        return []
+    try:
+        h, w = rgb.shape[:2]
+        k = min(1.0, 1536 / max(h, w))                    # très grande photo : cherchés dans une copie réduite
+        im = Image.fromarray(np.ascontiguousarray(rgb[..., :3]).astype(np.uint8))
+        if k < 1:
+            im = im.resize((max(8, round(w * k)), max(8, round(h * k))), Image.LANCZOS)
+        t = io.BytesIO()
+        im.save(t, "PNG", compress_level=1)
+        prompt, sorties = recettes.visages(moteur.envoyer_image(t.getvalue()))
+        res = []
+        for _l, donnees in moteur.executer(prompt, sorties, annuler or threading.Event(), progres):
+            im_m = Image.open(io.BytesIO(donnees)).convert("L")
+            m = np.asarray(im_m) > 127
+            if im_m.size == im.size and m.any() and 8 <= _hauteur(m) / k < VISAGE_GRAND:
+                res.append(m if k == 1 else np.asarray(im_m.resize((w, h), Image.BILINEAR)) > 127)
+        return res
+    except Annule:
+        raise
+    except Exception:                       # ne doit jamais empêcher l'Upscale
+        return []
+
+
+def _hauteur(m: np.ndarray) -> int:
+    ys = np.flatnonzero(m.any(axis=1))
+    return int(ys[-1] - ys[0] + 1)
+
+
+def proteger_visages_rgb(origine: np.ndarray, r: np.ndarray, visages: list[np.ndarray]) -> np.ndarray:
+    """Upscale : dans les petits visages, l'origine simplement agrandie remplace l'essentiel du dessin de l'IA (bouches
+    modifiées, lèvres rougies sur des visages de 70 px, 25/12/2026), d'autant plus que le visage est petit ; la couleur
+    y est toujours celle de l'origine. Bord doux ; rien ne change ailleurs. r : (H, W, 3) uint8, plus grand."""
+    import cv2
+    if not visages:
+        return r
+    o = np.ascontiguousarray(origine[..., :3]).astype(np.uint8)
+    h, w = o.shape[:2]
+    H, W = r.shape[:2]
+    poids, couleur = np.zeros((h, w), np.float32), np.zeros((h, w), np.float32)
+    for m in visages:
+        haut = _hauteur(m)
+        n = max(1, round(0.06 * haut))                       # le contour du visage compris
+        g = cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1,) * 2))
+        g = cv2.GaussianBlur(g.astype(np.float32), (0, 0), max(1.0, 0.04 * haut))
+        part = PART_VISAGE * float(np.clip((VISAGE_GRAND - haut) / (VISAGE_GRAND - VISAGE_PETIT), 0, 1))
+        poids, couleur = np.maximum(poids, g * part), np.maximum(couleur, g * min(1.0, 3 * part))
+    poids, couleur = (cv2.resize(p, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] for p in (poids, couleur))
+    r3 = r.astype(np.float32)
+    ag = cv2.resize(o, (W, H), interpolation=cv2.INTER_LANCZOS4).astype(np.float32)
+    lum = np.array([0.299, 0.587, 0.114], np.float32)
+    teinte = (ag - (ag @ lum)[..., None]) - (r3 - (r3 @ lum)[..., None])
+    r3 = r3 + teinte * couleur
+    neuf = np.clip(r3 * (1 - poids) + ag * poids + 0.5, 0, 255).astype(np.uint8)
+    return np.where(couleur > 0, neuf, r)
+
+
+def proteger_visages(origine: np.ndarray, resultat: QImage, visages: list[np.ndarray]) -> QImage:
+    if not visages:
+        return resultat
+    try:
+        t = tableau(resultat.convertToFormat(FORMAT_IMAGE)).copy()
+        t[..., :3] = proteger_visages_rgb(origine, t[..., :3], visages)
+        return qimage_rgba(t).convertToFormat(resultat.format())
+    except Exception:                       # ne doit jamais empêcher l'Upscale
+        return resultat
+
+
 def garder_petit_texte(origine: np.ndarray, resultat: QImage, hauteur_max: int = 28) -> QImage:
     """Upscale : les petites lignes de texte de l'origine (moins de hauteur_max px de haut, ex. « FEAT VICTORIA MONET »
     en 13 px) sont reprises de l'origine agrandie (Lanczos, nette) au lieu du dessin de l'IA, qui les rendait

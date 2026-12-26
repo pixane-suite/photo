@@ -790,6 +790,10 @@ Two frames appear on the photo:
   option that still has one is discarded if there are others. Kept: the characters of the photo, those cut by its edge
   (they are continued), and a **crowd** already there (it is continued; not a posing **group**, and not if your
   **Description** only speaks of the scenery: then nobody is added). Without SAM 3.1 installed: no check.
+- **Duration of the checks**: all the options are checked first, and the good ones are kept at once. The others are corrected
+  for a limited time: about 3 minutes if there is already a good option, 10 otherwise (more on a slow PC). The **See what
+  is ready** button (waiting window) stops these corrections and shows what is ready; look closely at an option marked
+  *not checked* or *imperfect*.
 - **No other image stuck beside it**: with a cover (title, drawing), the AI sometimes does not continue the photo and draws an
   unrelated image beside it, with a sharp cut. That side is then redone by itself (one to two minutes): the AI only sees the
   photo near the edge, with your **Description** or, without one, the material of the edge described on your PC. Edges already
@@ -847,6 +851,7 @@ Increases the resolution (number of pixels) of the photo.
 | **Scale** | ×1.5 to ×4 (×2 by default) | How many times larger |
 | **Strength** (Sharp mode) | 0.10 to 0.60 (0.35 by default) | Freedom given to Flux: low = faithful to the original, high = more invented detail |
 | **Part of the original** | 0 to 100 (0 by default) | The original, simply enlarged, is mixed into the AI result: 20 to 40 looks more natural, with fewer small invented details (faces) |
+| **Protect small faces** | Checked by default | A small face (less than about 240 px high) keeps the features and colours of the photo, all the more so when it is small: the AI changed its mouth or eyes. Needs SAM 3.1 (otherwise the box is not shown) |
 
 **How to set the strength** (Sharp mode): RealESRGAN first enlarges (faithful but a little smooth), then Flux goes
 over it to redraw the details; the strength sets how much this 2nd pass does.

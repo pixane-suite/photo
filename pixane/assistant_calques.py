@@ -308,7 +308,9 @@ def outils_calques() -> list[Outil]:
                                                 "in pixels, same coordinates as view_proposal"},
                        "blend": _i("Width of the soft edge in pixels (default 24)")})),
         Outil("cancel_proposals", "Close the open proposals window without changing anything. Also works while "
-              "an AI tool is computing: it stops the computation.", {}),
+              "an AI tool is computing: it stops the computation. With keep_ready (outpainting that lasts too long "
+              "on its checks): the checks stop and the proposals already made are given.",
+              _schema({"keep_ready": _b("While computing: stop the checks only, and get what is ready")})),
     ]
 
 
@@ -1258,6 +1260,12 @@ class OutilsCalques:
             attente = self._calcul_en_cours()
             if attente is None:
                 return Reponse("No proposals window is open, and no computation of yours is running.")
+            if a.get("keep_ready"):
+                if attente.b_passer.isHidden():
+                    raise Echec("Nothing is ready yet: the AI is still drawing the first proposals.")
+                attente.b_passer.click()
+                return Reponse("Checks stopped: the proposals that are ready are coming (see them with view_proposal). Those "
+                               "marked as not checked may contain an invented person or word.")
             attente._annuler()
             return Reponse("Computation stopped (it may take a few seconds), nothing changed.")
         c.reject()

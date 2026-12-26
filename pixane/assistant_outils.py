@@ -442,10 +442,19 @@ class PiloteAssistant(OutilsCalques):
             Outil("undo", "Undo the last change (like Ctrl+Z).", _schema({"steps": _i("How many (default 1)")}), True),
             Outil("redo", "Redo the last undone change (like Ctrl+Y).", _schema({"steps": _i("How many (default 1)")}),
                   True),
-            Outil("select", "Change the selection: all, none, invert, rectangle or ellipse (x, y, width, height). With "
-                  "mode add or subtract, the shape is added to or removed from the current selection.",
-                  _schema({"kind": _s("all, none, invert, rectangle or ellipse"), "x": _i("Left"), "y": _i("Top"),
-                           "width": _i("Width"), "height": _i("Height"),
+            Outil("select", "Change the selection: all, none, invert, rectangle or ellipse (x, y, width, height); or an "
+                  "exact shape: text (the letters themselves, found by Pixane Photo), color (every pixel close to a "
+                  "colour) or mask (a black and white PNG file, white = selected). For text, color and mask, x, y, "
+                  "width and height are optional and limit the search to that rectangle. To erase a title, prefer "
+                  "text or color to rectangles: everything between the letters stays untouched. With mode add or "
+                  "subtract, the shape is added to or removed from the current selection.",
+                  _schema({"kind": _s("all, none, invert, rectangle, ellipse, text, color or mask"), "x": _i("Left"),
+                           "y": _i("Top"), "width": _i("Width"), "height": _i("Height"),
+                           "color": _s("color: #RRGGBB, for example #FFFFFF for a white title"),
+                           "tolerance": _i("color: 1-200 (default 40), how far from the colour"),
+                           "file": _s("mask: full path of the PNG, same proportions as the image"),
+                           "grow": _i("text, color, mask: enlarge the shape by this many pixels, to include the soft edge of "
+                                      "the letters (default: 0.2 % of the image, at least 2; 0 = exact)"),
                            "mode": _s("replace (default), add or subtract")}, ["kind"]), True),
             Outil("crop", "Crop the image to a rectangle (or to the selection box if no rectangle is given).",
                   _schema({"x": _i("Left"), "y": _i("Top"), "width": _i("Width"), "height": _i("Height")}), True),
@@ -489,12 +498,15 @@ class PiloteAssistant(OutilsCalques):
                   _schema({"factor": _i("2 or 4 (default 2)"),
                            "original_part": _i("0-100 (default 0): part of the original, simply enlarged, mixed into "
                                                "the result: 20-40 looks more natural, with fewer invented details"),
+                           "protect_faces": _b("Default true: small faces keep the features and colours of the photo "
+                                               "(the AI changed mouths and eyes); large faces are not affected"),
                            "index": _i("Enlarge only this layer (index from read_state)"),
                            "fit_to_canvas": _s("With index: then size the layer to the image: contain (all of it "
                                                "visible) or cover (fills the image)"), **CHOIX}), True),
             Outil("ai_denoise", "AI: reduce the noise (grain) of the chosen layer, inside the selection if any.", {},
                   True),
-            Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object) and "
+            Outil("ai_erase", "AI: erase what is selected (select it first, a little larger than the object; for a title, "
+                  "select with kind text or color rather than rectangles) and "
                   "rebuild what was behind. On a plain colour, a gradient or paper, a \"Lisse (sans IA)\" proposal "
                   "(smooth fill, the best for a logo or text on such a background) is added, and every proposal has "
                   "its tone matched to the surroundings at the edge. A glowing object (neon): include its whole halo "
@@ -797,15 +809,17 @@ class PiloteAssistant(OutilsCalques):
     def _select(self, a: dict) -> Reponse:
         import numpy as np
         import cv2
-        from .document import masque
         doc = self._doc()
         genre = str(a["kind"]).lower()
         if genre in ("all", "none", "invert"):
             quoi = {"all": "tout", "none": "rien", "invert": "inverser"}[genre]
             self._pousser(_etat_selection(doc, quoi), tr("Sélection"))
             return Reponse(f"Selection: {genre}.")
+        if genre in ("text", "color", "mask"):
+            m, dit = self._forme_exacte(genre, a)
+            return self._poser_forme(m, a, dit)
         if genre not in ("rectangle", "ellipse"):
-            raise _Echec("kind must be all, none, invert, rectangle or ellipse.")
+            raise _Echec("kind must be all, none, invert, rectangle, ellipse, text, color or mask.")
         r = self._rect(a)
         w, h = doc.taille()
         m = np.zeros((h, w), np.uint8)
@@ -814,12 +828,76 @@ class PiloteAssistant(OutilsCalques):
         else:
             cv2.ellipse(m, (r.x() + r.width() // 2, r.y() + r.height() // 2), (r.width() // 2, r.height() // 2), 0, 0,
                         360, 255, -1)
+        return self._poser_forme(m, a, f"{genre} {r.x()},{r.y()} {r.width()} x {r.height()}")
+
+    def _poser_forme(self, m, a: dict, dit: str) -> Reponse:
+        import numpy as np
+        from .document import masque
+        doc = self._doc()
         mode = str(a.get("mode") or "replace").lower()
         if mode != "replace" and not doc.selection_vide():
             ancien = masque(doc.selection)
             m = np.maximum(ancien, m) if mode == "add" else np.minimum(ancien, 255 - m)
         self.f._poser_selection(m, tr("Sélection"))
-        return Reponse(f"Selection: {genre} {r.x()},{r.y()} {r.width()} x {r.height()} ({mode}).")
+        return Reponse(f"Selection: {dit} ({mode}).")
+
+    def _forme_exacte(self, genre: str, a: dict):
+        """Sélection par la forme des lettres : texte repéré, couleur, ou masque PNG (Lady Gaga : avec trois rectangles,
+        Effacer refaisait aussi toute la dentelle entre les lettres, 25/12/2026). -> (masque 0..255, description)"""
+        import cv2
+        import numpy as np
+        from pathlib import Path
+        doc = self._doc()
+        w, h = doc.taille()
+        cadre = np.ones((h, w), bool)
+        if all(a.get(k) is not None for k in ("x", "y", "width", "height")):
+            r = self._rect(a)
+            cadre[:] = False
+            cadre[r.y():r.y() + r.height(), r.x():r.x() + r.width()] = True
+        if genre == "mask":
+            from PIL import Image
+            f = Path(str(a.get("file") or ""))
+            if not f.is_file():
+                raise _Echec("mask: give file, the full path of an existing PNG.")
+            try:
+                im = Image.open(f)
+                if im.size[0] * h != im.size[1] * w and abs(im.size[0] / im.size[1] - w / h) > 0.01 * w / h:
+                    raise _Echec(f"The mask is {im.size[0]} x {im.size[1]} px, the image {w} x {h}: not the same proportions.")
+                if im.mode in ("RGBA", "LA", "PA"):                 # blanc sur fond transparent : le transparent est noir
+                    im = im.convert("RGBA")
+                    im = Image.alpha_composite(Image.new("RGBA", im.size, (0, 0, 0, 255)), im)
+                m = np.asarray(im.convert("L").resize((w, h), Image.LANCZOS))
+            except (OSError, ValueError) as e:
+                raise _Echec(f"The mask cannot be read: {e}")
+        elif genre == "color":
+            from PySide6.QtGui import QColor
+            from . import plage_couleurs
+            from .document import FORMAT_IMAGE, tableau
+            c = QColor(str(a.get("color") or ""))
+            if not c.isValid():
+                raise _Echec("color: give color as #RRGGBB.")
+            rgba = tableau(doc.base_ia().convertToFormat(FORMAT_IMAGE))
+            m = plage_couleurs.masque_couleurs(rgba, {"couleurs": [[c.red(), c.green(), c.blue()]],
+                                                     "tolerance": max(1, min(200, int(a.get("tolerance") or 40)))})
+        else:
+            from . import fond_auto
+            if not fond_auto.modele_texte_present():
+                raise _Echec("The text finder is not installed: use color, mask or a rectangle.")
+            rgb = np.ascontiguousarray(doc.rgb_pour_ia())
+            # un mot est pris si le cadre en contient l'essentiel ; ses lettres ne sortent pas du cadre
+            liste = [b for b in fond_auto.mots(rgb) if (b & cadre).sum() > 0.5 * b.sum()]
+            if not liste:
+                raise _Echec("No text found there: try color, mask or a rectangle.")
+            m = np.where(fond_auto.lettres(rgb, liste), 255, 0).astype(np.uint8)
+        m = np.where(cadre, m, 0).astype(np.uint8)
+        if not (m > 127).any():
+            raise _Echec("Nothing found: selection unchanged.")
+        n = max(2, round(0.002 * max(w, h))) if a.get("grow") is None else max(0, min(100, int(a["grow"])))
+        if n:                                              # le bord adouci des lettres : sinon il en reste un fantôme
+            m = np.where(cadre, cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1,) * 2)), 0)
+        ys, xs = np.nonzero(m > 127)
+        return m.astype(np.uint8), (f"{genre}, {100 * len(ys) / (w * h):.1f} % of the image, in the box {xs.min()},{ys.min()} "
+                                    f"{np.ptp(xs) + 1} x {np.ptp(ys) + 1}, enlarged by {n} px")
 
     def _crop(self, a: dict) -> Reponse:
         doc = self._doc()
@@ -1063,11 +1141,13 @@ class PiloteAssistant(OutilsCalques):
         if facteur not in (2, 4):
             raise _Echec("factor must be 2 or 4.")
         part = max(0, min(100, int(a.get("original_part") or 0)))
+        visages = a.get("protect_faces", True) is not False
         if a.get("index") is None:
             if a.get("fit_to_canvas"):
                 raise _Echec("fit_to_canvas needs index (one layer).")
             return Reponse(self._action({"genre": "ia", "quoi": "upscale", "facteur": facteur,
-                                         **({"fidelite": part} if part else {})}, "Upscale"))
+                                         **({"fidelite": part} if part else {}),
+                                         **({} if visages else {"visages": False})}, "Upscale"))
         doc = self._doc()
         i = self._index(a)
         c = self._modifiable(i)
@@ -1090,7 +1170,7 @@ class PiloteAssistant(OutilsCalques):
             return texte
         return self._propositions(
             lambda: self.f._upscale_calque(i, bornes, {"facteur": facteur, "net": False, "force": 0.0,
-                                                      "cible": "agrandi", "fidelite": part}, nouveau=False),
+                                                      "cible": "agrandi", "fidelite": part, "visages": visages}, nouveau=False),
             "Upscale", a, ensuite)
 
     def _ai_denoise(self, a: dict) -> Reponse:
