@@ -88,7 +88,7 @@ from pixane.dialogues import ReglagesUpscale as RU
 d_g, d_p = RU(200, 200, None, graphique=True), RU(200, 200, None)
 verifier(d_g.force.value() == 0.25 and d_p.force.value() == 0.35 and "graphique" in d_g.aide_force.text(),
          "image graphique : force 0,25 proposée d'office ; photo : 0,35")
-# vraie pochette de Christophe (s'il l'a mise dans « image de test\upscal ») : origine + résultat de l'Upscale net
+# vraie pochette de chrypox (s'il l'a mise dans « image de test\upscal ») : origine + résultat de l'Upscale net
 dossier = Path(__file__).resolve().parents[1] / "image de test" / "upscal"
 o_ = dossier / "ab67616d0000b273d5e9572024d0068b9d8b8759.jpg"
 r_ = dossier / "ab67616d0000b273d5e9572024d0068b9d8b8759_retouche.jpg"

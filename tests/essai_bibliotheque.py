@@ -174,7 +174,7 @@ verifier(len(b2.elements(PINCEAUX)) == len(pinceaux) + 3 and len(b2.elements(MOT
 gr = next(gr for gr in b2.groupes[PINCEAUX] if gr.nom == "Mes pinceaux")
 b2.retirer(gr)
 verifier(not any(gr.nom == "Mes pinceaux" for gr in b2.groupes[PINCEAUX]), "groupe retiré")
-# gros fichier (Smoke Brushes, 1,7 Go chez Christophe) : au démarrage, seule la liste du paquet est lue
+# gros fichier (Smoke Brushes, 1,7 Go chez chrypox) : au démarrage, seule la liste du paquet est lue
 r = b2.importer(dossier / "Mes pinceaux.abr")
 b3 = Bibliotheque(tmp)
 cle3 = "Mes pinceaux/Mes pinceaux.abr#0"
@@ -185,7 +185,7 @@ e3 = b3.trouver(PINCEAUX, cle3)
 verifier(e3 is not None and e3._formes is None and e3.formes[0].ndim == 2 and e3._formes is not None
          and all(e._formes is None for e in g3._elements[1:]), "une forme n'est lue que pour le pinceau utilisé")
 b2.retirer(next(gr for gr in b2.groupes[PINCEAUX] if gr.nom == "Mes pinceaux"))
-# original en lecture seule (cas de Christophe, cruiza_2.abr : « Accès refusé » au retrait)
+# original en lecture seule (cas de chrypox, cruiza_2.abr : « Accès refusé » au retrait)
 import stat
 seul = dossier / "Protege.abr"
 seul.write_bytes((dossier / "Mes pinceaux.abr").read_bytes())

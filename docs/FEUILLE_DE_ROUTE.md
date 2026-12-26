@@ -1,13 +1,13 @@
 # Feuille de route de Pixane
 
-Liste des étapes décidées avec Christophe. Cocher quand c'est fait (et mettre à jour docs/GUIDE.md).
+Liste des étapes décidées avec chrypox. Cocher quand c'est fait (et mettre à jour docs/GUIDE.md).
 
 ## Fait
 - [x] Base : ouvrir / enregistrer, zoom, sélection (pinceau, gomme, rectangle, lasso), annuler.
 - [x] IA : Effacer, Remplir, Agrandir (deux cadres : agrandir + bord abîmé), Upscale (Net / Rapide).
 - [x] Interface moderne, couleur d'accent et thème de Windows, barre de progression, logo « C en pixels ».
 - [x] Guide d'utilisation (docs/GUIDE.md).
-- [x] **Calques** (validé par Christophe le 08/11/2026) : panneau (œil, nom, opacité, cadenas, ordre, nouveau /
+- [x] **Calques** (validé par chrypox le 08/11/2026) : panneau (œil, nom, opacité, cadenas, ordre, nouveau /
   dupliquer / supprimer / fusionner / aplatir), IA sur calques, gomme de calque, format .ora.
 
 - [x] Langues traduites par les utilisateurs (16/12/2026, comme TwinPanel) : classeur de traduction, essai sur son PC,
@@ -16,22 +16,22 @@ Liste des étapes décidées avec Christophe. Cocher quand c'est fait (et mettre
   partie « Aidants » des deux README, puis `python tests/essai_langues.py`.
 
 ## À faire (dans cet ordre, sauf décision contraire)
-1. [ ] **Français / anglais** — fait le 08/11/2026, à valider par Christophe : tout le programme dans les deux langues ; par défaut la
+1. [ ] **Français / anglais** — fait le 08/11/2026, à valider par chrypox : tout le programme dans les deux langues ; par défaut la
    langue de Windows (choisie aussi par l'installateur), changeable dans le menu ; guide en anglais aussi.
    Fait : langue.py + langues\en.json, menu Affichage > Langue, Qt traduit, guide docs\GUIDE_en.md.
-2. [ ] **Toutes les fonctions de texte** — fait le 08/11/2026, à valider par Christophe : outil T, police, taille,
+2. [ ] **Toutes les fonctions de texte** — fait le 08/11/2026, à valider par chrypox : outil T, police, taille,
    couleur, gras / italique / souligné / barré, alignement, espacement, rotation, courbe, contour, ombre, fond ;
    format .pixane (textes modifiables). Guide chapitre 7.
-3. [x] **Outils** (08/11/2026, à essayer par Christophe) : recadrer (C, proportions, Recadrer à la sélection), pinceau de couleur (P, opacité, dureté, pipette Alt+clic), tampon (S, Alt+clic = source, aligné).
-4. [x] **Réglages d'image** (08/11/2026, à essayer par Christophe) : menu Image > Réglages de l'image (Ctrl+U) : luminosité, contraste, saturation, teinte, température, netteté ; calque choisi, dans la sélection s'il y en a une ; aperçu en direct calculé en arrière-plan.
-5. [x] **PSD** (08/11/2026, à essayer par Christophe dans Photoshop) : ouvrir et enregistrer avec les calques, sans bibliothèque en plus (pixane/psd.py) ; lu : RVB / gris 8-16 bits, groupes, masques de calque ; signalé : modes de fusion, styles, calques de réglage, écrêtage ; CMJN ouvert aplati.
-   - [x] **En plus** (08/11/2026, à essayer par Christophe) : menu Image (taille, pivoter, retourner, redresser),
+3. [x] **Outils** (08/11/2026, à essayer par chrypox) : recadrer (C, proportions, Recadrer à la sélection), pinceau de couleur (P, opacité, dureté, pipette Alt+clic), tampon (S, Alt+clic = source, aligné).
+4. [x] **Réglages d'image** (08/11/2026, à essayer par chrypox) : menu Image > Réglages de l'image (Ctrl+U) : luminosité, contraste, saturation, teinte, température, netteté ; calque choisi, dans la sélection s'il y en a une ; aperçu en direct calculé en arrière-plan.
+5. [x] **PSD** (08/11/2026, à essayer par chrypox dans Photoshop) : ouvrir et enregistrer avec les calques, sans bibliothèque en plus (pixane/psd.py) ; lu : RVB / gris 8-16 bits, groupes, masques de calque ; signalé : modes de fusion, styles, calques de réglage, écrêtage ; CMJN ouvert aplati.
+   - [x] **En plus** (08/11/2026, à essayer par chrypox) : menu Image (taille, pivoter, retourner, redresser),
      transformer un calque (Ctrl+T), modifier la sélection (agrandir, réduire, adoucir), sélectionner le sujet et
      supprimer l'arrière-plan (BiRefNet), fichiers récents, nouvelle image (vide ou presse-papiers), panneau
      Historique, bouton Auto des réglages, À propos, recherche de mise à jour (sur demande ou option).
-   - [x] **Sélections automatiques** (08/11/2026, à essayer par Christophe) : sélection d'objet (O) et sélection rapide (Q) avec SAM 3.1, baguette magique (W).
-   - [x] **Styles de calque** (08/11/2026, à essayer par Christophe) : ombres (dont réaliste et au sol), lueurs, contours multiples, biseau, incrustations, 14 styles tout prêts, styles enregistrés, menu Calque.
-5b. [x] **Bloc « comme Photoshop »** (09/11/2026, version 0.3.0, à essayer par Christophe ; tout sauf le
+   - [x] **Sélections automatiques** (08/11/2026, à essayer par chrypox) : sélection d'objet (O) et sélection rapide (Q) avec SAM 3.1, baguette magique (W).
+   - [x] **Styles de calque** (08/11/2026, à essayer par chrypox) : ombres (dont réaliste et au sol), lueurs, contours multiples, biseau, incrustations, 14 styles tout prêts, styles enregistrés, menu Calque.
+5b. [x] **Bloc « comme Photoshop »** (09/11/2026, version 0.3.0, à essayer par chrypox ; tout sauf le
    remplacement du ciel) : pinceau Supprimer (J) ; masques de calque ; groupes ; modes de fusion ; calques de
    réglage ; Niveaux, Courbes, Balance des couleurs, Noir et blanc, Vibrance ; filtres (flous, bruit, netteté,
    vignette) ; dégradé (D), pot de peinture (K), formes (U), pinceau correcteur (R) ; PSD : modes, groupes et masques
@@ -41,19 +41,19 @@ Liste des étapes décidées avec Christophe. Cocher quand c'est fait (et mettre
    - [ ] Plus tard (exclu de ce bloc) : remplacement du ciel.
 6. [ ] **Installateur** (même présentation que TwinPanel, Inno Setup 7) :
    - [x] images (validées le 08/11/2026) ;
-   - [x] partie 1 (08/11/2026, à essayer par Christophe) : langue, pour moi / pour tous, dossier, vérification du PC
+   - [x] partie 1 (08/11/2026, à essayer par chrypox) : langue, pour moi / pour tous, dossier, vérification du PC
      (carte NVIDIA, place, ComfyUI trouvé ou dossier à indiquer), Python inclus, association .pixane ;
      construire-installateur.bat -> publication\installateur\Pixane-Photo-Setup-x.y.z-64bits.exe ;
-   - [x] partie 2 (08/11/2026, à essayer par Christophe) : page « Moteur IA » si ComfyUI absent (liste taille /
+   - [x] partie 2 (08/11/2026, à essayer par chrypox) : page « Moteur IA » si ComfyUI absent (liste taille /
      site / licence, case licence FLUX.1 [dev] obligatoire, Flux Schnell facultatif), téléchargeur
      pixane\installation_moteur.py (reprise après coupure, SHA-256, ComfyUI portable 0.44 selon le pilote,
      extensions, gguf, modèles GGUF Q8 sans compte Hugging Face), menu IA > Installer le moteur IA ;
      désinstalleur : propose de supprimer le moteur installé par Pixane et les réglages ;
-     vrai téléchargement complet essayé par Christophe sur un Windows vierge le 14/11/2026 : fonctionne ;
+     vrai téléchargement complet essayé par chrypox sur un Windows vierge le 14/11/2026 : fonctionne ;
    - [x] licence de Pixane : « Licence Pixane 1.3 » (gratuit, code source disponible, non commercial ; modifications et forks
      permis s'ils restent gratuits et sous la même licence ; nom de l'auteur obligatoire ; texte français qui fait
      foi, droit belge, présentation comme TwinPanel), page dans l'installateur ;
-   - [x] essai sur un Windows vierge, avec le vrai téléchargement du moteur : fait et vérifié par Christophe (14/11/2026).
+   - [x] essai sur un Windows vierge, avec le vrai téléchargement du moteur : fait et vérifié par chrypox (14/11/2026).
 7. [ ] **Publication** : guide complet, licences (Flux Fill dev = non commercial), dépôt public ou installateur.
 
 ## Numérotation des versions (décidée le 08/11/2026)
@@ -61,19 +61,19 @@ A.B.C : A = 0 tant que Pixane n'est pas fini (1.0.0 = première version finie) ;
 
 ## Idées notées en passant
 
-- **Demandes de Christophe du 06/12/2026 (notées depuis la session Pixane Video, à faire après l'effacement vidéo)** :
+- **Demandes de chrypox du 06/12/2026 (notées depuis la session Pixane Video, à faire après l'effacement vidéo)** :
   1. pouvoir **modifier une forme après sa création** (ses points, sa taille, sa couleur…) ;
-  2. **récupérer un fond d'image** (retrouver ce qu'il y avait derrière, pas seulement effacer) : idée de Christophe,
+  2. **récupérer un fond d'image** (retrouver ce qu'il y avait derrière, pas seulement effacer) : idée de chrypox,
      utiliser **Nano Banana 2** (modèle d'image de Google, en ligne et payant, clé d'accès Google de l'utilisateur, photo
-     envoyée chez Google). Christophe : payant → **trouver une autre solution de qualité, gratuite et locale** (pistes :
+     envoyée chez Google). chrypox : payant → **trouver une autre solution de qualité, gratuite et locale** (pistes :
      Qwen-Image-Edit, Apache 2.0 ; Flux Kontext déjà utilisé ; à comparer).
-- **Agrandir : défauts restants** (14/11/2026) : légers tourbillons dans les fonds unis, trace faible au raccord. **Fait le 14/11** (à essayer par Christophe) : proposition « Fond prolongé » sans IA pour les fonds unis ou dégradés, et tourbillons de Flux lissés.
-- **Calque de pinceau modifiable** (demandé le 11/11/2026, accord de Christophe le 14/11) : **fait le 14/11** (à essayer par Christophe) : case « Calque modifiable » dans la barre du pinceau de couleur ; le calque garde le tracé des coups ; couleur, taille, opacité, dureté, rotation, forme redessinent tous les traits ; reste modifiable après déplacer, Ctrl+T, pivoter, taille, recadrer, Agrandir, Upscale ; gardé dans les .pixane.
+- **Agrandir : défauts restants** (14/11/2026) : légers tourbillons dans les fonds unis, trace faible au raccord. **Fait le 14/11** (à essayer par chrypox) : proposition « Fond prolongé » sans IA pour les fonds unis ou dégradés, et tourbillons de Flux lissés.
+- **Calque de pinceau modifiable** (demandé le 11/11/2026, accord de chrypox le 14/11) : **fait le 14/11** (à essayer par chrypox) : case « Calque modifiable » dans la barre du pinceau de couleur ; le calque garde le tracé des coups ; couleur, taille, opacité, dureté, rotation, forme redessinent tous les traits ; reste modifiable après déplacer, Ctrl+T, pivoter, taille, recadrer, Agrandir, Upscale ; gardé dans les .pixane.
 - Nettoyer les images d'essai dans les dossiers de sortie de ComfyUI (proposé, pas encore fait).
 - **Nom du programme** (09/11/2026) : fait. « Chrypix » devient **Pixane** (projets **.pixane**, logo « P en pixels »), version 0.4.0. Les réglages, le dossier %LOCALAPPDATA% et le moteur de Chrypix sont repris au premier démarrage (pixane\ancien_nom.py) ; l'installateur remplace une installation de Chrypix.
-- **16 et 32 bits par couche** (09/11/2026, demandé par Christophe : « il faudra à un moment pouvoir travailler en 16 et 32 bits si on veut que des connaisseurs utilisent le programme ») : aujourd'hui tout le moteur (calques, filtres, styles, IA) travaille en 8 bits. À faire : images internes en 16 bits (numpy uint16 / float32), lecture et écriture 16 bits (PSD, TIFF, PNG), puis 32 bits flottants (HDR, EXR). Gros chantier, à prévoir avant ou juste après la 1.0.0. **16 bits fait le 15/11/2026, publié en 0.24.0** : Image > Mode > 8 / 16 bits, tramage vers 8 bits, réglages / filtres / fusion / géométrie en 16 bits, PNG / TIFF / PSD / RAW / .pixane en 16 bits ; les autres outils passent par un « pont » 8 bits limité à la zone changée. **32 bits fait le 15/11/2026, publié en 0.25.0** (essayé par Christophe : bon) : Image > Mode > 32 bits (HDR), EXR / HDR / TIFF 32 / .pixane, fusion, réglages, filtres, géométrie en 32 bits, Exposition 32 bits (Affichage), Virage HDR ; et les pinceaux (pinceau, gomme, tampon, retouche) dans la profondeur de l'image en 16 et 32 bits. Reste possible plus tard : PSD 32 bits, fusion de plusieurs expositions en HDR (Fusion HDR Pro de Photoshop).
+- **16 et 32 bits par couche** (09/11/2026, demandé par chrypox : « il faudra à un moment pouvoir travailler en 16 et 32 bits si on veut que des connaisseurs utilisent le programme ») : aujourd'hui tout le moteur (calques, filtres, styles, IA) travaille en 8 bits. À faire : images internes en 16 bits (numpy uint16 / float32), lecture et écriture 16 bits (PSD, TIFF, PNG), puis 32 bits flottants (HDR, EXR). Gros chantier, à prévoir avant ou juste après la 1.0.0. **16 bits fait le 15/11/2026, publié en 0.24.0** : Image > Mode > 8 / 16 bits, tramage vers 8 bits, réglages / filtres / fusion / géométrie en 16 bits, PNG / TIFF / PSD / RAW / .pixane en 16 bits ; les autres outils passent par un « pont » 8 bits limité à la zone changée. **32 bits fait le 15/11/2026, publié en 0.25.0** (essayé par chrypox : bon) : Image > Mode > 32 bits (HDR), EXR / HDR / TIFF 32 / .pixane, fusion, réglages, filtres, géométrie en 32 bits, Exposition 32 bits (Affichage), Virage HDR ; et les pinceaux (pinceau, gomme, tampon, retouche) dans la profondeur de l'image en 16 et 32 bits. Reste possible plus tard : PSD 32 bits, fusion de plusieurs expositions en HDR (Fusion HDR Pro de Photoshop).
 - **Vrai mode CMJN** (travailler directement en CMJN) : pas prévu ; Pixane exporte en CMJN depuis la 0.5.0.
 - **Cartes AMD** (09/11/2026) : pas prévues pour l'instant (moteur et réglages faits pour NVIDIA / CUDA). Possible plus tard avec ComfyUI + ROCm sous Windows (Radeon RX 7000 / 9000), mais il faudrait une carte AMD pour tout essayer.
-  Précisé le 13/12/2026 (accord de Christophe : pour plus tard) : un seul installateur, qui reconnaît la carte ; ComfyUI portable AMD (ROCm, encore expérimental sous Windows) ; RX 9000 et certaines RX 7000 seulement, rien d'officiel trouvé pour les RX 6000 ; case « IA sur AMD (expérimental) » proposée aux seules cartes reconnues ; petit essai de calcul après l'installation, IA désactivée avec un message clair s'il échoue ; attention aux PC portables à deux cartes ; extensions (LaMa, GGUF, Upscale) et réglages de mémoire à essayer ; un ou deux testeurs avec une RX 7000 / 9000 avant de l'annoncer. Pixane Video passe déjà par DirectML (jamais essayé sur AMD).
-- **Éditeur de dégradé** (14/11/2026, demandé par Christophe) : fait, à essayer par Christophe : points de couleur et d'opacité, milieux, Inverser, dégradés tout prêts et enregistrés ; outil Dégradé et effet Incrustation dégradé ; points des dégradés PSD repris.
-- **Partir d'une proposition** (12/11/2026, demandé par Christophe ; fait le 14/11/2026, essayé par Christophe : fonctionne) : aujourd'hui « Autres propositions » repart toujours de l'original. Idée : bouton « Partir de celle-ci » dans la fenêtre des propositions : l'IA repart de la vignette choisie, même zone, avec un effacement partiel (glissière « Proche ↔ Libre », au milieu par défaut) : elle garde la forme générale et ne change que les détails. Nouvelles vignettes ajoutées à la liste (retour possible). Pour Agrandir, Remplir et Effacer. Limite : un gros défaut de forme ne se corrige qu'en poussant vers « Libre ».
+  Précisé le 13/12/2026 (accord de chrypox : pour plus tard) : un seul installateur, qui reconnaît la carte ; ComfyUI portable AMD (ROCm, encore expérimental sous Windows) ; RX 9000 et certaines RX 7000 seulement, rien d'officiel trouvé pour les RX 6000 ; case « IA sur AMD (expérimental) » proposée aux seules cartes reconnues ; petit essai de calcul après l'installation, IA désactivée avec un message clair s'il échoue ; attention aux PC portables à deux cartes ; extensions (LaMa, GGUF, Upscale) et réglages de mémoire à essayer ; un ou deux testeurs avec une RX 7000 / 9000 avant de l'annoncer. Pixane Video passe déjà par DirectML (jamais essayé sur AMD).
+- **Éditeur de dégradé** (14/11/2026, demandé par chrypox) : fait, à essayer par chrypox : points de couleur et d'opacité, milieux, Inverser, dégradés tout prêts et enregistrés ; outil Dégradé et effet Incrustation dégradé ; points des dégradés PSD repris.
+- **Partir d'une proposition** (12/11/2026, demandé par chrypox ; fait le 14/11/2026, essayé par chrypox : fonctionne) : aujourd'hui « Autres propositions » repart toujours de l'original. Idée : bouton « Partir de celle-ci » dans la fenêtre des propositions : l'IA repart de la vignette choisie, même zone, avec un effacement partiel (glissière « Proche ↔ Libre », au milieu par défaut) : elle garde la forme générale et ne change que les détails. Nouvelles vignettes ajoutées à la liste (retour possible). Pour Agrandir, Remplir et Effacer. Limite : un gros défaut de forme ne se corrige qu'en poussant vers « Libre ».

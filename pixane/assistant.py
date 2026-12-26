@@ -436,7 +436,7 @@ def _rpc_erreur(id_, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message}}
 
 
-# outils qui ne font que lire : permis pendant le calcul d'un autre outil (Christophe, 21/12/2026 : tout répondait
+# outils qui ne font que lire : permis pendant le calcul d'un autre outil (chrypox, 21/12/2026 : tout répondait
 # « occupé » pendant 2 à 8 minutes, même regarder l'image)
 LIBRES_PENDANT_CALCUL = {"clear_marks", "read_state", "view_image", "list_fonts", "list_adjustments", "view_proposal",
                          "cancel_proposals", "close_message"}

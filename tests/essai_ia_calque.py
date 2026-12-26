@@ -204,7 +204,7 @@ f._appliquer_resultat(doc, qimage_rgb(grand), "Agrandir",
                       lambda img: doc.etat_agrandi("Agrandir", img, (100, 50), nouveau_calque=False))
 verifier(tableau(doc.calques[0].image)[10, 10, 3] == 255, "ajout blanc d'Agrandir : bien présent (opaque)")
 
-# 10. texte blanc sur fond transparent (cas de Christophe) : l'IA le voit sur du sombre, mais rien de sombre
+# 10. texte blanc sur fond transparent (cas de chrypox) : l'IA le voit sur du sombre, mais rien de sombre
 # n'arrive sur l'image, ni dans la proposition montrée, ni dans le résultat posé (bords compris)
 from PIL import ImageDraw, ImageFilter, ImageFont
 from pixane.document import a_plat, qimage_rgba, vue_ia

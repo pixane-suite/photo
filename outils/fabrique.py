@@ -111,7 +111,7 @@ class Recette:
 
 
 # ---------------------------------------------------------------- pièces communes
-VERT = ("#232", "#353")      # ce que Christophe touche
+VERT = ("#232", "#353")      # ce que chrypox touche
 BLEU = ("#223", "#335")      # résultats
 
 def flux_commun(r, col, nb_images, texte="", denoise=1.0, steps=24):

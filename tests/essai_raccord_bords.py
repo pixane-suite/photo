@@ -1,5 +1,5 @@
 """Agrandir : bord abîmé proposé d'office. Un vrai cadre ou un bord flou est trouvé ; le haut d'un titre ne l'est pas
-(l'IA redessinait la bande et coupait les lettres : retours de Christophe, 12/12/2026). Sans moteur."""
+(l'IA redessinait la bande et coupait les lettres : retours de chrypox, 12/12/2026). Sans moteur."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

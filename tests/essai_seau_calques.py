@@ -1,6 +1,6 @@
 """Pot de peinture et calques : case « Tous les calques » décochée par défaut (comme Photoshop) : la zone est cherchée
 dans le calque choisi ; sur un calque vide, un clic remplit tout le calque. Cochée : d'après l'image visible.
-Cas de Christophe : fond rouge, pochette sur un autre calque, calque vide rempli, puis pochette supprimée : plus
+Cas de chrypox : fond rouge, pochette sur un autre calque, calque vide rempli, puis pochette supprimée : plus
 de trou. Usage : essai_seau_calques.py"""
 import os
 import sys

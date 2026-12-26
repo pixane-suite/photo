@@ -71,7 +71,7 @@ def dossier_programme() -> Path:
 
 def dans_le_programme(d: Path | str) -> bool:
     """Vrai si d est dans le dossier du programme : ce qu'on y range est effacé à la mise à jour suivante (arrivé
-    au traducteur de Christophe le 11/11/2026)."""
+    au traducteur de chrypox le 11/11/2026)."""
     try:
         return Path(d).resolve().is_relative_to(dossier_programme())
     except (OSError, ValueError):

@@ -1,6 +1,6 @@
 """Pendant un calcul, l'image reste consultable : zoom (roulette, Ctrl++ / Ctrl+-), déplacement (glisser), ajuster, Avant / après.
 Tout le reste de la fenêtre est bloqué : le résultat est calculé pour l'image telle qu'elle était au lancement.
-(Avant, la fenêtre « calcul en cours » bloquait tout : demande de Christophe, 12/12/2026.)"""
+(Avant, la fenêtre « calcul en cours » bloquait tout : demande de chrypox, 12/12/2026.)"""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt

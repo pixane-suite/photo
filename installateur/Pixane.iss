@@ -24,7 +24,7 @@
   #define NomVersion AppVersion
 #endif
 
-; ESSAIS SUR LE PC DE CHRISTOPHE : compiler avec /DEssai (identifiant et nom à part). Un essai fait avec le vrai
+; ESSAIS SUR LE PC DE CHRYPOX : compiler avec /DEssai (identifiant et nom à part). Un essai fait avec le vrai
 ; AppId puis désinstallé efface l'inscription de la vraie installation (registre, menu Démarrer, raccourci Bureau) :
 ; arrivé le 08/11/2026. L'essai a aussi son identifiant de barre des tâches : avec le même (chrypox.Pixane), sa
 ; désinstallation retirait l'épingle de Pixane de la barre des tâches (arrivé le 10/11/2026).
@@ -36,7 +36,7 @@
 AppId={{5D0E3B7A-2C41-4E8B-9F6A-0E55A1000001}
 #define CleDesinst "Software\Microsoft\Windows\CurrentVersion\Uninstall\{5D0E3B7A-2C41-4E8B-9F6A-0E55A1000001}_is1"
 AppName=Pixane Photo essai
-; l'essai n'écrit jamais dans les réglages de Pixane : il a effacé le dossier du traducteur choisi par Christophe
+; l'essai n'écrit jamais dans les réglages de Pixane : il a effacé le dossier du traducteur choisi par chrypox
 ; (le nettoyage après l'essai retirait la valeur, arrivé le 11/11/2026)
 #define CleReglages "Software\Pixane\Pixane-essais"
 #else
@@ -315,7 +315,7 @@ Root: HKA; Subkey: "Software\Classes\Chrypix.Projet"; Flags: deletekey; Check: C
 Root: HKA; Subkey: "Software\Classes\.chr"; ValueType: none; ValueName: ""; Flags: deletevalue; Check: ChrAssocie
 Root: HKA; Subkey: "Software\Classes\Pixane.Projet\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\Pixane.exe"" -m pixane ""%1"""; Tasks: associer
 ; Images : Pixane Photo proposé dans « Ouvrir avec » de l'Explorateur (sans devenir le programme par défaut ;
-; 22/12/2026, demandé par Christophe pour les SVG).
+; 22/12/2026, demandé par chrypox pour les SVG).
 Root: HKA; Subkey: "Software\Classes\Pixane.Image"; ValueType: string; ValueName: ""; ValueData: "{cm:TypeImage}"; Flags: uninsdeletekey; Tasks: associer
 Root: HKA; Subkey: "Software\Classes\Pixane.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\pixane.ico"; Tasks: associer
 Root: HKA; Subkey: "Software\Classes\Pixane.Image\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Pixane Photo"; Tasks: associer
@@ -352,7 +352,7 @@ Name: "{autodesktop}\{#NomRaccourci}"; Filename: "{app}\python\Pixane.exe"; Para
 Filename: "{app}\python\Pixane.exe"; Parameters: "-m pixane /brancher-assistants"; WorkingDir: "{app}"; StatusMsg: "{cm:BranchementAssistants}"; Tasks: assistantia; Check: not MiseAJour; Flags: runhidden waituntilterminated runasoriginaluser
 #endif
 ; Dernière page : une case par action, lancées dans l'ordre. Un téléchargement (moteur IA ou traducteur) attend que
-; sa fenêtre soit fermée ; ensuite Pixane s'ouvre si sa case « Lancer Pixane » est cochée (demandé par Christophe le
+; sa fenêtre soit fermée ; ensuite Pixane s'ouvre si sa case « Lancer Pixane » est cochée (demandé par chrypox le
 ; 14/11/2026 : en installation neuve avec le traducteur, Pixane s'ouvrait d'office, sans case).
 ; Moteur IA absent et licence acceptée : le téléchargeur (il télécharge aussi le traducteur s'il est choisi).
 Filename: "{app}\python\Pixane.exe"; Parameters: "{code:ParamsMoteur}"; WorkingDir: "{app}"; Description: "{cm:MoteurLancer}"; Check: InstallerMoteur; Flags: waituntilterminated postinstall skipifsilent runasoriginaluser

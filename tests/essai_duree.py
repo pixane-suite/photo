@@ -1,5 +1,5 @@
 """Temps écoulé / restant affiché pendant un calcul : un nombre à virgule (Agrandir en pleine définition) ne doit
-pas provoquer d'erreur (« Unknown format code 'd' for object of type 'float' », signalé par Christophe).
+pas provoquer d'erreur (« Unknown format code 'd' for object of type 'float' », signalé par chrypox).
 Usage : essai_duree.py"""
 import sys
 from pathlib import Path

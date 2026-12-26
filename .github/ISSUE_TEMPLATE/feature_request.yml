@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for your idea! You can also talk about it first in **Discussions → Ideas**, and check the [roadmap](https://github.com/georgeschris01/pixane/issues/1) to see what is already planned.
-        Merci pour votre idée ! Vous pouvez aussi en parler d'abord dans **Discussions → Ideas**, et regarder la [feuille de route](https://github.com/georgeschris01/pixane/issues/1) pour voir ce qui est déjà prévu.
+        Thanks for your idea! You can also talk about it first in **Discussions → Ideas**, and check the [roadmap](https://github.com/pixane-suite/photo/issues/1) to see what is already planned.
+        Merci pour votre idée ! Vous pouvez aussi en parler d'abord dans **Discussions → Ideas**, et regarder la [feuille de route](https://github.com/pixane-suite/photo/issues/1) pour voir ce qui est déjà prévu.
   - type: textarea
     id: what
     attributes:

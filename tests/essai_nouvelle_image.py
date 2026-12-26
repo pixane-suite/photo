@@ -75,7 +75,7 @@ verifier(d2.pixels() == (600, 1000), "rouvert sur le dernier format")
 d.deleteLater()
 d2.deleteLater()
 
-# 2 bis. fond et mode gardés avec le format (signalé par Christophe : fond transparent redevenu blanc)
+# 2 bis. fond et mode gardés avec le format (signalé par chrypox : fond transparent redevenu blanc)
 d = NouvelleImage(None, None, r)
 d.largeur.setValue(800)
 d.hauteur.setValue(800)

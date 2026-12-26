@@ -1,4 +1,4 @@
-"""Retours de Christophe du 29/11/2026 : texte redimensionné par son cadre, formes par points et à main levée, traits
+"""Retours de chrypox du 29/11/2026 : texte redimensionné par son cadre, formes par points et à main levée, traits
 visibles sur fond clair, affichage pixel pour pixel (interface à 85 %, 125 %), plantages du journal d'erreurs.
 Usage : essai_retours_29nov.py dossier_sortie   (le moteur n'est pas démarré)"""
 import os

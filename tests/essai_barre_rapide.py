@@ -32,7 +32,7 @@ defaut = [i for i in f.barre_rapide_defaut if i != barre_perso.SEPARATEUR]
 trouves = [i for i in defaut if barre_perso.trouver(f, i) is not None]
 verifier(len(defaut) == 17 and len(trouves) == len(defaut), f"barre par défaut : {len(trouves)} sur {len(defaut)}")
 nb_defaut = len(f.barre_rapide.actions())
-# une icône par commande des menus (Christophe, 10/12/2026), cachée dans les menus
+# une icône par commande des menus (chrypox, 10/12/2026), cachée dans les menus
 from PySide6.QtGui import QAction, QImage, QPainter, QColor
 f._appliquer_theme()
 commandes = [a for a in f.findChildren(QAction) if a.objectName() and a.menu() is None

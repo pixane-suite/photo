@@ -1,4 +1,4 @@
-"""Une seule fenêtre de Pixane Photo pour ouvrir des fichiers (22/12/2026, signalé par Christophe) : un double-clic sur
+"""Une seule fenêtre de Pixane Photo pour ouvrir des fichiers (22/12/2026, signalé par chrypox) : un double-clic sur
 un .piximg (ou une image associée) quand Pixane Photo est déjà ouvert l'ouvre dans un nouvel onglet de la fenêtre
 ouverte, au lieu de lancer une deuxième session. Lancé sans fichier (raccourci), Pixane Photo s'ouvre comme avant.
 

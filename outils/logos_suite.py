@@ -76,7 +76,7 @@ def logo(idee, nom):
     return svg(defs, FOND + BORD + corps)
 
 
-TAILLE_SYMBOLE = 2.0          # choisie par Christophe le 15/11/2026 (idée C, symbole 2 fois plus grand)
+TAILLE_SYMBOLE = 2.0          # choisie par chrypox le 15/11/2026 (idée C, symbole 2 fois plus grand)
 
 
 def logo_final(nom: str, petit: bool = False) -> tuple[str, str]:

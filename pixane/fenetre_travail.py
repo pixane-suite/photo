@@ -1,5 +1,5 @@
 """Fenêtres de travail (propositions, réglages, filtres, listes…) : boutons réduire / agrandir / fermer.
-Windows n'en met pas d'office sur une fenêtre liée à une autre (demande de Christophe, 12/12/2026)."""
+Windows n'en met pas d'office sur une fenêtre liée à une autre (demande de chrypox, 12/12/2026)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt, QTimer

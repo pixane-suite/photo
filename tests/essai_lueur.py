@@ -1,4 +1,4 @@
-"""Lueur autour des lettres (Effacer, Récupérer le fond) : retours de Christophe, 12/12/2026. Sans moteur."""
+"""Lueur autour des lettres (Effacer, Récupérer le fond) : retours de chrypox, 12/12/2026. Sans moteur."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

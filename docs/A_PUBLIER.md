@@ -1,13 +1,13 @@
 # À publier — changements depuis la dernière publication
 
-Carnet tenu à chaque modification (consigne de Christophe, 11/11/2026) : on ne publie que quand il le dit, après
+Carnet tenu à chaque modification (consigne de chrypox, 11/11/2026) : on ne publie que quand il le dit, après
 plusieurs modifications. Ce jour-là, tout ce qui est listé ici sert à mettre à jour le README, les notes de version,
 etc. ; puis le carnet est vidé (en gardant la « Dernière publication » à jour).
 
 **Dernière publication : 0.37.0** (23/12/2026, GitHub pixane-suite/photo v0.37.0, version normale, signée : pixane-maj.json + .sig).
-Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié) : publication après les tests de Christophe.
+Installateur normal **0.38.0** fabriqué le 25/12/2026 (pas signé, pas publié) : publication après les tests de chrypox.
 
-**À faire avec la 0.38.0 (rappel demandé par Christophe, 25/12/2026)** : ouvrir le wiki de Pixane Photo (l'activer, Christophe crée
+**À faire avec la 0.38.0 (rappel demandé par chrypox, 25/12/2026)** : ouvrir le wiki de Pixane Photo (l'activer, chrypox crée
 la 1re page, pages de `outils/wiki.py`, puis README court).
 
 ## Nouveautés

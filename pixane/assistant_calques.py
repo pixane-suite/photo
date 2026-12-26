@@ -1,4 +1,4 @@
-"""Outils de l'assistant IA, suite de assistant_outils.py (demande de Christophe du 21/12/2026) : transformer un calque
+"""Outils de l'assistant IA, suite de assistant_outils.py (demande de chrypox du 21/12/2026) : transformer un calque
 (comme Ctrl+T), taille de la zone de travail, modifier un texte, polices, importer une image comme calque, copier un
 calque vers une autre image, formes simples, Agrandir et Remplir (IA). Chaque changement passe par les mêmes
 fonctions que les menus : il est dans l'historique (Ctrl+Z) et dans le panneau « Changements de l'assistant »."""
