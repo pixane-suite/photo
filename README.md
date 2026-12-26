@@ -17,10 +17,10 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 ## Ce que Pixane Photo sait faire
 
 **Retouche par IA** (plusieurs propositions à chaque fois : vous choisissez la meilleure, comme dans Photoshop ; l'IA travaille sur le calque choisi, et lui seul ; le résultat y va, sans déborder de la sélection, ou dans un nouveau calque si vous préférez ; Annuler remet tout comme avant)
-- **Effacer** un objet : on peint dessus, l'IA le fait disparaître et reconstruit le fond
+- **Effacer** un objet : on peint dessus, l'IA le fait disparaître et reconstruit le fond ; pour un titre, **« Seulement les lettres »** : le vêtement ou le visage derrière n'est pas réinventé
 - **Remplir** une zone : l'IA invente ce qui va le mieux à cet endroit (avec ou sans texte)
-- **Agrandir l'image** au-delà de ses bords (outpaint) : l'IA prolonge le décor, à la taille de la photo, raccordé sans couture visible et sans personnage inventé (case pour en accepter) ; elle refait aussi les bords abîmés (liseré, cadre, bord flou, détectés d'office) ; pour un fond uni, une proposition « Fond prolongé » sans IA ; une **description** facultative guide ce qui est ajouté (l'IA peut l'écrire elle-même)
-- **Upscale** : augmenter la définition (×1,5 à ×4), en version rapide ou plus nette (détails redessinés)
+- **Agrandir l'image** au-delà de ses bords (outpaint) : l'IA prolonge le décor, à la taille de la photo, raccordé sans couture visible et sans personnage inventé (case pour en accepter) ; elle refait aussi les bords abîmés (liseré, cadre, bord flou, détectés d'office) ; pour un fond uni, une proposition « Fond prolongé » sans IA ; une **description** facultative guide ce qui est ajouté (l'IA peut l'écrire elle-même) ; 1 à 3 propositions au choix, **mélanger** deux propositions, ou **Fond seul** sans IA
+- **Upscale** : augmenter la définition (×1,5 à ×4), en version rapide ou plus nette (détails redessinés) ; petits visages protégés
 - **Partir de celle-ci** : une proposition presque bonne ? L'IA en fait des variantes (réglage Proche ↔ Libre), au lieu de tout recommencer
 - **Supprimer** (J) : un coup de pinceau sur un petit défaut (fil, tache, poussière), il disparaît au lâcher ; **Effacer d'un clic** : un clic sur un objet suffit
 - **Fond propre** (uni, dégradé, grain) : effacé **sans aucune trace**, halo des lettres compris, avec la proposition « Fond uni » sans IA
@@ -36,7 +36,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Récupérer le fond** (Qwen-Image-Edit, module facultatif) : enlève un objet ou une personne et retrouve ce qu'il cachait, ombre au sol comprise ; **sans sélection** : l'IA repère le texte, les personnes et les objets, vous cochez ce qu'il faut enlever
 - **Visages** : **restaurer les visages flous** (GFPGAN), **fluidité des visages** (yeux, visage, nez, sourire), **retouche du visage** (sourire, regard, âge…) et **maquillage**
 - **Changer les vêtements**, **nouveau fond** (12 décors ou votre description, ou une autre photo), **recadrage conseillé** (règle des tiers, carré, 4:5, 16:9)
-- Durée de chaque calcul **mesurée sur votre PC** et affichée
+- Durée de chaque calcul **mesurée sur votre PC** et affichée ; **avant / après** utilisable pendant le calcul
 
 **Sélection**
 - Rectangle, ellipse, lasso (libre, par points, **magnétique**), pinceau et gomme de sélection ; ajouter / retirer avec Maj / Alt ; **masque rapide** (Maj+Q)
@@ -50,7 +50,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - Les pixels qui dépassent de la feuille sont gardés (**Tout faire apparaître**)
 - **17 modes de fusion**, **masques de calque**, **masque d'écrêtage** (une photo dans les lettres d'un texte), **groupes**, **calques de réglage** et **calques de remplissage** (couleur, dégradé, motif) modifiables à tout moment
 - **Harmoniser avec l'arrière-plan** : un objet collé prend la lumière de la photo
-- **Styles de calque** non destructifs : ombre portée (dont ombre réaliste), ombre au sol en perspective, ombre interne, lueurs, contours multiples, biseau, incrustations couleur, dégradé (plusieurs couleurs) et motif ; 24 styles tout prêts (dont **texte 3D**), styles enregistrés ; **extrusion 3D**
+- **Styles de calque** non destructifs : ombre portée (dont ombre réaliste), ombre au sol en perspective, ombre interne, lueurs, contours multiples, biseau, incrustations couleur, dégradé (plusieurs couleurs) et motif ; 24 styles tout prêts (dont **texte 3D**), styles enregistrés ; **extrusion 3D** ; **Matière 3D** (pierre, métal, or, bois…)
 - **Objet dynamique** : réglages et filtres modifiables après coup sur un calque, pixels d'origine gardés quand on le déplace, l'agrandit ou le tourne
 
 **Outils**
@@ -64,7 +64,7 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 - **Pinceaux de retouche** : Densité − / +, Éponge, Goutte d'eau, Netteté, Doigt, Pinceau d'historique
 - **Texte modifiable, comme dans Photoshop** : police, taille, couleur, contour, ombre, fond, rotation, crénage, casse, exposant, ligatures, texte en cadre (justifié, césure), texte vertical, **déformation** (arc, drapeau, vague…), **texte sur un tracé**, **style par lettre**, glyphes, styles de texte
 - **Orthographe** (français, anglais) et **rechercher / remplacer** dans les textes ; **ajouter une police** (.ttf, .otf ou .zip)
-- **Récupérer un lettrage** : un titre ou un logo de l'image devient un calque vectoriel net à toutes les tailles ; **calques SVG** gardés vectoriels
+- **Récupérer un lettrage** : un titre ou un logo de l'image devient un calque vectoriel net à toutes les tailles ; **calques SVG** gardés vectoriels ; **copier la matière d'un logo** (chrome, or, craie…) sur un autre texte, sans IA
 - **Marque** : entourer un défaut, avec une note, pour le montrer à l'assistant IA
 - **Trouver une police semblable** : on sélectionne les lettres d'un titre, Windows lit les lettres, Pixane Photo cherche parmi les polices installées (et, si vous le voulez, 1 960 polices gratuites Google Fonts) celles qui lui ressemblent le plus
 - Règles, repères, grille et magnétisme ; panneau **Nuancier** (.aco Photoshop, .gpl GIMP)

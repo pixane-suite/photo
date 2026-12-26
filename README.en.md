@@ -17,10 +17,10 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 ## What Pixane Photo can do
 
 **AI retouching** (several proposals each time: you pick the best one, as in Photoshop; the AI works on the chosen layer only; the result goes there, without spilling outside the selection, or into a new layer if you prefer; Undo puts everything back)
-- **Erase** an object: paint over it, the AI removes it and rebuilds the background
+- **Erase** an object: paint over it, the AI removes it and rebuilds the background; for a title, **"Only the letters"**: the clothes or the face behind are not reinvented
 - **Fill** an area: the AI invents what fits best in that spot (with or without a prompt)
-- **Expand the image** beyond its edges (outpaint): the AI extends the scenery, at the size of the photo, joined without a visible seam and without invented characters (a box lets you accept them); it also redraws damaged edges (border line, frame, blurred edge, detected automatically); for a plain background, an “Extended background” proposal without AI; an optional **description** guides what is added (the AI can write it itself)
-- **Upscale**: increase the resolution (×1.5 to ×4), fast or sharper (details redrawn)
+- **Expand the image** beyond its edges (outpaint): the AI extends the scenery, at the size of the photo, joined without a visible seam and without invented characters (a box lets you accept them); it also redraws damaged edges (border line, frame, blurred edge, detected automatically); for a plain background, an “Extended background” proposal without AI; an optional **description** guides what is added (the AI can write it itself); 1 to 3 proposals, **mix** two proposals, or **Background only** without AI
+- **Upscale**: increase the resolution (×1.5 to ×4), fast or sharper (details redrawn); small faces protected
 - **Start from this one**: an option that is almost right? The AI makes variations of it (Close ↔ Free setting), instead of starting over
 - **Remove** (J): one brush stroke on a small defect (wire, spot, dust), it disappears on release; **One-click erase**: one click on an object is enough
 - **Clean background** (plain, gradient, grain): erased **without any trace**, halo around letters included, with the “Plain background” option made without AI
@@ -36,7 +36,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Recover the background** (Qwen-Image-Edit, optional module): removes an object or a person and recovers what it hid, ground shadow included; **without a selection**: the AI finds the text, people and objects, you tick what to remove
 - **Faces**: **restore blurry faces** (GFPGAN), **face liquify** (eyes, face, nose, smile), **face retouch** (smile, gaze, age…) and **make-up**
 - **Change clothes**, **new background** (12 settings or your description, or another photo), **suggested crop** (rule of thirds, square, 4:5, 16:9)
-- Time of each calculation **measured on your PC** and shown
+- Time of each calculation **measured on your PC** and shown; **before / after** usable during the calculation
 
 **Selection**
 - Rectangle, ellipse, lasso (freehand, polygonal, **magnetic**), selection brush and eraser; add / subtract with Shift / Alt; **quick mask** (Shift+Q)
@@ -64,7 +64,7 @@ Free photo editor for Windows, with artificial intelligence retouching **that ru
 - **Retouching brushes**: Dodge / Burn, Sponge, Blur, Sharpen, Smudge, History brush
 - **Editable text, as in Photoshop**: font, size, colour, outline, shadow, background, rotation, kerning, case, superscript, ligatures, text in a frame (justified, hyphenation), vertical text, **warp** (arc, flag, wave…), **text on a path**, **per-letter style**, glyphs, text styles
 - **Spelling** (French, English) and **find / replace** in texts; **add a font** (.ttf, .otf or .zip)
-- **Recover a lettering**: a title or a logo of the image becomes a vector layer, sharp at any size; **SVG layers** kept vector; **3D extrusion** layer style
+- **Recover a lettering**: a title or a logo of the image becomes a vector layer, sharp at any size; **SVG layers** kept vector; **3D extrusion** layer style; **copy the material of a logo** (chrome, gold, chalk…) onto another text, without AI; **3D material** layer style (stone, metal, gold, wood…)
 - **Mark**: outline a defect, with a note, to show it to the AI assistant
 - **Find a similar font**: select the letters of a title, Windows reads the letters, Pixane Photo searches the installed fonts (and, if you wish, 1,960 free Google Fonts) for the ones that look most like it
 - Rulers, guides, grid and snapping; **Swatches** panel (Photoshop .aco, GIMP .gpl)
