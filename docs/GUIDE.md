@@ -171,7 +171,9 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   où elle sera vue : vignette d'une médiathèque comme Emby ou Plex, liste de vidéos, pochette, ou une autre taille ;
   un nom d'artiste trop petit s'y voit tout de suite, et l'aperçu suit chaque changement).
 - **Écran d'accueil** : sans photo ouverte, *Nouvelle image*, *Ouvrir*, *Depuis le presse-papiers* et les fichiers
-  récents en vignettes (un clic l'ouvre).
+  récents en vignettes, jusqu'à 100 (un clic l'ouvre, la molette fait défiler). En haut, la ligne **Favoris et plus
+  utilisés** : les favoris (★), puis les projets .piximg ouverts le plus souvent. Clic droit sur une vignette : *Ajouter
+  aux favoris*, *Enlever de cet écran* (le fichier n'est pas touché).
 - **Rechercher une commande** (Édition, **Ctrl+F**) : tapez quelques lettres (« flou », « pivoter droite »,
   « lasso ») ; toutes les commandes des menus et les outils qui correspondent ; Entrée lance la commande choisie.
 - **Raccourcis clavier…** (Édition, Ctrl+Alt+K) : changez le raccourci de n'importe quelle commande ou outil. Un
@@ -244,7 +246,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
   le travail. Rétablir (ou le bouton suivant) refait le geste défait.
 - **Panneau Historique** (onglet à côté de « Calques ») : la liste des étapes. Un clic sur une étape revient à ce
   moment-là ; un clic sur une étape plus bas refait les suivantes. Une nouvelle retouche efface les étapes « en avance ».
-- **Fichier > Fichiers récents** : les 10 dernières images ouvertes ou enregistrées (*Effacer la liste* pour la vider).
+- **Fichier > Fichiers récents** : les 10 dernières images ouvertes ou enregistrées ; l'écran d'accueil en montre jusqu'à 100 (*Effacer la liste* pour la vider).
 - **Plusieurs photos à la fois** : *Ouvrir* accepte plusieurs fichiers d'un coup (Ctrl+clic ou Maj+clic dans la
   fenêtre), et on peut en glisser plusieurs sur Pixane Photo. Chaque photo a son **onglet** et son propre **Annuler**
   (Ctrl+Z ne touche que la photo affichée). Changer de photo : clic sur l'onglet, **Ctrl+Tab** / **Ctrl+Maj+Tab**.

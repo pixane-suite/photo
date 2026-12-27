@@ -162,7 +162,9 @@ left, the chosen page on the right (the window opens again on the last section s
   such as Emby or Plex, video list, cover, or another size; an artist name that is too small shows at once, and the
   preview follows every change).
 - **Start screen**: with no photo open, *New image*, *Open*, *From the clipboard* and the recent files as thumbnails
-  (one click opens it).
+  (up to 100; one click opens it, the wheel scrolls). At the top, the **Favourites and most used** row: favourites (★),
+  then the .piximg projects you open most often. Right-click a thumbnail: *Add to favourites*, *Remove from this
+  screen* (the file is not touched).
 - **Search a command** (Edit, **Ctrl+F**): type a few letters ("blur", "rotate right", "lasso"); all the matching
   menu commands and tools; Enter runs the chosen command.
 - **Keyboard shortcuts…** (Edit, Ctrl+Alt+K): change the shortcut of any command or tool. A shortcut already taken is
@@ -232,7 +234,7 @@ left, the chosen page on the right (the window opens again on the last section s
   forward button) redoes the undone gesture.
 - **History panel** (tab next to "Layers"): the list of steps. Click a step to go back to that moment; click a step
   further down to redo the next ones. A new edit discards the steps "ahead".
-- **File > Recent files**: the last 10 images opened or saved (*Clear the list* empties it).
+- **File > Recent files**: the last 10 images opened or saved; the start screen shows up to 100 (*Clear the list* empties it).
 - **Several photos at once**: *Open* accepts several files at a time (Ctrl+click or Shift+click in the dialog),
   and several files can be dropped on Pixane Photo. Each photo has its own **tab** and its own **Undo** (Ctrl+Z only
   affects the photo shown). Switch photos: click the tab, **Ctrl+Tab** / **Ctrl+Shift+Tab**. **File > Close photo**

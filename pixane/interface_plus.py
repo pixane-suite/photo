@@ -397,6 +397,8 @@ def apercu_fichier(chemin: str, largeur: int, hauteur: int) -> QImage:
 class Accueil(QWidget):
     """Sans photo ouverte : Nouvelle image, Ouvrir, Coller, et les derniers fichiers en vignettes."""
     ouvrir_fichier = Signal(str)
+    lue = Signal(str, float, QImage)                  # vignette lue dans le fil : fichier, date (-1 : absent), image
+    completes = Signal(list)
 
     def __init__(self, fenetre):
         super().__init__(fenetre.canevas)
@@ -421,38 +423,181 @@ class Accueil(QWidget):
         boutons.addStretch(1)
         lay.addLayout(boutons)
         lay.addSpacing(16)
+        self.titre_preferes = QLabel(tr("Favoris et plus utilisés"))
+        self.preferes = self._grille()                # une seule rangée : favoris, puis projets ouverts le plus souvent
+        self.preferes.setWrapping(False)
+        self.preferes.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.preferes.setFixedHeight(150 + self.preferes.horizontalScrollBar().sizeHint().height() + 6)
         self.titre_recents = QLabel(tr("Fichiers récents"))
-        self.titre_recents.setObjectName("discret")
-        lay.addWidget(self.titre_recents)
-        self.recents = QListWidget()
-        self.recents.setViewMode(QListWidget.IconMode)
-        self.recents.setIconSize(QSize(150, 110))
-        self.recents.setGridSize(QSize(180, 150))
-        self.recents.setResizeMode(QListWidget.Adjust)
-        self.recents.setMovement(QListWidget.Static)
-        self.recents.setWordWrap(True)
-        self.recents.setFrameShape(QListWidget.NoFrame)
-        self.recents.itemActivated.connect(lambda it: self.ouvrir_fichier.emit(it.data(Qt.UserRole)))
-        self.recents.itemClicked.connect(lambda it: self.ouvrir_fichier.emit(it.data(Qt.UserRole)))
-        lay.addWidget(self.recents, 1)
-        self._liste = None
+        self.recents = self._grille()
+        self._grilles = ((self.titre_preferes, self.preferes), (self.titre_recents, self.recents))
+        for t, g in self._grilles:
+            t.setObjectName("discret")
+            lay.addWidget(t)
+            lay.addWidget(g, 1 if g is self.recents else 0)
+        self._liste = self._liste_preferes = None
+        self._vues: dict[str, tuple] = {}             # fichier : (date, vignette ou None), gardées d'une fois à l'autre
+        self._a_jour: set[str] = set()                # fichiers vérifiés depuis le dernier remplissage
+        self._en_cours = ""
+        self.lue.connect(self._recevoir)
+        self.completes.connect(self._completer)
         self.setAcceptDrops(False)                    # glisser une photo : c'est la fenêtre qui l'ouvre
 
-    def remplir(self):
-        liste = [c for c in self.f._recents() if Path(c).exists()][:12]
-        if liste == self._liste:
-            return
-        self._liste = liste
-        self.recents.clear()
-        self.titre_recents.setVisible(bool(liste))
+    def _grille(self) -> QListWidget:
+        g = QListWidget()
+        g.setViewMode(QListWidget.IconMode)
+        g.setIconSize(QSize(150, 110))
+        g.setGridSize(QSize(180, 150))
+        g.setResizeMode(QListWidget.Adjust)
+        g.setMovement(QListWidget.Static)
+        g.setWordWrap(True)
+        g.setFrameShape(QListWidget.NoFrame)
+        g.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        g.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        g.itemActivated.connect(lambda it: self.ouvrir_fichier.emit(it.data(Qt.UserRole)))
+        g.itemClicked.connect(lambda it: self.ouvrir_fichier.emit(it.data(Qt.UserRole)))
+        for b in (g.verticalScrollBar(), g.horizontalScrollBar()):
+            b.valueChanged.connect(lambda _v: self._suivante())
+        g.setContextMenuPolicy(Qt.CustomContextMenu)
+        g.customContextMenuRequested.connect(lambda p, g=g: self._menu(g, p))
+        return g
+
+    def _menu(self, g: QListWidget, p):
+        it = g.itemAt(p)
+        if it is not None:
+            self.menu_fichier(it.data(Qt.UserRole)).exec(g.viewport().mapToGlobal(p))
+
+    def menu_fichier(self, chemin: str) -> QMenu:
+        m = QMenu(self)
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        m.addAction(tr("Ouvrir"), lambda: self.ouvrir_fichier.emit(chemin))
+        favori = chemin in self.f._favoris()
+        m.addAction(tr("Enlever des favoris") if favori else tr("Ajouter aux favoris"),
+                    lambda: (self.f._regler_favori(chemin, not favori), self.remplir()))
+        m.addAction(tr("Enlever de cet écran"), lambda: (self.f._oublier_fichier(chemin), self.remplir()))
+        return m
+
+    def _poser(self, titre: QLabel, g: QListWidget, liste: list[str], favoris=()):
+        g.clear()
+        for w in (titre, g) if g is self.preferes else (titre,):
+            w.setVisible(bool(liste))
+        vide = QPixmap(150, 110)
+        vide.fill(Qt.transparent)
         for chemin in liste:
-            it = QListWidgetItem(Path(chemin).name)
+            it = QListWidgetItem(("★ " if chemin in favoris else "") + Path(chemin).name)
             it.setData(Qt.UserRole, chemin)
             it.setToolTip(chemin)
-            img = apercu_fichier(chemin, 150, 110)
-            if not img.isNull():
-                it.setIcon(QPixmap.fromImage(img))
-            self.recents.addItem(it)
+            it.setIcon(self._vues.get(chemin, (0, None))[1] or vide)
+            g.addItem(it)
+
+    def remplir(self):
+        """Appelé souvent (minuteur) : aucun accès au disque ici ; les fichiers sont regardés dans un fil à part."""
+        liste, favoris = self.f._recents(), self.f._favoris()
+        preferes = favoris + [c for c in self.f._plus_utilises() if c not in favoris]
+        if liste == self._liste and (preferes, len(favoris)) == self._liste_preferes:
+            return
+        self._liste, self._liste_preferes = liste, (preferes, len(favoris))
+        self._a_jour.clear()
+        self._poser(self.titre_preferes, self.preferes, preferes, favoris)
+        self._poser(self.titre_recents, self.recents, liste)
+        if not self.f.reglages.value("recents_completes", False, bool):
+            self.f.reglages.setValue("recents_completes", True)
+            if len(liste) >= 10:                      # l'ancienne liste s'arrêtait à 10 : une seule fois
+                self._lancer(self._chercher_projets, list(liste))
+        QTimer.singleShot(0, self._suivante)          # une fois les vignettes placées
+
+    def _lancer(self, fonction, *args):
+        import threading
+
+        def fil():
+            try:
+                fonction(*args)
+            except RuntimeError:                      # fenêtre fermée entre-temps
+                pass
+        threading.Thread(target=fil, daemon=True, name="vignettes").start()
+
+    def _suivante(self):
+        """Une vignette à la fois, seulement celles qu'on voit (et la rangée d'après)."""
+        if self._en_cours or not self.isVisible():
+            return
+        for _t, g in self._grilles:
+            if not g.isVisible():
+                continue
+            vue = g.viewport().rect().adjusted(0, 0, 0, 150)
+            for i in range(g.count()):
+                it = g.item(i)
+                chemin = it.data(Qt.UserRole)
+                if chemin in self._a_jour:
+                    continue
+                r = g.visualItemRect(it)
+                if r.top() > vue.bottom() or r.left() > vue.right() + 180:
+                    if r.top() > vue.bottom():
+                        break
+                    continue
+                if r.intersects(vue):
+                    self._en_cours = chemin
+                    self._lancer(self._lire, chemin, self._vues.get(chemin, (0, None))[0])
+                    return
+
+    def _lire(self, chemin: str, connue: float):      # dans le fil
+        try:
+            date = Path(chemin).stat().st_mtime
+        except OSError:
+            self.lue.emit(chemin, -1.0, QImage())
+            return
+        img = QImage()
+        if date != connue:
+            try:
+                img = apercu_fichier(chemin, 150, 110)
+            except Exception:                         # fichier abîmé : pas de vignette
+                pass
+        self.lue.emit(chemin, date, img)
+
+    def _recevoir(self, chemin: str, date: float, img: QImage):
+        self._en_cours = ""
+        self._a_jour.add(chemin)
+        if date >= 0 and not img.isNull():
+            self._vues[chemin] = (date, QPixmap.fromImage(img))
+        for t, g in self._grilles:
+            for i in range(g.count()):
+                it = g.item(i)
+                if it.data(Qt.UserRole) != chemin:
+                    continue
+                if date < 0:                          # effacé, ou disque débranché : pas montré (mais gardé dans la liste)
+                    g.takeItem(i)
+                    if not g.count():
+                        t.hide()
+                        g.setVisible(g is self.recents)
+                elif not img.isNull():
+                    it.setIcon(self._vues[chemin][1])
+                break
+        QTimer.singleShot(0, self._suivante)
+
+    def _chercher_projets(self, liste: list):         # dans le fil
+        connus = {c.lower() for c in liste}
+        trouves = []
+        for d in dict.fromkeys(str(Path(c).parent) for c in liste):
+            try:
+                for f in Path(d).glob("*.piximg"):
+                    if str(f).lower() not in connus:
+                        trouves.append((f.stat().st_mtime, str(f)))
+            except OSError:
+                continue
+        self.completes.emit([c for _d, c in sorted(trouves, reverse=True)])
+
+    def _completer(self, plus: list):
+        liste = self.f._recents()
+        connus = {c.lower() for c in liste}
+        self.f.reglages.setValue("recents", (liste + [c for c in plus if c.lower() not in connus])[:self.f.RECENTS_MAX])
+        self.remplir()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        QTimer.singleShot(0, self._suivante)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        QTimer.singleShot(0, self._suivante)
 
     def placer(self):
         self.setGeometry(self.parentWidget().rect())
@@ -768,7 +913,7 @@ class InterfacePlusMixin:
             except (ValueError, TypeError):
                 pass
         self.accueil = Accueil(self)
-        self.accueil.ouvrir_fichier.connect(self.charger)
+        self.accueil.ouvrir_fichier.connect(self._ouvrir_recent)
         self._minuteur_interface = QTimer(self)
         self._minuteur_interface.setInterval(300)
         self._minuteur_interface.timeout.connect(self._maj_accueil)

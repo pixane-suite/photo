@@ -2965,5 +2965,9 @@
  "La taille est limitée à {n} pixels par côté.": "The size is limited to {n} pixels per side.",
  "Il faudrait environ {go} Go de mémoire.": "It would need about {go} GB of memory.",
  "Image trop grande": "Image too large",
- "{l} × {h} pixels : c'est trop grand.": "{l} × {h} pixels: this is too large."
+ "{l} × {h} pixels : c'est trop grand.": "{l} × {h} pixels: this is too large.",
+ "Favoris et plus utilisés": "Favourites and most used",
+ "Ajouter aux favoris": "Add to favourites",
+ "Enlever des favoris": "Remove from favourites",
+ "Enlever de cet écran": "Remove from this screen"
 }

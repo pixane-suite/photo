@@ -2720,6 +2720,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
             return
         self.reglages.setValue("dossier", str(Path(chemin).parent))
         self._ajouter_recent(chemin)
+        self._compter_ouverture(chemin)
         self.noter_fichier(doc, date)
         self._installer_document(doc)
 
@@ -3157,6 +3158,8 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.doc.modifie = True
         self._actualiser()
 
+    RECENTS_MAX = 100                                 # page d'accueil ; le menu en montre 10
+
     def _recents(self) -> list[str]:
         v = self.reglages.value("recents", [])
         return [v] if isinstance(v, str) else list(v or [])
@@ -3164,12 +3167,54 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def _ajouter_recent(self, chemin: str):
         chemin = str(Path(chemin))
         liste = [chemin] + [c for c in self._recents() if c.lower() != chemin.lower()]
-        self.reglages.setValue("recents", liste[:10])
+        self.reglages.setValue("recents", liste[:self.RECENTS_MAX])
+
+    # Projets ouverts le plus souvent et favoris de l'écran d'accueil
+    def _ouvertures(self) -> dict:
+        if getattr(self, "_ouv", None) is None:
+            try:
+                d = json.loads(self.reglages.value("ouvertures", "{}"))
+                self._ouv = {str(c): int(n) for c, n in d.items()}
+            except (ValueError, TypeError, AttributeError):
+                self._ouv = {}
+        return self._ouv
+
+    def _garder_ouvertures(self):
+        self.reglages.setValue("ouvertures", json.dumps(self._ouvertures(), ensure_ascii=False))
+
+    def _compter_ouverture(self, chemin: str):
+        if Path(chemin).suffix.lower() != ".piximg":
+            return
+        d, chemin = self._ouvertures(), str(Path(chemin))
+        n = d.pop(chemin, 0) + 1                      # remis à la fin : à nombre égal, le dernier ouvert passe devant
+        d[chemin] = n
+        while len(d) > 300:                           # le moins ouvert, le plus ancien (jamais celui-ci)
+            d.pop(min((c for c in d if c != chemin), key=d.get))
+        self._garder_ouvertures()
+
+    def _plus_utilises(self) -> list[str]:
+        """Les 12 projets les plus ouverts, à partir de deux fois."""
+        d = self._ouvertures()
+        return sorted((c for c in reversed(d) if d[c] >= 2), key=d.get, reverse=True)[:12]
+
+    def _favoris(self) -> list[str]:
+        v = self.reglages.value("favoris_accueil", [])
+        return [v] if isinstance(v, str) else list(v or [])
+
+    def _regler_favori(self, chemin: str, oui: bool):
+        self.reglages.setValue("favoris_accueil", [c for c in self._favoris() if c != chemin] + ([chemin] if oui else []))
+
+    def _oublier_fichier(self, chemin: str):
+        """Plus montré sur l'écran d'accueil (le fichier n'est pas touché)."""
+        self._regler_favori(chemin, False)
+        self.reglages.setValue("recents", [c for c in self._recents() if c != chemin])
+        if self._ouvertures().pop(chemin, None) is not None:
+            self._garder_ouvertures()
 
     def _remplir_recents(self):
         m = self.m_recents
         m.clear()
-        liste = self._recents()
+        liste = self._recents()[:10]
         if not liste:
             a = m.addAction(tr("(aucun)"))
             a.setEnabled(False)

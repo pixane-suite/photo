@@ -9,13 +9,15 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 
 ## Nouveautés
 
+- **Écran d'accueil** : les 100 derniers fichiers en vignettes (10 avant), à faire défiler ; les projets déjà rangés à côté complètent la liste.
+  En haut, une ligne « Favoris et plus utilisés » (clic droit sur une vignette pour les favoris).
 - **Fichier d'un autre logiciel** (.xcf, .ai, .psb, .abr, .atn…) ouvert ou glissé : un message explique quoi faire, à la place d'une erreur
   technique.
 - Guide (Astuces), questions et astuce pendant les calculs, FR / EN : fichiers d'autres logiciels (Adobe, GIMP, Krita, DaVinci Resolve…) qui marchent ou non.
 
 ## Optimisations
 
-(rien pour l'instant)
+- Écran d'accueil : les vignettes sont lues en arrière-plan, la fenêtre ne se fige plus sur un disque lent ou réseau.
 
 ## Corrections
 
