@@ -160,7 +160,7 @@ rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur la d
 ### Panneaux, espaces de travail et confort
 - **Panneaux déplaçables** : attrapez un panneau par son titre pour le poser sur un autre bord, le laisser flottant
   ou le ranger en onglet avec un autre ; la petite croix le ferme. Menu **Fenêtre** : chaque panneau se montre ou se
-  cache ; *Verrouiller les panneaux* les fige. La disposition est retrouvée au prochain démarrage.
+  cache ; *Verrouiller les panneaux* les fige. La disposition est retrouvée au prochain démarrage, même après un arrêt brutal.
 - **Espaces de travail** (Fenêtre > Espace de travail) : *Essentiel*, *Retouche photo* (IA, Calques, Info,
   Navigateur), *Peinture* (Calques, Nuancier, Navigateur) ; *Enregistrer l'espace actuel…* garde votre disposition
   sous un nom ; *Revenir à la disposition d'origine*.

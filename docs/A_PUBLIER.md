@@ -19,4 +19,4 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 
 ## Corrections
 
-(rien pour l'instant)
+- La place de la fenêtre et des panneaux est gardée aussi après un arrêt brutal (elle ne l'était qu'à la fermeture normale).

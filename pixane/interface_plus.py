@@ -777,6 +777,12 @@ class InterfacePlusMixin:
         self._minuteur_fichiers.setInterval(2000)
         self._minuteur_fichiers.timeout.connect(self._fichiers_changes)
         self._minuteur_fichiers.start()
+        # place de la fenêtre et des panneaux enregistrée aussi pendant le travail : un arrêt brutal ne la perd pas
+        self._interface_vue = b""
+        self._minuteur_disposition = QTimer(self)
+        self._minuteur_disposition.setInterval(10000)
+        self._minuteur_disposition.timeout.connect(self._retenir_interface)
+        self._minuteur_disposition.start()
         self._question_fichier = False
         self._maj_accueil()
 
@@ -895,6 +901,15 @@ class InterfacePlusMixin:
         self.restoreState(self._etat_defaut)
         for d in (self.dock_navigateur, self.dock_info, self.dock_deuxieme, self.dock_petit):
             d.hide()
+
+    def _retenir_interface(self):
+        """Toutes les dix secondes, seulement si quelque chose a bougé."""
+        if self.isMinimized() or not self.isVisible():
+            return
+        vue = bytes(self.saveState()) + bytes(self.saveGeometry())
+        if vue != self._interface_vue:
+            self._sauver_interface()
+        self._interface_vue = vue
 
     def _sauver_interface(self):
         if hasattr(self, "_etat_defaut"):

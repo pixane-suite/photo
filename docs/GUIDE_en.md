@@ -151,7 +151,7 @@ left, the chosen page on the right (the window opens again on the last section s
 ### Panels, workspaces and comfort
 - **Movable panels**: grab a panel by its title to put it on another edge, leave it floating or stack it as a tab
   with another one; the small cross closes it. **Window** menu: each panel can be shown or hidden; *Lock panels*
-  freezes them. The layout is restored at the next start.
+  freezes them. The layout is restored at the next start, even after a crash.
 - **Workspaces** (Window > Workspace): *Essential*, *Photo retouching* (AI, Layers, Info, Navigator), *Painting*
   (Layers, Swatches, Navigator); *Save the current workspace…* keeps your layout under a name; *Back to the default
   layout*.
