@@ -532,6 +532,7 @@
  "Largeur en % de la taille de départ": "Width as a % of the starting size",
  "Lasso": "Lasso",
  "Lasso : entoure la zone en gardant le bouton appuyé. Maj : ajouter, Alt : retirer.": "Lasso: draw around the area while holding the button down. Shift: add, Alt: remove.",
+ "Le calcul a été arrêté par un autre logiciel qui utilise le même moteur IA. Relance-le.": "The computation was stopped by another program that uses the same AI engine. Start it again.",
  "Le calcul s'est arrêté sans résultat.": "The computation stopped without a result.",
  "Le calque garde sa taille : {largeur} × {hauteur} px": "The layer keeps its size: {largeur} × {hauteur} px",
  "Le calque {noms} est cadenassé": "Layer {noms} is locked",

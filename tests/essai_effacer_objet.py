@@ -104,4 +104,5 @@ verifier(len(lances) == 1 and lances[0][1].get("duree") != "fond", "Récupérer 
 for d in list(f.documents):
     d.modifie = False
 print("ERREURS :", erreurs if erreurs else "aucune", flush=True)
-os._exit(1 if erreurs else 0)
+from pixane import journal_bord
+journal_bord.finir(1 if erreurs else 0)          # comme le logiciel : pas de plantage en quittant

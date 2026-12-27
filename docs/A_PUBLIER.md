@@ -21,6 +21,8 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 
 ## Corrections
 
+- **Annuler un calcul IA** n'arrête plus que ce calcul : celui d'un autre logiciel de la Suite, sur le même moteur, continue. S'il est
+  arrêté d'ailleurs, un message le dit (avant : « Erreur pendant le calcul. » sans explication).
 - **Crash test** (27/12/2026 : un robot, tests/singe.py, clique et tape au hasard) ; défauts trouvés et corrigés :
 - Image trop grande (Nouvelle image, Taille de l'image, Zone de travail) : un message, à la place d'une photo vide puis d'un plantage.
 - Bouton « retour » de la souris pendant la fenêtre Style du calque, ou Ctrl+Z pendant un trait : ne dérègle plus la photo.

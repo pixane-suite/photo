@@ -5,6 +5,7 @@ Usage : essai_outils_ia.py dossier_sortie image outil [zone.png]     (zone : bla
 Outils : effacer, remplir, fond (Récupérer le fond sur la zone), agrandir, upscale, debruiter, nettete, restaurer,
 modifier, creer, coloriser, lumiere, ciel (sélection du ciel), remplacer_ciel, personnes, portrait, flou_profondeur,
 visages_flous, fluidite_visages, nouveau_fond, vetements, visage, maquillage."""
+import os
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,8 @@ if not Path(image).is_file():
     sys.exit(2)
 CONSIGNES = {"modifier": "Make it look like a golden hour photo, warm sunset light.",
              "creer": "A small red fox sitting in a snowy forest at dawn, photo."}
+if os.environ.get("PIXANE_ESSAI_CONSIGNE"):             # une autre consigne pour Modifier / Créer
+    CONSIGNES[outil] = os.environ["PIXANE_ESSAI_CONSIGNE"]
 ZONE = {"effacer": "centre", "remplir": "centre", "fond": "centre"}
 ACTIONS = {"effacer": "ia_effacer", "remplir": "ia_remplir", "fond": "ia_recuperer_fond", "agrandir": "ia_agrandir",
            "upscale": "ia_upscale", "debruiter": "ia_debruiter", "nettete": "ia_nettete", "restaurer": "ia_restaurer",

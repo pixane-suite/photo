@@ -486,7 +486,9 @@ class Moteur:
                     if annuler.is_set():
                         try:                              # (ComfyUI répond ici par un corps vide : pas de json)
                             self._requete("/queue", json.dumps({"delete": [pid]}).encode())
-                            self._requete("/interrupt", b"{}")
+                            # le moteur est commun à la Suite : n'arrêter que notre calcul, jamais celui d'un autre
+                            if any(pid in e for e in self._json("/queue", delai=5).get("queue_running") or []):
+                                self._requete("/interrupt", json.dumps({"prompt_id": pid}).encode())
                         except (OSError, ValueError):
                             pass
                         raise Annule()
@@ -519,6 +521,9 @@ class Moteur:
             statut = entree.get("status", {})
             if statut.get("status_str") != "success":
                 messages = [m for m in statut.get("messages", []) if m[0] == "execution_error"]
+                if not messages and any(m[0] == "execution_interrupted" for m in statut.get("messages", [])):
+                    raise ErreurMoteur(tr("Le calcul a été arrêté par un autre logiciel qui utilise le même moteur IA. "
+                                          "Relance-le."))
                 detail = messages[0][1].get("exception_message", "") if messages else ""
                 raise ErreurMoteur(tr("Erreur pendant le calcul. {detail}", detail=detail.strip()[:600]))
             resultats = []

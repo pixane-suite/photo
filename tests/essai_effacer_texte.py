@@ -13,12 +13,13 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
 
 from pixane import fond_auto, recettes
 from pixane.dialogues import ChoixResultat
 from pixane.document import FORMAT_IMAGE, qimage_rgba, tableau
 from pixane.fenetre import Fenetre
+from pixane.langue import tr
 
 sortie = Path(sys.argv[1])
 sortie.mkdir(parents=True, exist_ok=True)
@@ -67,7 +68,8 @@ def surveiller():
     for d in app.topLevelWidgets():
         if isinstance(d, (QMessageBox, QDialog)) and not isinstance(d, ChoixResultat) and d.isVisible():
             print("fenêtre fermée :", d.windowTitle(), flush=True)
-            QTimer.singleShot(200, d.accept)
+            zone = [b for b in d.findChildren(QPushButton) if b.text() == tr("Toute la zone")]   # question « lettres / zone »
+            QTimer.singleShot(200, zone[0].click if zone else d.accept)
         if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
                 and not etat["choix"]:
             etat["choix"] = True
