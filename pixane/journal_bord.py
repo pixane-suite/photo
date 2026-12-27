@@ -425,6 +425,23 @@ def arreter() -> None:
 
 
 # ---------------------------------------------------------------- partie Qt
+def finir(code: int = 0) -> None:
+    """Fin du logiciel, fenêtre déjà fermée et réglages rangés : sans laisser Python détruire les fenêtres une à une dans un
+    ordre au hasard, ce qui plante parfois (accès mémoire interdit) après la fermeture."""
+    from PySide6.QtCore import QSettings
+    QSettings("Pixane", os.environ.get("PIXANE_REGLAGES", "Pixane")).sync()
+    arreter()
+    for s in (sys.stdout, sys.stderr):
+        try:
+            s.flush()
+        except (AttributeError, OSError, ValueError):
+            pass
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(-1), code)
+    os._exit(code)
+
+
 def installer_qt() -> None:
     """Messages de Qt dans le journal (ordinaires : en mode dépannage seulement) ; chaque message d'erreur affiché."""
     from PySide6.QtCore import QtMsgType, qInstallMessageHandler

@@ -90,6 +90,9 @@ for type_ in filtres.FILTRES:
     if type_ == "correction":                          # s'ouvre à zéro (rien à corriger tant qu'on ne règle pas)
         verifier(apercu is not None and np.array_equal(final, depart), f"filtre {type_} : neutre au départ, rien ne change")
         continue
+    if type_ == "bombe":                               # ne touche que le bord d'un calque transparent : photo pleine
+        verifier(apercu is not None and np.array_equal(final, depart), "filtre bombe : photo sans transparence inchangée")
+        continue
     verifier(apercu is not None and not np.array_equal(apercu, depart) and np.array_equal(apercu, final),
              f"filtre {type_} : l'aperçu change dès l'ouverture, OK applique le même résultat")
     f.historique.undo()
@@ -112,4 +115,5 @@ doc.modifie = False
 sys.stdout.flush()
 QTimer.singleShot(200, f.close)
 app.exec()
-sys.exit(1 if erreurs else 0)
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(1 if erreurs else 0)))

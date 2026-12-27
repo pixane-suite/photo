@@ -98,4 +98,5 @@ verifier(np.array_equal(pris(), s) and "lueur" in f.statusBar().currentMessage()
 f.opt_lueur.setChecked(False)
 print("\nTOUT EST BON" if not erreurs else f"\n{erreurs} ÉCHEC(S)")
 sys.stdout.flush()
-os._exit(bool(erreurs))
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(bool(erreurs))))

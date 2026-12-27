@@ -101,4 +101,5 @@ verifier(len(envois) == 1, "texte sur un décor : toujours confié à l'IA")
 for d in f.documents:
     d.modifie = False
 print("\n" + ("TOUT EST BON" if not erreurs else f"{len(erreurs)} ÉCHEC(S) : " + " ; ".join(erreurs)), flush=True)
-os._exit(1 if erreurs else 0)
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(1 if erreurs else 0)))

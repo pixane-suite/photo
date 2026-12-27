@@ -131,6 +131,11 @@ def _flou_pil(f: np.ndarray, rayon: float) -> np.ndarray:
 flou_flottant = _flou_pil
 
 
+def pentes(a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """np.gradient (vertical, horizontal), sans erreur pour une image d'un seul pixel de haut ou de large."""
+    return tuple(np.gradient(a, axis=i) if a.shape[i] > 1 else np.zeros_like(a, dtype=np.float32) for i in (0, 1))
+
+
 # ------------------------------------------------------------------ filtres
 def flou_gaussien(t: np.ndarray, p: dict) -> np.ndarray:
     """Pillow, en couleurs prémultipliées (mode « RGBa ») : rapide, sans halo au bord des zones transparentes.

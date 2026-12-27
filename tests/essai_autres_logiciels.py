@@ -67,4 +67,5 @@ f.charger(str(sortie / "trompeur.ai"))
 verifier(len(vus) == n, "image lisible sous un autre nom : ouverte comme avant")
 print("ERREURS :", erreurs or "aucune")
 sys.stdout.flush()
-os._exit(1 if erreurs else 0)
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(1 if erreurs else 0)))

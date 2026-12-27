@@ -2960,5 +2960,10 @@
  "Police : ajoutez-la par Fichier > Ajouter une police…": "Font: add it with File > Add a font…",
  "C'est une vidéo ou un montage : ouvrez-le dans Pixane Video, l'autre logiciel gratuit de la Suite Pixane.": "This is a video or an edit: open it in Pixane Video, the other free program of the Pixane Suite.",
  "Fichier d'un autre logiciel": "File from another program",
- "Liste complète : Aide > Astuces, « Fichiers d'autres logiciels ».": "Full list: Help > Tips, \"Files from other programs\"."
+ "Liste complète : Aide > Astuces, « Fichiers d'autres logiciels ».": "Full list: Help > Tips, \"Files from other programs\".",
+ "Image de {l} × {h} pixels : trop grande pour la mémoire de l'ordinateur.": "{l} × {h} pixel image: too large for this computer's memory.",
+ "La taille est limitée à {n} pixels par côté.": "The size is limited to {n} pixels per side.",
+ "Il faudrait environ {go} Go de mémoire.": "It would need about {go} GB of memory.",
+ "Image trop grande": "Image too large",
+ "{l} × {h} pixels : c'est trop grand.": "{l} × {h} pixels: this is too large."
 }

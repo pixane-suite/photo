@@ -134,8 +134,8 @@ def main():
     for f in fichiers:
         fenetre.charger(f)
     code = app.exec()
-    journal_bord.arreter()
-    sys.exit(code)
+    fenetre.reglages.sync()
+    journal_bord.finir(code)
 
 
 if __name__ == "__main__":

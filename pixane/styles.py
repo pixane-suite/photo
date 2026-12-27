@@ -415,7 +415,8 @@ def _biseau(A, e):
     if e.r("adoucir") > 0:
         H = flou(H, e.r("adoucir") / 2)
     k = t * e.r("profondeur") / 100 * (-1 if e.r("direction") == "bas" else 1)
-    gy, gx = np.gradient(H.astype(np.float32))
+    from .filtres import pentes
+    gy, gx = pentes(H.astype(np.float32))
     nx, ny, nz = -gx * k, -gy * k, np.ones_like(H)
     n = np.sqrt(nx * nx + ny * ny + nz * nz)
     az, alt = math.radians(e.r("angle")), math.radians(e.r("altitude"))

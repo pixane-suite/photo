@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QSpinBox, QToolBar, QToolButton, QUndoView, QVBoxLayout, QWidget, QInputDialog, QDoubleSpinBox, QDialogButtonBox, QPlainTextEdit)
 
 from .fenetre_travail import DialogueTravail
+from . import ecran_essais
 from . import affinage, barre_perso, calque_forme, calque_pinceau, durees, effacer_lettres, langue, recettes, theme, traduction
 from .document import _masque_vers_selection, vectoriel
 from .icones import icone
@@ -298,6 +299,7 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
         self.setWindowTitle(NOM)
         self.resize(1440, 920)
         self.setAcceptDrops(True)
+        ecran_essais.installer()
         # les essais automatiques utilisent leurs propres réglages (variable PIXANE_REGLAGES)
         self.reglages = reglages()
         self.doc: Document | None = None
@@ -3684,12 +3686,16 @@ class Fenetre(CreationMixin, FenetrePlusMixin, InterfacePlusMixin, ActionsCalque
     def retour(self):
         """Annuler (Ctrl+Z, bouton « retour » de la souris) : pendant un travail pas encore validé, défait son
         dernier geste (au début : l'abandonne) ; sinon, annule la dernière action."""
+        if self.canevas.geste_tenu() or getattr(self, "_dialogue_style", None) is not None:
+            return
         if not self.canevas.geste_arriere():
             self.groupe_historique.undo()
         self._maj_annuler()
 
     def suivant(self):
         """Rétablir (Ctrl+Y, bouton « suivant » de la souris) : refait le geste défait, ou l'action annulée."""
+        if self.canevas.geste_tenu() or getattr(self, "_dialogue_style", None) is not None:
+            return
         if not self.canevas.geste_avant():
             self.groupe_historique.redo()
         self._maj_annuler()

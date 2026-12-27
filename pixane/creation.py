@@ -851,9 +851,11 @@ class CreationMixin(RetouchePlusMixin):
         if len(chemins) < 2:
             QMessageBox.information(self, tr("Panorama"), tr("Choisis au moins deux photos qui se chevauchent."))
             return None
+        images = [self.image_du_fichier(c) for c in chemins]
+        if any(i is None for i in images):
+            return None
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            images = [QImage(Document.ouvrir(c).image) for c in chemins]
             res = panorama(images)
         finally:
             QApplication.restoreOverrideCursor()
@@ -935,6 +937,16 @@ class CreationMixin(RetouchePlusMixin):
                                         "Transformer pour l'ajuster).", n=len(calques)), 10000)
         return doc
 
+    def image_du_fichier(self, chemin: str):
+        """Photo choisie en plus (deuxième photo, fond…), ou None avec un message si le fichier n'est pas lisible."""
+        from .document import Document
+        try:
+            return QImage(Document.ouvrir(chemin).image)
+        except Exception as e:                        # noqa: BLE001 : fichier abîmé, coupé, d'un autre logiciel…
+            QMessageBox.warning(self, tr("Ouvrir"), tr("Impossible d'ouvrir ce fichier :\n{erreur}",
+                                                       erreur=f"{Path(chemin).name} : {e}"))
+            return None
+
     # ---------------------------------------------------------- double exposition
     def double_exposition(self, chemin: str | None = None):
         if not self.doc:
@@ -943,7 +955,7 @@ class CreationMixin(RetouchePlusMixin):
         autres = [d for d in self.documents if d is not self.doc]
         seconde = None
         if chemin:
-            seconde = QImage(Document.ouvrir(chemin).image)
+            seconde = self.image_du_fichier(chemin)
         else:
             choix = [self._nom_onglet(d) for d in autres] + [tr("Un fichier…")]
             nom, ok = QInputDialog.getItem(self, tr("Double exposition"), tr(
@@ -956,9 +968,11 @@ class CreationMixin(RetouchePlusMixin):
                                                          tr("Images") + f" ({EXTENSIONS_LECTURE})")
                 if not chemin:
                     return None
-                seconde = QImage(Document.ouvrir(chemin).image)
+                seconde = self.image_du_fichier(chemin)
             else:
                 seconde = autres[choix.index(nom)].image
+        if seconde is None:
+            return None
         doc = self.doc
         sil = None if doc.selection_vide() else masque(doc.selection).copy()
         img, m = double_exposition(doc.image.size(), seconde, sil, doc.image)

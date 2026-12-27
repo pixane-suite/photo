@@ -15,7 +15,8 @@ def importance(rgb: np.ndarray, protection: np.ndarray | None = None) -> np.ndar
     """0..1 (h, w) : ce qu'il faut garder sans déformation. Les détails (contours, textures fines) comptent ; la
     zone protégée (sélection, 0..1) compte en entier."""
     gris = np.asarray(Image.fromarray(rgb[..., :3].astype(np.uint8)).convert("L"), np.float32)
-    gy, gx = np.gradient(gris)
+    # photo d'un ou deux pixels de haut (ou de large) : pas de pente à mesurer dans ce sens
+    gy, gx = (np.gradient(gris, axis=i) if gris.shape[i] > 1 else np.zeros_like(gris) for i in (0, 1))
     e = np.sqrt(gx * gx + gy * gy)
     r = max(2.0, max(gris.shape) / 150)
     e = np.asarray(Image.fromarray(np.clip(e * 4, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)),

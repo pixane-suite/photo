@@ -166,6 +166,8 @@ envoyes = []
 
 class MoteurFaux:
     etat = "prêt"
+    infos: dict = {}
+    dossiers_modeles: list = []
 
     def arreter(self):
         pass

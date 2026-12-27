@@ -33,17 +33,18 @@ def noms() -> dict:
 def echantillonner(t: np.ndarray, sx: np.ndarray, sy: np.ndarray) -> np.ndarray:
     """Couleur de t (h, w, c) aux points (sx, sy) (flottants), bilinéaire, bords répétés. -> float32."""
     h, w = t.shape[:2]
-    sx = np.clip(sx, 0, w - 1.001)
-    sy = np.clip(sy, 0, h - 1.001)
+    sx = np.clip(sx, 0, max(0, w - 1.001))
+    sy = np.clip(sy, 0, max(0, h - 1.001))
     x0 = sx.astype(np.int32)
     y0 = sy.astype(np.int32)
     fx = (sx - x0)[..., None]
     fy = (sy - y0)[..., None]
     f = t.astype(np.float32)
+    x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)      # photo d'un pixel de large ou de haut
     a = f[y0, x0]
-    b = f[y0, x0 + 1]
-    c = f[y0 + 1, x0]
-    d = f[y0 + 1, x0 + 1]
+    b = f[y0, x1]
+    c = f[y1, x0]
+    d = f[y1, x1]
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 

@@ -100,6 +100,11 @@ class TailleImage(QDialog):
 
     COTE = 220
 
+    def accept(self):
+        from .dialogues_document import taille_possible
+        if taille_possible(self, *self.valeurs(), copies=6):
+            super().accept()
+
     def _apercu(self):
         """Morceau du centre, à 100 % : avant / après (même lissage que l'application de la taille)."""
         if self._image is None:

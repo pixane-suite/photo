@@ -118,11 +118,14 @@ for cible in ("image", "net", "agrandi"):
              f"Upscale net « {cible} » : la tache inventée est enlevée")
 fen.ReglagesUpscale.valeurs = lambda self: {"net": False, "facteur": 2.0, "force": 0.35, "cible": "image"}
 f.ia_upscale()
-verifier(lances[-1]["apres"] is None, "Upscale rapide : pas de garde-fou (RealESRGAN n'invente pas)")
+brut = faux_flux(poch)
+r = tableau(lances[-1]["apres"](qimage_rgb(brut)).convertToFormat(FORMAT_IMAGE))[..., :3].astype(int)
+verifier(r.shape == brut.shape and np.abs(r - brut).mean() < 3, "Upscale rapide : presque rien à reprendre (RealESRGAN n'invente pas)")
 
 print("ERREURS :", erreurs if erreurs else "aucune")
 sys.stdout.flush()
 for dd in f.documents:
     dd.modifie = False
 f.close()
-sys.exit(1 if erreurs else 0)
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(1 if erreurs else 0)))

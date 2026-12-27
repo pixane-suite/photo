@@ -92,6 +92,9 @@ def image_vide(largeur: int, hauteur: int, seize: bool | int = False) -> QImage:
     """Image transparente. seize : profondeur (8, 16, 32) ; True = 16 bits, False = 8 bits."""
     b = (16 if seize else 8) if isinstance(seize, bool) else int(seize)
     img = QImage(largeur, hauteur, prof.FORMATS.get(b, FORMAT_CALQUE))
+    if img.isNull() and largeur > 0 and hauteur > 0:       # refusée par la mémoire : jamais une photo de 0 × 0
+        raise MemoryError(tr("Image de {l} × {h} pixels : trop grande pour la mémoire de l'ordinateur.",
+                             l=largeur, h=hauteur))
     img.fill(Qt.transparent)
     return img
 

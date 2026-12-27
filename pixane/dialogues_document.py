@@ -26,6 +26,23 @@ def _boutons(d: QDialog, texte_ok: str) -> QDialogButtonBox:
     return b
 
 
+COTE_MAX = 30000        # pixels par côté
+
+
+def taille_possible(parent, w: int, h: int, bits: int = 8, copies: int = 3) -> bool:
+    """Faux, avec un message, si une image de cette taille ne tient pas : plus de 30000 pixels d'un côté, ou pas assez de
+    mémoire (copies : combien de fois l'image il en faut ; calque, image vue, étape d'annulation, calcul)."""
+    from .memoire import ram_go
+    besoin = w * h * 4 * max(1, bits // 8) * copies / 2 ** 30
+    if max(w, h) <= COTE_MAX and besoin <= max(2.0, ram_go() * 0.7):
+        return True
+    raison = (tr("La taille est limitée à {n} pixels par côté.", n=COTE_MAX) if max(w, h) > COTE_MAX else
+              tr("Il faudrait environ {go} Go de mémoire.", go=round(besoin)))
+    QMessageBox.information(parent, tr("Image trop grande"),
+                            tr("{l} × {h} pixels : c'est trop grand.", l=w, h=h) + "\n" + raison)
+    return False
+
+
 def _poids(w: int, h: int) -> str:
     o = w * h * 4
     return tr("{n} Mo", n=f"{o / 1024 ** 2:.1f}".replace(".", tr(",|décimale"))) if o >= 1024 ** 2 \
@@ -476,6 +493,8 @@ class NouvelleImage(DialogueTravail):
         return int(self.bits.currentData())
 
     def accept(self):
+        if not taille_possible(self, *self.pixels(), self.bits_choisis()):
+            return
         if self.reglages is not None:
             fmt.retenir_dernier(self.reglages, replace(self.format_choisi(), nom=tr("Dernier format utilisé")))
             self.reglages.setValue("nouvelle_bits", self.bits_choisis())
@@ -598,6 +617,10 @@ class ZoneTravail(DialogueTravail):
         if rel:
             w, h = self.w0 + w, self.h0 + h
         return max(1, w), max(1, h)
+
+    def accept(self):
+        if taille_possible(self, *self.pixels()):
+            super().accept()
 
     def decalage(self) -> tuple[int, int]:
         """Place de l'ancienne image dans la nouvelle (selon l'ancrage)."""

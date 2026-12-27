@@ -274,7 +274,7 @@ def aquarelle(t: np.ndarray, p: dict) -> np.ndarray:
 def huile(t: np.ndarray, p: dict) -> np.ndarray:
     """Peinture à l'huile (filtre de Kuwahara) : chaque point prend la couleur du coin le plus uni autour de lui,
     ce qui donne des touches de pinceau ; un léger relief imite l'épaisseur de la peinture."""
-    from .filtres import boite
+    from .filtres import boite, pentes
     rgb = t[..., :3].astype(np.float32)
     r = int(p["rayon"])
     q = max(1, r // 2)
@@ -299,7 +299,7 @@ def huile(t: np.ndarray, p: dict) -> np.ndarray:
     relief = p["relief"] / 100
     if relief > 0:
         l2 = _gris(res)
-        gy, gx = np.gradient(_flou(l2, 1))
+        gy, gx = pentes(_flou(l2, 1))
         res = res + ((gx - gy) * 0.9 * relief)[..., None]
     return _sortie(res, t)
 
@@ -418,7 +418,7 @@ def rayons(t: np.ndarray, p: dict) -> np.ndarray:
     source = (clair[..., None] * (rgb * 0.5 + np.array([255, 235, 200], np.float32) * 0.5)).astype(np.float32)
     echelle = max(1, int(max(w, h) / 900))
     if echelle > 1:
-        petit = cv2.resize(source, (w // echelle, h // echelle), interpolation=cv2.INTER_AREA)
+        petit = cv2.resize(source, (max(1, w // echelle), max(1, h // echelle)), interpolation=cv2.INTER_AREA)
     else:
         petit = source
     ph, pw = petit.shape[:2]

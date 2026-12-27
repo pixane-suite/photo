@@ -356,7 +356,7 @@ def trouver_document(rgb: np.ndarray):
     import cv2
     h, w = rgb.shape[:2]
     k = min(1.0, 1000 / max(h, w))
-    petit = cv2.resize(rgb, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else rgb
+    petit = cv2.resize(rgb, (max(1, int(w * k)), max(1, int(h * k))), interpolation=cv2.INTER_AREA) if k < 1 else rgb
     gris = cv2.GaussianBlur(cv2.cvtColor(petit, cv2.COLOR_RGB2GRAY), (5, 5), 0)
     aire_img = petit.shape[0] * petit.shape[1]
     meilleur = None
@@ -445,7 +445,7 @@ class DialogueDocument(DialogueTravail):
         lay.addWidget(b)
         import cv2
         k = min(1.0, 900 / max(rgb.shape[:2]))
-        self._petit = cv2.resize(rgb, (int(rgb.shape[1] * k), int(rgb.shape[0] * k))) if k < 1 else rgb
+        self._petit = cv2.resize(rgb, (max(1, int(rgb.shape[1] * k)), max(1, int(rgb.shape[0] * k)))) if k < 1 else rgb
         self._k = k
         self._apercu()
 
@@ -918,7 +918,10 @@ class RetouchePlusMixin:
             if cle == "photo":
                 from .creation import couvrir
                 from .document import Calque, Document
-                autre = couvrir(QImage(Document.ouvrir(chemin).image), *doc.taille())
+                lue = self.image_du_fichier(chemin)
+                if lue is None:
+                    return
+                autre = couvrir(lue, *doc.taille())
                 avant = doc.etat()
                 etat1 = doc.etat_nouveau_calque(autre, tr("Nouveau fond"))
                 masque = QImage(np.ascontiguousarray(m).data, m.shape[1], m.shape[0], m.shape[1],

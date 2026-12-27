@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 from PySide6.QtCore import QEvent, QLineF, QPointF, QRectF, Qt
+from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QPen, QTransform
 
 from .langue import tr
@@ -157,7 +158,17 @@ class CanevasPlusMixin:
                              "vue, ou Affichage > Vue droite, pour la remettre droite.", a=round(self.angle_vue))
                           if self.angle_vue else tr("Vue droite."))
 
+    def geste_tenu(self) -> bool:
+        """Un trait ou un cadre est en train d'être tiré, bouton encore enfoncé : Annuler attend la fin (sinon le geste
+        s'ajoute, au relâchement, à une photo qui n'est plus celle du départ)."""
+        import os
+        return self._bouton_tenu and (QApplication.mouseButtons() != Qt.NoButton or "PIXANE_REGLAGES" in os.environ)
+
+    _bouton_tenu = False
+
     def event(self, e):
+        if e.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease):
+            self._bouton_tenu = e.type() == QEvent.MouseButtonPress
         if self.angle_vue and e.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseMove,
                                            QEvent.MouseButtonDblClick):
             e2 = QMouseEvent(e.type(), self.derotation(e.position()), e.scenePosition(), e.globalPosition(),

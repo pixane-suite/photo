@@ -111,4 +111,5 @@ pile = np.concatenate([(25 + 230 * (tableau(x)[:, :, 3] / 255.0)).astype(np.uint
 Image.fromarray(pile).resize((1200, 720), Image.NEAREST).save(sortie / "bords.png")
 f.doc.modifie = False
 print("ERREURS :", erreurs or "aucune")
-sys.exit(1 if erreurs else 0)
+from pixane.journal_bord import finir  # noqa: E402 : sans plantage à la destruction des fenêtres
+finir(int(bool(1 if erreurs else 0)))

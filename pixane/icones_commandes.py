@@ -417,7 +417,18 @@ COMMANDES: dict[str, str] = {
                                       '<rect stroke="A" x="9.5" y="9" width="12" height="10" rx="1.2"/>'),
     "menu_fenetre > calques": ('<path d="M12 3 3 7.5 12 12l9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/>'
                                '<path stroke="A" d="M3 16.5 12 21l9-4.5"/>'),
+    "menu_fenetre > apercu en petit": (CADRE + '<rect stroke="A" x="12" y="12" width="6" height="5" rx="1"/>'
+                                       '<path d="M6.5 8h5M6.5 11h3"/>'),
     "a_verrou_panneaux": "=cadenas",
+    "a_ajouter_police": '<path d="M3 18 7.5 6l4.5 12M4.8 14h5.4"/><path stroke="A" d="M17.5 9v7M14 12.5h7"/>',
+    "a_copier_matiere": ('<rect x="3.5" y="3.5" width="12" height="12" rx="1.5"/><path d="M19 8.5h.5a1 1 0 0 1 1 1v10a1 1 '
+                         '0 0 1-1 1h-10a1 1 0 0 1-1-1V19"/><path stroke="A" d="M6 12.5l6.5-6.5M9.5 13l3.5-3.5"/>'),
+    "a_coller_matiere": PRESSE + '<path stroke="A" d="M8.5 16.5l6-6M12 17l3.5-3.5"/>',
+    "a_filtre_bombe": ('<rect x="4" y="9" width="8" height="12" rx="1.5"/><path d="M6 9V6.5h4V9"/>'
+                       '<path stroke="A" d="M13.5 6h.01M16.5 4h.01M16.5 7.5h.01M20 3h.01M20 6.5h.01M20 10h.01"/>'),
+    "a_effacer_marques": ('<path d="M12 3a6 6 0 0 0-6 6c0 4.5 6 11 6 11s6-6.5 6-11a6 6 0 0 0-6-6z"/>'
+                          '<path stroke="A" d="M9.8 6.8l4.4 4.4M14.2 6.8l-4.4 4.4"/>'),
+    "Calque/Récupérer un lettrage…": (SEL + '<path stroke="A" d="M8 16.5 12 7l4 9.5M9.4 13.5h5.2"/>'),
     "a_plein_ecran": ('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
                       '<path stroke="A" d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/>'),
     "a_chercher_commande": ('<path d="M3 6h9M3 11h6M3 16h5"/><circle stroke="A" cx="15.5" cy="13.5" r="4.5"/>'
