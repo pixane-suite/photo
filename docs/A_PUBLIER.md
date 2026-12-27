@@ -30,3 +30,7 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 - Double exposition, panorama, changer le fond : un fichier abîmé donne un message clair.
 - Fermeture sans plantage caché ; sept commandes sans icône en ont une.
 - La place de la fenêtre et des panneaux est gardée aussi après un arrêt brutal (elle ne l'était qu'à la fermeture normale).
+- **Remplacer le ciel** : plus de double contour autour des personnes et des bâtiments (l'IA rend une image un peu zoomée : elle est remise
+  exactement en face de la photo avant de poser le ciel).
+- **Retouche du visage et Maquillage** : plus de halo clair autour de la tête ni de taches sur les vêtements (même cause).
+- **Effacer un gros titre sur un dégradé** : plus de taches de couleur à la place des lettres, le fond se prolonge en douceur.

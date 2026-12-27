@@ -70,8 +70,12 @@ def surveiller():
             print("fenêtre fermée :", d.windowTitle(), flush=True)
             zone = [b for b in d.findChildren(QPushButton) if b.text() == tr("Toute la zone")]   # question « lettres / zone »
             QTimer.singleShot(200, zone[0].click if zone else d.accept)
-        if isinstance(d, ChoixResultat) and d.isVisible() and len(getattr(d, "images", [])) >= recettes.NB_FOND \
-                and not etat["choix"]:
+        n = len(getattr(d, "images", [])) if isinstance(d, ChoixResultat) and d.isVisible() else 0
+        if n != etat.get("n", 0) and isinstance(d, ChoixResultat):       # montrées une par une ; la 2e peut être écartée
+            etat["n"], etat["stable"] = n, time.time()
+            print(f"{n} proposition(s) à {time.time() - etat['lance']:.0f} s", flush=True)
+        if n and not etat["choix"] and (n >= recettes.NB_FOND or (
+                time.time() - etat["stable"] > 20 and not getattr(d, "_occupe", False))):
             etat["choix"] = True
             print(f"{len(d.images)} propositions en {time.time() - etat['lance']:.0f} s", flush=True)
             for k in range(len(d.images)):
@@ -82,8 +86,20 @@ def surveiller():
             QTimer.singleShot(300, d.accept)
             QTimer.singleShot(3000, fin)
             return
-    if time.time() - debut > 1800:
-        verifier(False, "propositions en moins de 30 min")
+    pas = f.historique.count()
+    if pas != etat.get("pas", pas):
+        # texte sur un fond uni ou un dégradé doux : rempli tout de suite, sans IA et sans fenêtre de choix
+        print(f"posé sans choix : « {f.historique.undoText()} » en {time.time() - etat['lance']:.0f} s", flush=True)
+        etat["choix"] = True
+        QTimer.singleShot(1500, fin)
+        return
+    etat["pas"] = pas
+    if time.time() - debut > 900:
+        verifier(False, "propositions en moins de 15 min")
+        for i, d in enumerate(w for w in app.topLevelWidgets() if w.isVisible()):
+            d.grab().save(str(sortie / f"bloque_{i}.png"))
+        f.doc.modifie = False
+        f.moteur.arreter()
         app.quit()
         return
     QTimer.singleShot(500, surveiller)

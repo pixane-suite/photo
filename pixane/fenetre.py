@@ -115,18 +115,25 @@ class Tache(QObject):
     def lancer(self):
         threading.Thread(target=self._executer, daemon=True).start()
 
+    @staticmethod
+    def _dire(signal, valeur):
+        try:
+            signal.emit(valeur)
+        except RuntimeError:                # Pixane s'est fermé pendant le travail : plus personne à prévenir
+            pass
+
     def _executer(self):
         try:
             travail = durees.Travail(self.progres.emit, self.cle)   # un seul temps pour tout le travail
             resultat = self.fonction(travail)
             travail.fini()
-            self.fini.emit(resultat)
+            self._dire(self.fini, resultat)
         except Annule:
-            self.echec.emit("")
+            self._dire(self.echec, "")
         except ErreurMoteur as e:
-            self.echec.emit(str(e))
+            self._dire(self.echec, str(e))
         except Exception as e:  # erreur imprévue : on l'affiche plutôt que de planter
-            self.echec.emit(f"{type(e).__name__} : {e}")
+            self._dire(self.echec, f"{type(e).__name__} : {e}")
 
 
 class FenetreNouveautes(DialogueTravail):

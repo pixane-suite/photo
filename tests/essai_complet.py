@@ -21,7 +21,7 @@ try:
         t = time.time(); res = m.executer(prompt, sorties, threading.Event()); print(titre, "%.0f s" % (time.time() - t), [(l, QImage.fromData(d).size().toTuple()) for l, d in res])
         tous.update(res)
     img = QImage.fromData(tous["Flux 1"]).convertToFormat(FORMAT_IMAGE)
-    doc.appliquer_etat((img, doc.selection))
+    doc.appliquer_etat(doc.etat_resultat_ia("Effacer", img, None, False))
     doc.enregistrer(sortie); print("enregistré", sortie, Document.ouvrir(sortie).image.size())
 finally:
     m.arreter(); print("moteur arrêté")

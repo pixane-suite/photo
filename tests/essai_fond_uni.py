@@ -93,5 +93,17 @@ verifier(fu.analyser(cv2.GaussianBlur(bruit, (0, 0), 6), z) is None, "fond textu
 deux = np.full((400, 400, 3), 60, np.uint8)
 deux[:, 200:] = (200, 180, 40)
 verifier(fu.analyser(deux, z) is None, "zone à cheval sur deux couleurs : refusée")
+# gros titre sur un dégradé d'une couleur à une autre : aplats() le remplissait de taches de couleur (27/12/2026)
+y, x = np.mgrid[0:500, 0:1000].astype(np.float32)
+vrai = np.dstack([70 + 0.12 * x, 130 - 0.03 * x + 15 * np.sin(y / 60), 210 - 0.06 * x]).astype(np.float32)
+photo = np.clip(vrai + rng.normal(0, 3, vrai.shape), 0, 255).astype(np.uint8)
+lettres = np.zeros((500, 1000), np.uint8)
+cv2.putText(lettres, "BONJOUR", (120, 300), cv2.FONT_HERSHEY_SIMPLEX, 5, 255, 34, cv2.LINE_AA)
+photo[lettres > 0] = (250, 240, 220)
+large = cv2.dilate(lettres, np.ones((9, 9), np.uint8)) > 0
+rendu, faits = fu.aplats(photo, [large])
+ecart = np.abs(cv2.GaussianBlur(rendu.astype(np.float32), (0, 0), 5) - cv2.GaussianBlur(vrai, (0, 0), 5)).max(axis=2)
+verifier(faits == [True] and np.percentile(ecart[large], 99) < 8,
+         f"gros titre sur un dégradé : pas de taches (écart {np.percentile(ecart[large], 99):.1f})")
 print("ERREURS :", erreurs or "aucune")
 sys.exit(1 if erreurs else 0)

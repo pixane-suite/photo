@@ -84,13 +84,37 @@ def couleur_ciel(rgb: np.ndarray, ciel: np.ndarray) -> np.ndarray:
     return np.dstack([_grand(moy[..., i], w, h) for i in range(3)])
 
 
+def ciel_sans_fantome(n: np.ndarray, ciel: np.ndarray) -> np.ndarray:
+    """L'IA a redessiné le sujet un peu à côté : ses bords dépassent dans le nouveau ciel (fin double contour des
+    cheveux, d'une épaule, 27/12/2026). Dans la bande de ciel qui touche le sujet, ce qui ne ressemble pas au ciel pris
+    juste à côté est remplacé par lui. n : (h, w, 3) float32 ; ciel : booléens."""
+    import cv2
+    from . import lisse
+    r = max(6, round(0.02 * max(ciel.shape)))
+    # le bord de l'image n'est pas le bord du sujet : pas de bande le long de lui
+    loin = cv2.distanceTransform(cv2.copyMakeBorder(ciel.astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_REPLICATE),
+                                 cv2.DIST_L2, 5)[1:-1, 1:-1]
+    sur, bande = loin > r, loin <= r             # le bord adouci du masque aussi (sinon des dents)
+    if not sur.any() or not bande.any():
+        return n
+    proche, poids = lisse._moyenne(n, sur, r)
+    # tête près du haut de l'image : pas de ciel sûr tout près, il est pris plus loin
+    large, poids2 = lisse._moyenne(n, sur, 4 * r)
+    k = np.clip(poids / 0.02, 0, 1)[..., None]
+    proche, poids = proche * k + large * (1 - k), np.maximum(poids, poids2)
+    ecart = np.abs(cv2.GaussianBlur(n, (0, 0), 0.7) - proche).max(axis=2)
+    a = (np.clip((ecart - 14) / 14, 0, 1) * bande * (poids > 0.002)).astype(np.float32)
+    a = cv2.GaussianBlur(cv2.dilate(a, np.ones((5, 5), np.uint8)), (0, 0), 1.2)[..., None]
+    return n * (1 - a) + proche * a
+
+
 def composer_ciel(original: np.ndarray, nouveau: np.ndarray, sam: np.ndarray, fin: np.ndarray) -> np.ndarray:
     """Nouveau ciel recollé : là où l'IA a trouvé le ciel (sam, 0..1), les pixels du nouveau ciel ; dans le bord
     affiné (fin, 0..1 : entre les branches…), seulement un décalage des couleurs de l'ancien ciel vers le nouveau
     (comme « Décontaminer les couleurs ») : les branches gardent leur couleur. Tableaux (h, w, 3 ou 4)."""
     ciel = sam > 0.5
     o = original[..., :3].astype(np.float32)
-    n = nouveau[..., :3].astype(np.float32)
+    n = ciel_sans_fantome(nouveau[..., :3].astype(np.float32), ciel)
     decale = o + (couleur_ciel(n, ciel) - couleur_ciel(o, ciel)) * fin[..., None]
     res = n * sam[..., None] + decale * (1 - sam[..., None])
     out = original.copy()
@@ -617,7 +641,9 @@ class ActionsPhotoIA:
         def apres(img: QImage) -> QImage:
             if (img.width(), img.height()) != (w, h):
                 img = img.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-            n = tableau(img.convertToFormat(FORMAT_IMAGE))
+            from . import fond
+            n = fond.en_face(np.ascontiguousarray(original[..., :3]),
+                             np.ascontiguousarray(tableau(img.convertToFormat(FORMAT_IMAGE))[..., :3]), fin > 0.5)
             res = np.ascontiguousarray(composer_ciel(original, n, douce, fin))
             return QImage(res.data, w, h, w * 4, FORMAT_IMAGE).copy()
         return apres

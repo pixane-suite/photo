@@ -1067,7 +1067,10 @@ class CreationMixin(RetouchePlusMixin):
                 from .document import qimage_rgba
                 r = tableau(modifier_ia.image_complete(prep, img).convertToFormat(FORMAT_IMAGE)).copy()
                 if r.shape[:2] == visible.shape[:2]:
-                    r[..., :3] = garder_teint(np.ascontiguousarray(visible[..., :3]), np.ascontiguousarray(r[..., :3]))
+                    from . import fond
+                    v = np.ascontiguousarray(visible[..., :3])
+                    # en face de la photo d'abord : sinon halo clair autour de la tête et taches sur les vêtements
+                    r[..., :3] = garder_teint(v, fond.en_face(v, np.ascontiguousarray(r[..., :3])))
                 return qimage_rgba(np.ascontiguousarray(r))
         self._lancer(titre, False, lambda nom: recettes.restaurer(nom, prep.taille, nb=nb, texte=consigne),
                      png=prep.png, apres=apres,

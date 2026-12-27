@@ -114,6 +114,52 @@ def caler(dec: np.ndarray, res: np.ndarray, objet: np.ndarray):
     return out, float(cc)
 
 
+def en_face(photo: np.ndarray, res: np.ndarray, change: np.ndarray | None = None) -> np.ndarray:
+    """Image entière redessinée par l'IA, remise en face de la photo (même taille, RGB) : Flux Kontext zoome ou décale
+    souvent tout de quelques pixels à 2 % (double contour autour d'une personne après Remplacer le ciel, halo après
+    Retouche du visage, 27/12/2026). D'abord en petit (grands décalages), puis en entier.
+    change : ce que l'IA devait changer (le ciel), pas comparé. Recalage douteux : rendue telle quelle."""
+    H, W = photo.shape[:2]
+    if res.shape != photo.shape or min(H, W) < 64:
+        return res
+    hors = np.ones((H, W), np.uint8)
+    if change is not None:
+        r = max(3, round(0.01 * max(H, W)))
+        hors = (cv2.dilate(change.astype(np.uint8), np.ones((2 * r + 1,) * 2, np.uint8)) == 0).astype(np.uint8)
+    if hors.mean() < 0.03:
+        return res
+    gris = lambda i: cv2.cvtColor(np.ascontiguousarray(i), cv2.COLOR_RGB2GRAY).astype(np.float32)
+
+    def contours(g):                                     # la lumière a pu changer (coucher de soleil) : le dessin seul
+        return cv2.GaussianBlur(np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 1.5)
+    a, b = gris(photo), gris(res)
+    w = np.eye(2, 3, dtype=np.float32)
+    cc = 0.0
+    fait = 1.0
+    for cote in (300, 1200):
+        k = min(1.0, cote / max(H, W))
+        t = (max(16, round(W * k)), max(16, round(H * k)))
+        petit = lambda i: cv2.resize(i, t, interpolation=cv2.INTER_AREA)
+        w[:, 2] *= k / fait
+        fait = k
+        try:
+            cc, w = cv2.findTransformECC(contours(petit(a)), contours(petit(b)), w, cv2.MOTION_AFFINE,
+                                         (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-6),
+                                         cv2.resize(hors, t, interpolation=cv2.INTER_NEAREST), 5)
+        except cv2.error:
+            return res
+    w[:, 2] /= fait
+    # place des coins : jamais plus de 8 % de l'image
+    coins = np.float32([[0, 0, 1], [W, 0, 1], [0, H, 1], [W, H, 1]])
+    if cc < 0.35 or np.abs(coins @ w.T - coins[:, :2]).max() > 0.08 * max(H, W):
+        return res
+    out = cv2.warpAffine(res, w, (W, H), flags=cv2.INTER_LANCZOS4 | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
+    # gardé seulement si le résultat ressemble plus à la photo qu'avant
+    m = hors > 0
+    ecart = lambda i: float(np.abs(contours(gris(i)) - contours(a))[m].mean())
+    return out if ecart(out) < ecart(res) else res
+
+
 def ombres(org: np.ndarray, res: np.ndarray, objet: np.ndarray, seuil: float = 12.0) -> np.ndarray:
     """Ombres (et reflets) de l'objet, que Qwen enlève avec lui mais que la sélection ne couvrait pas : là où il a
     nettement éclairci la photo (à grande échelle : les détails refaits s'annulent au flou), en morceaux qui

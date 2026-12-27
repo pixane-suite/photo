@@ -347,6 +347,21 @@ def _symbole_plaque(rgb: np.ndarray, t: np.ndarray, mot: np.ndarray) -> np.ndarr
     return out
 
 
+EPAISSE = 6.0            # px : zone plus épaisse (de part et d'autre) remplie en rejoignant son tour
+
+
+def _rejoindre(m: np.ndarray, connus: np.ndarray, z: np.ndarray, doux: np.ndarray) -> np.ndarray:
+    """Couleur du tour prolongée dans z. Pour une zone épaisse (lettres élargies d'un gros titre), la moyenne locale
+    n'atteint pas le milieu, rempli d'une seule couleur : taches visibles sur un dégradé (27/12/2026). La surface la
+    plus douce qui rejoint tout le tour (lisse.py) la remplace. connus : pixels sûrs du panneau."""
+    if cv2.distanceTransform(z.astype(np.uint8), cv2.DIST_L2, 5).max() <= EPAISSE or connus.sum() < 40:
+        return doux
+    from . import lisse
+    v, poids = lisse._moyenne(m, connus, 4.0)
+    sur = connus & (poids > 0.02)
+    return lisse._harmonique(np.where(sur[..., None], v, 0).astype(np.float32), ~sur)
+
+
 def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.ndarray,
                     symbole: bool = False) -> np.ndarray | None:
     """Lettres exactes (lettres_plaque) remplies avec la couleur du panneau prise tout contre elles ; None si t n'est
@@ -384,6 +399,7 @@ def _remplir_plaque(rgb: np.ndarray, out: np.ndarray, t: np.ndarray, tous: np.nd
     sig = 5.0
     poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
     doux = (cv2.GaussianBlur(m * p[..., None], (0, 0), sig) + med * 1e-2) / (poids + 1e-2)
+    doux = _rejoindre(m, p > 0, z, doux)
     sigma = np.minimum(1.4826 * np.median(np.abs(m[tour] - med), axis=0), 6.0)
     grain = np.random.default_rng(1).standard_normal(m.shape).astype(np.float32) * sigma * 0.7
     neuf = out.copy()
@@ -405,6 +421,12 @@ def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[
     k = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1, 2 * n + 1))
     e = max(4, round(0.006 * max(H, W)))                       # largeur du tour regardé
     tous = cv2.dilate(tous, k(1))
+    # grosses lettres sur un fond doux tout autour (dégradé d'une couleur à une autre) : la surface la plus douce
+    if tous.any() and cv2.distanceTransform(tous, cv2.DIST_L2, 5).max() > EPAISSE:
+        from . import lisse
+        plein = lisse.remplir(rgb, tous > 0)
+        if plein is not None:
+            return plein, [True] * len(textes)
     for t in textes:
         seul = _remplir_plaque(rgb, out, t, tous > 0)
         if seul is not None:
@@ -436,6 +458,7 @@ def aplats(rgb: np.ndarray, textes: list[np.ndarray]) -> tuple[np.ndarray, list[
             sig = max(4.0, 0.35 * min(w, h))
             poids = cv2.GaussianBlur(p, (0, 0), sig)[..., None]
             doux = (cv2.GaussianBlur(m * p[..., None], (0, 0), sig) + med * 1e-3) / (poids + 1e-3)
+            doux = _rejoindre(m, ~(tous[y0:y1, x0:x1] > 0) & (d <= APLAT_ECART), z, doux)
             sigma = np.minimum(1.4826 * np.median(np.abs(m[tour] - med), axis=0), 6.0)
             grain = np.random.default_rng(i).standard_normal(m.shape).astype(np.float32) * sigma
             a = np.clip(cv2.GaussianBlur(z.astype(np.float32), (0, 0), 1.2) * 2, 0, 1)[..., None]
