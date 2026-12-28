@@ -77,3 +77,11 @@ A.B.C : A = 0 tant que Pixane n'est pas fini (1.0.0 = première version finie) ;
   Précisé le 13/12/2026 (accord de chrypox : pour plus tard) : un seul installateur, qui reconnaît la carte ; ComfyUI portable AMD (ROCm, encore expérimental sous Windows) ; RX 9000 et certaines RX 7000 seulement, rien d'officiel trouvé pour les RX 6000 ; case « IA sur AMD (expérimental) » proposée aux seules cartes reconnues ; petit essai de calcul après l'installation, IA désactivée avec un message clair s'il échoue ; attention aux PC portables à deux cartes ; extensions (LaMa, GGUF, Upscale) et réglages de mémoire à essayer ; un ou deux testeurs avec une RX 7000 / 9000 avant de l'annoncer. Pixane Video passe déjà par DirectML (jamais essayé sur AMD).
 - **Éditeur de dégradé** (14/11/2026, demandé par chrypox) : fait, à essayer par chrypox : points de couleur et d'opacité, milieux, Inverser, dégradés tout prêts et enregistrés ; outil Dégradé et effet Incrustation dégradé ; points des dégradés PSD repris.
 - **Partir d'une proposition** (12/11/2026, demandé par chrypox ; fait le 14/11/2026, essayé par chrypox : fonctionne) : aujourd'hui « Autres propositions » repart toujours de l'original. Idée : bouton « Partir de celle-ci » dans la fenêtre des propositions : l'IA repart de la vignette choisie, même zone, avec un effacement partiel (glissière « Proche ↔ Libre », au milieu par défaut) : elle garde la forme générale et ne change que les détails. Nouvelles vignettes ajoutées à la liste (retour possible). Pour Agrandir, Remplir et Effacer. Limite : un gros défaut de forme ne se corrige qu'en poussant vers « Libre ».
+
+## Packs et contenu à télécharger, pour toute la Suite (accord de Christophe pour le noter, 28/12/2026 ; pour plus tard)
+
+- [ ] Pixane Photo accepte les **packs Pixane** (.pixpack), comme Pixane Video : LUT, images, textures, et ce qui sert à la photo (à définir).
+- [ ] Fenêtre **« Contenu à télécharger »**, la même dans les trois logiciels : liste avec image, taille et licence, boutons **Installer** et
+  **Retirer** ; le logiciel range tout au bon endroit ; packs **signés** comme les mises à jour.
+- Principe : nos effets restent **dans** les logiciels (ils ne pèsent presque rien, et un projet s'ouvre pareil partout) ; seul le contenu lourd
+  se télécharge à part.
