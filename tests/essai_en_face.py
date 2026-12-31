@@ -63,5 +63,37 @@ r = composer_ciel(vieux, neuf, sam, sam)
 net = cv2.dilate(t0, np.ones((7, 7), np.uint8)) == 0
 e = np.abs(r.astype(np.float32) - soir).max(axis=2)[net]
 verifier(np.percentile(e, 99.9) < 20, f"ciel remplacé : pas de double contour (écart {np.percentile(e, 99.9):.0f})")
+# Coloriser : la couleur de l'IA, décalée ou zoomée, se pose sans liseré au bord des formes ; la lumière reste celle de la photo
+from pixane.ia_photo import ActionsPhotoIA  # noqa: E402
+lab = lambda i: cv2.cvtColor(np.ascontiguousarray(i).astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+gris = np.dstack([cv2.cvtColor(photo, cv2.COLOR_RGB2GRAY)] * 3)
+pres = cv2.dilate(cv2.Canny(gris[..., 0], 60, 120), np.ones((15, 15), np.uint8)) > 0
+pres &= bord
+for dx, dy, z in ((0, 0, 1), (8, -6, 1), (-14, 0, 1.02), (8, 8, 0.975)):
+    M = np.float32([[z, 0, dx + (1 - z) * W / 2], [0, z, dy + (1 - z) * H / 2]])
+    ia = cv2.warpAffine(photo, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    r = ActionsPhotoIA._couleur_seule(gris, ia)
+    juste = ActionsPhotoIA._couleur_seule(gris, photo)           # la même, sans décalage
+    e = float(np.abs(lab(r) - lab(juste))[..., 1:].max(axis=2)[pres].mean())
+    verifier(e < 3, f"Coloriser, IA décalée de {dx},{dy}, zoom {z} : liseré {e:.1f}")
+    lum = float(np.abs(lab(r)[..., 0] - lab(gris)[..., 0])[pres].mean())
+    verifier(lum < 2.5, f"  lumière de la photo gardée (écart {lum:.1f})")
+# un morceau seulement (sélection) : remis en face d'après ce morceau, le reste de la photo ne bouge pas
+from types import SimpleNamespace  # noqa: E402
+from pixane import modifier_ia  # noqa: E402
+from pixane.document import FORMAT_IMAGE, qimage_rgba, tableau  # noqa: E402
+x, y, l, h = 300, 350, 500, 400
+plein = lambda i: np.dstack([i, np.full(i.shape[:2], 255, np.uint8)])
+ia = gris.copy()
+ia[y:y + h, x:x + l] = cv2.warpAffine(photo[y:y + h, x:x + l], np.float32([[1, 0, 7], [0, 1, -5]]), (l, h), borderMode=cv2.BORDER_REFLECT)
+modifier_ia.image_complete = lambda prep, img: img
+r = tableau(ActionsPhotoIA._kontext_fini(SimpleNamespace(rect=(x, y, l, h)), qimage_rgba(np.ascontiguousarray(plein(ia))), plein(gris),
+                                         ActionsPhotoIA._couleur_seule).convertToFormat(FORMAT_IMAGE))[..., :3]
+dans = np.zeros((H, W), bool)
+dans[y + 12:y + h - 12, x + 12:x + l - 12] = True
+e = float(np.abs(lab(r) - lab(juste))[..., 1:].max(axis=2)[dans & pres].mean())
+verifier(e < 3, f"Coloriser une sélection, IA décalée : liseré {e:.1f}")
+dans[y:y + h, x:x + l] = True
+verifier(np.array_equal(r[~dans], gris[~dans]), "  le reste de la photo ne change pas")
 print("TOUT EST JUSTE" if not erreurs else f"{erreurs} ERREUR(S)")
 sys.exit(bool(erreurs))

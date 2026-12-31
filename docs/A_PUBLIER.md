@@ -32,5 +32,6 @@ Wiki ouvert le même jour (guide et questions, pages fabriquées par `outils/wik
 - La place de la fenêtre et des panneaux est gardée aussi après un arrêt brutal (elle ne l'était qu'à la fermeture normale).
 - **Remplacer le ciel** : plus de double contour autour des personnes et des bâtiments (l'IA rend une image un peu zoomée : elle est remise
   exactement en face de la photo avant de poser le ciel).
+- **Coloriser** : plus de liseré de couleur au bord des formes (arbres, ballon, personnes) ni de couleurs à côté de leur place (même cause).
 - **Retouche du visage et Maquillage** : plus de halo clair autour de la tête ni de taches sur les vêtements (même cause).
 - **Effacer un gros titre sur un dégradé** : plus de taches de couleur à la place des lettres, le fond se prolonge en douceur.

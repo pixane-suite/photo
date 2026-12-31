@@ -1609,22 +1609,23 @@ class ActionsPhotoIA:
         if r.shape[:2] != visible.shape[:2]:
             return complete
         out = r.copy()
-        out[..., :3] = finir(np.ascontiguousarray(visible[..., :3]), np.ascontiguousarray(r[..., :3]))
+        x, y, l, h = prep.rect                  # le morceau traité seulement : le reste, resté pareil, fausserait la remise en face
+        m = (slice(y, y + h), slice(x, x + l), slice(0, 3))
+        out[m] = finir(np.ascontiguousarray(visible[m]), np.ascontiguousarray(r[m]))
         return qimage_rgba(np.ascontiguousarray(out))
 
     @staticmethod
     def _couleur_seule(original: np.ndarray, resultat: np.ndarray) -> np.ndarray:
-        """Coloriser : la lumière et les détails de la photo, la couleur de l'IA (espace Lab). Flux Kontext
-        changeait un peu les visages et les détails ; la couleur, plus douce, se pose sans décalage visible."""
+        """Coloriser : la lumière et les détails de la photo, la couleur de l'IA (espace Lab). Flux Kontext change un peu
+        les visages et les détails, et décale ou zoome souvent toute l'image : elle est d'abord remise en face de la
+        photo (sinon liseré de couleur au bord des formes, 30/12/2026). Un filtre guidé par les contours a
+        été mesuré : moins bon qu'un petit flou de la couleur une fois l'image en place."""
         import cv2
+        from . import fond
+        resultat = fond.en_face(original, resultat)
         o = cv2.cvtColor(original.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
         r = cv2.cvtColor(resultat.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-        ab = r[..., 1:]
-        # couleur adoucie (un léger décalage de l'IA ne déborde pas des contours) : filtre guidé par la photo
-        try:
-            ab = np.dstack([cv2.ximgproc.guidedFilter(o[..., 0] / 100, ab[..., k].copy(), 4, 1e-3) for k in (0, 1)])
-        except AttributeError:
-            ab = cv2.GaussianBlur(ab, (0, 0), 1.0)
+        ab = cv2.GaussianBlur(r[..., 1:], (0, 0), 1.0)
         lab = np.dstack([o[..., 0], ab]).astype(np.float32)
         return np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255 + 0.5, 0, 255).astype(np.uint8)
 
